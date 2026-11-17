@@ -8,7 +8,9 @@ export GOPATH
 .PHONY: up down logs dev test vet fmt lint migrate migrate-down run
 
 up:
-	@if docker compose version >/dev/null 2>&1; then \
+	@if command -v docker >/dev/null 2>&1 && \
+		docker compose version >/dev/null 2>&1 && \
+		docker info >/dev/null 2>&1; then \
 		docker compose up --build -d && \
 		docker compose --profile tools run --rm migrate; \
 	else \

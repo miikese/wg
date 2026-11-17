@@ -15,6 +15,7 @@ import (
 // Options controls the local dependency processes.
 type Options struct {
 	BaseDir      string
+	CacheDir     string
 	PostgresPort uint32
 	RedisAddr    string
 	LogOutput    io.Writer
@@ -45,6 +46,10 @@ func Start(options Options) (*Services, error) {
 	if err := os.MkdirAll(postgresDir, 0o750); err != nil {
 		return nil, fmt.Errorf("create embedded dependency directory: %w", err)
 	}
+	cacheDir := options.CacheDir
+	if cacheDir == "" {
+		cacheDir = filepath.Join(postgresDir, "cache")
+	}
 
 	postgresConfig := embeddedpostgres.DefaultConfig().
 		Version(embeddedpostgres.V16).
@@ -52,7 +57,7 @@ func Start(options Options) (*Services, error) {
 		Database("mission").
 		Username("mission").
 		Password("mission").
-		CachePath(filepath.Join(postgresDir, "cache")).
+		CachePath(cacheDir).
 		RuntimePath(filepath.Join(postgresDir, "runtime")).
 		BinariesPath(filepath.Join(postgresDir, "binaries")).
 		DataPath(filepath.Join(postgresDir, "data")).

@@ -4,6 +4,7 @@ package testutil
 import (
 	"fmt"
 	"net"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -24,6 +25,7 @@ func StartDependencies(t testing.TB) Dependencies {
 	redisPort := freePort(t)
 	services, err := embeddeddeps.Start(embeddeddeps.Options{
 		BaseDir:      filepath.Join(t.TempDir(), "dependencies"),
+		CacheDir:     postgresCacheDir(t),
 		PostgresPort: uint32(postgresPort),
 		RedisAddr:    fmt.Sprintf("127.0.0.1:%d", redisPort),
 	})
@@ -39,6 +41,31 @@ func StartDependencies(t testing.TB) Dependencies {
 	return Dependencies{
 		DatabaseURL: fmt.Sprintf("postgres://mission:mission@127.0.0.1:%d/mission?sslmode=disable", postgresPort),
 		RedisAddr:   fmt.Sprintf("127.0.0.1:%d", redisPort),
+	}
+}
+
+func postgresCacheDir(t testing.TB) string {
+	t.Helper()
+	if cacheDir := os.Getenv("EMBEDDED_POSTGRES_CACHE_DIR"); cacheDir != "" {
+		return cacheDir
+	}
+
+	directory, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("get working directory: %v", err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(directory, "go.mod")); err == nil {
+			return filepath.Join(directory, ".devdata", "postgres", "cache")
+		} else if !os.IsNotExist(err) {
+			t.Fatalf("inspect module root: %v", err)
+		}
+
+		parent := filepath.Dir(directory)
+		if parent == directory {
+			t.Fatal("find module root: go.mod not found")
+		}
+		directory = parent
 	}
 }
 
