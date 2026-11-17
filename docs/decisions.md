@@ -47,3 +47,25 @@ Redis applies a shared per-IP fixed-window limit across authentication endpoints
 **Status:** accepted — 2026-11-17
 
 Ordered SQL migrations are embedded in Go and executed with `golang-migrate`. `make dev` applies them after its embedded PostgreSQL starts; integration tests use the same runner and files. `make migrate` and `make migrate-down` run a native Go migration command against `DATABASE_URL`, so account development never needs Docker. Non-embedded deployments apply migrations explicitly before serving account traffic.
+
+## ADR-007: Versioned account transport and serialized session revocation
+
+**Status:** accepted — 2026-11-17
+
+REST paths are versioned under `/api/v1`; registration returns account identity and login issues a session. Names use 3–24 ASCII letters, digits, underscores, or hyphens. Auth POST bodies are capped at 8192 bytes and reject unknown fields; character ownership/progression are never request fields. Refresh and logout acquire the player row lock before token rows, serializing mutations across generations so an old-token replay or logout cannot leave a concurrently created child token active. Clients must serialize refresh and reauthenticate if the response is lost. The per-IP limiter uses connection IP only, so deployments behind a proxy share its allowance until trusted-proxy support is explicitly implemented. No realtime or later-phase features are included.
+
+## ADR-008: Authoritative realtime ownership and shared world time
+
+**Status:** accepted — 2026-11-17
+
+Phase 2 uses one cancellable 20 Hz simulation goroutine to own all zone memberships, positions, input sequences, and visibility sets. Inputs replace directions; movement advances a fixed 50 ms step and never catches up missed ticks. Directions expire after 250 ms. A spatial hash grid restricts snapshots/deltas to exact radius queries; bounded output queues remove slow consumers without blocking the simulation. World definitions, speed, bounds, spawn, capacity, interest radius, and time-of-day thresholds live in `content/world.json`.
+
+JWT-authenticated WebSockets select the account's character from PostgreSQL before upgrading. One character has one active membership, and connections end when the access JWT expires. Header authentication avoids tokens in URLs; a browser-compatible authentication handshake belongs to a future client phase. The world clock derives from an environment-managed epoch and day length, keeping zones and restarts consistent without mutable global clock state. Phase events follow content thresholds and five-second observations support client interpolation. World positions remain ephemeral in Phase 2.
+
+## ADR-009: Snapshot cadence is independent from movement simulation
+
+**Status:** accepted — 2026-11-17
+
+The world simulates movement and accepts directions at 20 Hz. Each content-defined zone declares `snapshot_hz`, a positive divisor of 20, with the hub using 5 Hz. Snapshots expose that cadence so clients and load tests can verify it. Interest queries and deltas run only on publication ticks; speed, bounds, input expiry, and the world clock still run on every simulation tick. Sorted initial snapshots and reused visibility maps reduce work. Negotiated WebSocket compression reduces dense-zone JSON traffic.
+
+The development machine has two Intel Celeron N4020 cores. Dense-spawn 100-bot runs at 20 Hz publication repeatedly filled bounded output queues; those failed runs are not acceptance evidence. The optimized 100-player simulation benchmark measured about 12.6 ms per tick before splitting publication cadence. The publication rate is therefore explicit content configuration, rather than an implicit promise to publish all nearby entity positions on every simulation tick. Keep queue bounds and movement validation in place, and verify the declared cadence under the final load configuration.

@@ -10,7 +10,7 @@ Project Mission is a server-authoritative, open-world multiplayer mission game w
 
 ## Start locally without Docker
 
-The default development command starts embedded PostgreSQL 16 and Redis, then runs the gateway:
+The default development command starts embedded PostgreSQL 16 and Redis, applies the embedded SQL migrations, then runs the gateway:
 
 ```sh
 make dev
@@ -47,6 +47,66 @@ make test
 ```
 
 Configuration is environment-driven; see [`.env.example`](.env.example). The gateway handles SIGINT/SIGTERM and drains HTTP requests before closing PostgreSQL and Redis clients.
+
+## Accounts and characters (Phase 1)
+
+Register and log in against the running development gateway:
+
+```sh
+curl -sS http://localhost:8080/api/v1/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"player@example.com","password":"correct horse battery"}'
+curl -sS http://localhost:8080/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"player@example.com","password":"correct horse battery"}'
+```
+
+Copy the returned access token to create and list your character:
+
+```sh
+curl -sS http://localhost:8080/api/v1/characters \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer <access_token>' \
+  -d '{"name":"NightRunner"}'
+curl -sS http://localhost:8080/api/v1/characters \
+  -H 'Authorization: Bearer <access_token>'
+```
+
+Use `POST /api/v1/auth/refresh` or `POST /api/v1/auth/logout` with `{"refresh_token":"<refresh_token>"}`. Refresh rotates both tokens; reuse of an old refresh token revokes its session family. Serialize refresh requests and log in again if a refresh response is lost. Logout revokes refresh tokens; access tokens expire naturally. Each account owns one character, with server-assigned level 1, XP 0, and coins 0. The full contract, errors, validation, and limits are in [`docs/protocol.md`](docs/protocol.md).
+
+Passwords use salted Argon2id hashes. `JWT_SECRET` must be at least 32 bytes outside development; set it through your environment or secret manager. When unset in development, the gateway generates an ephemeral key and warns at startup; restarting invalidates existing JWTs. Set a stable local secret if you want sessions to survive development restarts. Tokens default to 15 minutes for access and 30 days for refresh. Authentication defaults to 10 requests per direct connection IP per minute, shared in Redis. The limiter ignores forwarding headers and returns 503 if Redis is unavailable. `AUTH_PASSWORD_WORKERS` bounds password-hashing memory use. See `.env.example` for the available settings.
+
+Embedded development applies migrations automatically. For external PostgreSQL, apply them before starting the gateway; these commands do not require Docker:
+
+```sh
+DATABASE_URL='postgres://mission:mission@localhost:5432/mission?sslmode=disable' make migrate
+# Roll back the newest migration (destructive to its tables/data):
+DATABASE_URL='postgres://mission:mission@localhost:5432/mission?sslmode=disable' make migrate-down
+```
+
+Account integration tests use real embedded PostgreSQL and Redis through the shared harness. They cover registration/login/character creation, ownership, duplicate names and emails, token rotation/replay/logout, concurrent refresh, rate limiting, and dependency failures. Migration tests verify up/down/up and schema defaults. `go test -race ./...` runs the CI race checks (use the Makefile's cache variables if needed on restricted machines).
+
+## Realtime world and day/night (Phase 2)
+
+The authenticated endpoint is `GET /api/v1/ws`, with the access JWT in `Authorization: Bearer <token>`. Create a character first, then send `{"version":1,"type":"join_zone","zone_id":"hub"}`. Send direction inputs at 20 Hz with increasing sequences; the server assigns positions, caps movement speed, and sends snapshots plus nearby-entity deltas. Movement runs at 20 Hz; network updates use the zone's declared `snapshot_hz` (default 5 Hz). The complete message contract is in [`docs/protocol.md`](docs/protocol.md).
+
+Zone spawn, bounds, speed, capacity, snapshot cadence, and spatial interest settings are data-driven in [`content/world.json`](content/world.json), selected with `WORLD_CONTENT_PATH`. The shared world clock defaults to a 24-minute day and UTC epoch `2026-01-01T00:00:00Z`; configure `WORLD_DAY_LENGTH` and `WORLD_EPOCH` consistently across gateways. Clients receive time on join, every five seconds, and at dawn/day/dusk/night transitions. Restarting preserves world time with identical configuration; positions and memberships reset.
+
+Connections have bounded queues, strict input validation, access-token expiry, and graceful shutdown. Character membership ends on leave/disconnect; zero input stops movement, and stale directions expire after 250 ms. Realtime integration tests use the Docker-free harness and exercise authenticated ownership, movement, duplicate membership, clock cadence/events, leave/rejoin, invalid frames, expiry, and shutdown.
+
+### Bot load test
+
+Start a local gateway with enough authentication allowance to provision 100 fresh accounts. Use an accelerated clock to observe all phase events during a one-minute run:
+
+```sh
+AUTH_RATE_LIMIT=1000 WORLD_DAY_LENGTH=20s make dev
+# In a second terminal:
+BOT_COUNT=100 BOT_DURATION=60s make bots
+```
+
+The bot command registers accounts, logs in, creates characters, joins the configured zone, and sends deterministic wandering directions at 20 Hz. Workload duration begins after all bots have joined; early connections keep receiving during provisioning. It checks the declared snapshot cadence, increasing ticks, input acknowledgments, periodic time samples, and cross-client clock agreement within 2 ms, then prints a JSON report. Nonzero exit means a failure. Bot accounts remain in the local database; each run uses a fresh prefix. Apply this workload only to a development gateway.
+
+Settings are `BOT_URL` (default `http://localhost:8080`), `BOT_ZONE` (`hub`), `BOT_COUNT` (`100`), `BOT_DURATION` (`60s`, minimum `6s`), optional `BOT_PREFIX` (up to 16 ASCII letters/digits/underscores), and optional `BOT_PASSWORD`. Unset passwords are generated securely and never logged. Automated integration exercises 100 simultaneous bots for 12 seconds with the default 24-minute clock. Longer live acceptance results are recorded in [`docs/phase2-load-test.md`](docs/phase2-load-test.md).
 
 ## Repository map
 

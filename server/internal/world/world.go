@@ -1,0 +1,301 @@
+package world
+
+import (
+	"context"
+	"errors"
+	"math"
+	"sort"
+	"time"
+
+	"github.com/project-mission/project-mission/server/internal/protocol"
+)
+
+// TickInterval is the authoritative 20 Hz simulation step.
+const TickInterval = 50 * time.Millisecond
+const inputLease = 250 * time.Millisecond
+
+// ErrClosed indicates a stopped world; other errors describe rejected client actions.
+var (
+	ErrClosed   = errors.New("world closed")
+	ErrZone     = errors.New("unknown zone")
+	ErrJoined   = errors.New("character already joined")
+	ErrCapacity = errors.New("zone full")
+	ErrSequence = errors.New("sequence must increase")
+	ErrInput    = errors.New("invalid movement")
+)
+
+// Character is obtained from trusted account storage, never a client message.
+type Character struct{ ID, Name string }
+
+// Subscription is one zone membership; the world owns and closes its output queue.
+type Subscription struct {
+	messages  chan protocol.ServerMessage
+	character string
+	zone      string
+}
+
+// Messages delivers ordered world updates. Closure requires disconnecting the client.
+func (s *Subscription) Messages() <-chan protocol.ServerMessage { return s.messages }
+
+type player struct {
+	entity      protocol.Entity
+	sub         *Subscription
+	move        protocol.Vector
+	seq         uint64
+	inputAt     time.Time
+	visible     map[string]protocol.Entity
+	nextVisible map[string]protocol.Entity
+}
+type zone struct {
+	cfg     ZoneConfig
+	players map[string]*player
+}
+type result struct {
+	sub *Subscription
+	err error
+}
+type command struct {
+	ctx       context.Context
+	kind      string
+	character Character
+	zone      string
+	sub       *Subscription
+	move      protocol.Vector
+	seq       uint64
+	reply     chan result
+}
+
+// World serializes membership, movement, and interest in a single simulation goroutine.
+type World struct {
+	commands            chan command
+	done                chan struct{}
+	cancel              context.CancelFunc
+	zones               map[string]*zone
+	active              map[string]*Subscription
+	clock               *Clock
+	tick                uint64
+	lastTick, lastClock time.Time
+}
+
+// Start validates content and starts the cancellable world loop.
+func Start(ctx context.Context, c Content, clock *Clock) (*World, error) {
+	if err := c.Validate(); err != nil {
+		return nil, err
+	}
+	if clock == nil {
+		return nil, ErrInput
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	now := time.Now()
+	w := &World{commands: make(chan command, 256), done: make(chan struct{}), cancel: cancel, zones: make(map[string]*zone), active: make(map[string]*Subscription), clock: clock, lastTick: now, lastClock: now}
+	for _, cfg := range c.Zones {
+		w.zones[cfg.ID] = &zone{cfg: cfg, players: make(map[string]*player)}
+	}
+	go w.run(runCtx)
+	return w, nil
+}
+
+// Done closes after all memberships are removed and the world loop exits.
+func (w *World) Done() <-chan struct{} { return w.done }
+
+// Close stops the world and waits for its goroutine.
+func (w *World) Close() { w.cancel(); <-w.done }
+
+func (w *World) request(cmd command) result {
+	cmd.reply = make(chan result, 1)
+	select {
+	case <-cmd.ctx.Done():
+		return result{err: cmd.ctx.Err()}
+	case <-w.done:
+		return result{err: ErrClosed}
+	case w.commands <- cmd:
+	}
+	// Once enqueued, wait for ownership transfer. A cancelled join cannot leak a membership.
+	select {
+	case reply := <-cmd.reply:
+		return reply
+	case <-w.done:
+		return result{err: ErrClosed}
+	}
+}
+
+// Join creates a membership with an immediate interest-filtered snapshot and clock.
+func (w *World) Join(ctx context.Context, c Character, zoneID string) (*Subscription, error) {
+	r := w.request(command{ctx: ctx, kind: "join", character: c, zone: zoneID})
+	return r.sub, r.err
+}
+
+// Input replaces a direction; sending more messages never increases distance per tick.
+func (w *World) Input(ctx context.Context, s *Subscription, move protocol.Vector, seq uint64) error {
+	return w.request(command{ctx: ctx, kind: "input", sub: s, move: move, seq: seq}).err
+}
+
+// Leave removes exactly this membership, allowing a later rejoin.
+func (w *World) Leave(ctx context.Context, s *Subscription) error {
+	return w.request(command{ctx: ctx, kind: "leave", sub: s}).err
+}
+
+func (w *World) run(ctx context.Context) {
+	defer close(w.done)
+	defer func() {
+		for _, s := range w.active {
+			w.remove(s)
+		}
+	}()
+	ticker := time.NewTicker(TickInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case cmd := <-w.commands:
+			cmd.reply <- w.apply(cmd, time.Now())
+		case <-ticker.C:
+			w.step(time.Now())
+		}
+	}
+}
+
+func (w *World) apply(cmd command, now time.Time) result {
+	if err := cmd.ctx.Err(); err != nil {
+		return result{err: err}
+	}
+	switch cmd.kind {
+	case "join":
+		z, ok := w.zones[cmd.zone]
+		if !ok {
+			return result{err: ErrZone}
+		}
+		if cmd.character.ID == "" || cmd.character.Name == "" {
+			return result{err: ErrInput}
+		}
+		if w.active[cmd.character.ID] != nil {
+			return result{err: ErrJoined}
+		}
+		if len(z.players) >= z.cfg.MaxPlayers {
+			return result{err: ErrCapacity}
+		}
+		s := &Subscription{messages: make(chan protocol.ServerMessage, 64), character: cmd.character.ID, zone: cmd.zone}
+		p := &player{entity: protocol.Entity{ID: cmd.character.ID, Name: cmd.character.Name, Position: z.cfg.Spawn}, sub: s, visible: make(map[string]protocol.Entity), nextVisible: make(map[string]protocol.Entity)}
+		z.players[s.character] = p
+		w.active[s.character] = s
+		g := newGrid(z.cfg.CellSize)
+		for _, other := range z.players {
+			g.add(other)
+		}
+		entities := g.nearby(p.entity.Position, z.cfg.InterestRadius)
+		for _, entity := range entities {
+			p.visible[entity.ID] = entity
+		}
+		s.messages <- protocol.ServerMessage{Version: protocol.Version, Type: "snapshot", ZoneID: s.zone, SelfID: s.character, SnapshotHz: z.cfg.SnapshotHz, Tick: w.tick, Entities: entities}
+		clock := w.clock.At(now)
+		s.messages <- protocol.ServerMessage{Version: protocol.Version, Type: "world_time", Tick: w.tick, Time: &clock}
+		return result{sub: s}
+	case "input":
+		if cmd.sub == nil || w.active[cmd.sub.character] != cmd.sub {
+			return result{err: ErrClosed}
+		}
+		if !cmd.move.ValidDirection() {
+			return result{err: ErrInput}
+		}
+		p := w.zones[cmd.sub.zone].players[cmd.sub.character]
+		if cmd.seq <= p.seq {
+			return result{err: ErrSequence}
+		}
+		p.move, p.seq, p.inputAt = cmd.move, cmd.seq, now
+		return result{}
+	case "leave":
+		w.remove(cmd.sub)
+		return result{}
+	default:
+		return result{err: ErrInput}
+	}
+}
+
+func (w *World) remove(s *Subscription) {
+	if s == nil || w.active[s.character] != s {
+		return
+	}
+	delete(w.zones[s.zone].players, s.character)
+	delete(w.active, s.character)
+	close(s.messages)
+}
+
+func (w *World) step(now time.Time) {
+	w.tick++
+	for _, z := range w.zones {
+		var g *grid
+		publicationStep := uint64(20 / z.cfg.SnapshotHz) //nolint:gosec // Validated content limits this divisor to 1–20.
+		if w.tick%publicationStep == 0 {
+			g = newGrid(z.cfg.CellSize)
+		}
+		for _, p := range z.players {
+			if now.Sub(p.inputAt) <= inputLease {
+				direction := p.move
+				if magnitude := math.Hypot(direction.X, direction.Z); magnitude > 1 {
+					direction.X /= magnitude
+					direction.Z /= magnitude
+				}
+				distance := z.cfg.Speed * TickInterval.Seconds()
+				p.entity.Position.X = max(z.cfg.Bounds.Min.X, min(z.cfg.Bounds.Max.X, p.entity.Position.X+direction.X*distance))
+				p.entity.Position.Z = max(z.cfg.Bounds.Min.Z, min(z.cfg.Bounds.Max.Z, p.entity.Position.Z+direction.Z*distance))
+			}
+			if g != nil {
+				p.entity = p.entity.WithCachedJSON()
+				g.add(p)
+			}
+		}
+		if g == nil {
+			continue
+		}
+		for _, p := range z.players {
+			msg := protocol.ServerMessage{Version: protocol.Version, Type: "delta", ZoneID: z.cfg.ID, Tick: w.tick, LastSeq: p.seq}
+			visible := p.nextVisible
+			clear(visible)
+			g.visit(p.entity.Position, z.cfg.InterestRadius, func(entity protocol.Entity) {
+				visible[entity.ID] = entity
+				if old, ok := p.visible[entity.ID]; !ok {
+					msg.Added = append(msg.Added, entity)
+				} else if old.ID != entity.ID || old.Name != entity.Name || old.Position != entity.Position {
+					if msg.Updated == nil {
+						msg.Updated = make([]protocol.Entity, 0, len(p.visible))
+					}
+					msg.Updated = append(msg.Updated, entity)
+				}
+			})
+			for id := range p.visible {
+				if _, ok := visible[id]; !ok {
+					msg.Removed = append(msg.Removed, id)
+				}
+			}
+			sort.Strings(msg.Removed)
+			p.nextVisible, p.visible = p.visible, visible
+			w.send(p.sub, msg)
+		}
+	}
+	clock := w.clock.At(now)
+	for _, event := range w.clock.Events(w.lastTick, now) {
+		w.broadcast(protocol.ServerMessage{Version: protocol.Version, Type: "time_event", Tick: w.tick, Time: &clock, Event: event})
+	}
+	if now.Sub(w.lastClock) >= 5*time.Second {
+		w.broadcast(protocol.ServerMessage{Version: protocol.Version, Type: "world_time", Tick: w.tick, Time: &clock})
+		w.lastClock = now
+	}
+	w.lastTick = now
+}
+
+func (w *World) send(s *Subscription, msg protocol.ServerMessage) {
+	if w.active[s.character] != s {
+		return
+	}
+	select {
+	case s.messages <- msg:
+	default:
+		w.remove(s)
+	}
+}
+func (w *World) broadcast(msg protocol.ServerMessage) {
+	for _, s := range w.active {
+		w.send(s, msg)
+	}
+}

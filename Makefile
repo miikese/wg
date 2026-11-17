@@ -5,7 +5,7 @@ export GOCACHE
 export GOMODCACHE
 export GOPATH
 
-.PHONY: up down logs dev test vet fmt lint migrate migrate-down run
+.PHONY: up down logs dev test vet fmt lint migrate migrate-down run bots
 
 up:
 	@if command -v docker >/dev/null 2>&1 && \
@@ -41,10 +41,13 @@ lint:
 	@if command -v golangci-lint >/dev/null 2>&1; then golangci-lint run ./...; else echo "golangci-lint not installed; skipped"; fi
 
 migrate:
-	docker compose --profile tools run --rm migrate
+	go run ./server/cmd/migrate
 
 migrate-down:
-	docker compose --profile tools run --rm migrate -path=/migrations -database='postgres://mission:mission@postgres:5432/mission?sslmode=disable' down 1
+	go run ./server/cmd/migrate -down
 
 run:
 	go run ./server/cmd/gateway
+
+bots:
+	go run ./server/cmd/bot

@@ -1,3 +1,4 @@
+// Command gateway runs the Project Mission HTTP gateway.
 package main
 
 import (

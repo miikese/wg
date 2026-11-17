@@ -2,6 +2,8 @@
 package config
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"fmt"
 	"log/slog"
 	"os"
@@ -20,21 +22,33 @@ const (
 
 // Config contains all process configuration. Values are immutable after startup.
 type Config struct {
-	Environment      string
-	DevEmbeddedDeps  bool
-	HTTPAddr         string
-	DatabaseURL      string
-	RedisAddr        string
-	RedisPassword    string
-	RedisDB          int
-	LogLevel         slog.Level
-	ShutdownTimeout  time.Duration
-	ReadinessTimeout time.Duration
+	WorldContentPath    string
+	WorldDayLength      time.Duration
+	WorldEpoch          time.Time
+	EphemeralJWTSecret  bool
+	JWTSecret           string
+	AccessTokenTTL      time.Duration
+	RefreshTokenTTL     time.Duration
+	AuthRateLimit       int
+	AuthRateWindow      time.Duration
+	AuthPasswordWorkers int
+	Environment         string
+	DevEmbeddedDeps     bool
+	HTTPAddr            string
+	DatabaseURL         string
+	RedisAddr           string
+	RedisPassword       string
+	RedisDB             int
+	LogLevel            slog.Level
+	ShutdownTimeout     time.Duration
+	ReadinessTimeout    time.Duration
 }
 
 // Load reads configuration from the environment and returns a validated value.
 func Load() (Config, error) {
 	cfg := Config{
+		JWTSecret:        os.Getenv("JWT_SECRET"),
+		WorldContentPath: envOrDefault("WORLD_CONTENT_PATH", "content/world.json"),
 		Environment:      envOrDefault("APP_ENV", "development"),
 		HTTPAddr:         envOrDefault("HTTP_ADDR", defaultHTTPAddr),
 		DatabaseURL:      envOrDefault("DATABASE_URL", defaultDatabaseURL),
@@ -84,6 +98,50 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("READINESS_TIMEOUT must be positive")
 	}
 
+	if cfg.AccessTokenTTL, err = durationEnv("ACCESS_TOKEN_TTL", 15*time.Minute); err != nil {
+		return Config{}, err
+	}
+	if cfg.RefreshTokenTTL, err = durationEnv("REFRESH_TOKEN_TTL", 30*24*time.Hour); err != nil {
+		return Config{}, err
+	}
+	if cfg.AuthRateWindow, err = durationEnv("AUTH_RATE_WINDOW", time.Minute); err != nil {
+		return Config{}, err
+	}
+	if cfg.AuthRateLimit, err = intEnv("AUTH_RATE_LIMIT", 10); err != nil {
+		return Config{}, err
+	}
+	if cfg.AuthPasswordWorkers, err = intEnv("AUTH_PASSWORD_WORKERS", 2); err != nil {
+		return Config{}, err
+	}
+	if cfg.AccessTokenTTL < time.Second || cfg.RefreshTokenTTL <= cfg.AccessTokenTTL {
+		return Config{}, fmt.Errorf("token TTLs must be at least one second and refresh TTL must exceed access TTL")
+	}
+	if cfg.AuthRateWindow < time.Millisecond || cfg.AuthRateLimit < 1 || cfg.AuthPasswordWorkers < 1 || cfg.AuthPasswordWorkers > 16 {
+		return Config{}, fmt.Errorf("auth limits must be positive; password workers must be 1–16")
+	}
+	if cfg.JWTSecret == "" && cfg.Environment == "development" {
+		key := make([]byte, 32)
+		if _, err := rand.Read(key); err != nil {
+			return Config{}, fmt.Errorf("generate development signing key: %w", err)
+		}
+		cfg.JWTSecret = base64.RawStdEncoding.EncodeToString(key)
+		cfg.EphemeralJWTSecret = true
+	}
+	if len(cfg.JWTSecret) < 32 {
+		return Config{}, fmt.Errorf("JWT_SECRET must contain at least 32 bytes")
+	}
+	if cfg.WorldDayLength, err = durationEnv("WORLD_DAY_LENGTH", 24*time.Minute); err != nil {
+		return Config{}, err
+	}
+	if cfg.WorldDayLength < 20*time.Second || cfg.WorldDayLength > 365*24*time.Hour {
+		return Config{}, fmt.Errorf("WORLD_DAY_LENGTH must be between 20s and 8760h")
+	}
+	if cfg.WorldEpoch, err = time.Parse(time.RFC3339, envOrDefault("WORLD_EPOCH", "2026-01-01T00:00:00Z")); err != nil {
+		return Config{}, fmt.Errorf("WORLD_EPOCH must be RFC3339: %w", err)
+	}
+	if strings.TrimSpace(cfg.WorldContentPath) == "" {
+		return Config{}, fmt.Errorf("WORLD_CONTENT_PATH must not be empty")
+	}
 	return cfg, nil
 }
 

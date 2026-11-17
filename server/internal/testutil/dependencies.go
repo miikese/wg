@@ -26,7 +26,7 @@ func StartDependencies(t testing.TB) Dependencies {
 	services, err := embeddeddeps.Start(embeddeddeps.Options{
 		BaseDir:      filepath.Join(t.TempDir(), "dependencies"),
 		CacheDir:     postgresCacheDir(t),
-		PostgresPort: uint32(postgresPort),
+		PostgresPort: postgresPort,
 		RedisAddr:    fmt.Sprintf("127.0.0.1:%d", redisPort),
 	})
 	if err != nil {
@@ -69,7 +69,7 @@ func postgresCacheDir(t testing.TB) string {
 	}
 }
 
-func freePort(t testing.TB) int {
+func freePort(t testing.TB) uint32 {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -79,5 +79,8 @@ func freePort(t testing.TB) int {
 	if err := listener.Close(); err != nil {
 		t.Fatalf("release test port: %v", err)
 	}
-	return port
+	if port < 1 || port > 65535 {
+		t.Fatalf("reserved invalid TCP port: %d", port)
+	}
+	return uint32(port)
 }

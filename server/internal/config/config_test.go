@@ -68,3 +68,53 @@ func TestLoadRejectsEmbeddedDependenciesOutsideDevelopment(t *testing.T) {
 		t.Fatal("Load() expected an error")
 	}
 }
+
+func TestAuthConfiguration(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("JWT_SECRET", "")
+	cfg, err := Load()
+	if err != nil || len(cfg.JWTSecret) < 32 || cfg.AccessTokenTTL != 15*time.Minute || cfg.AuthPasswordWorkers != 2 {
+		t.Fatalf("auth defaults: %v", err)
+	}
+	t.Setenv("APP_ENV", "production")
+	if _, err := Load(); err == nil {
+		t.Fatal("production accepted missing JWT secret")
+	}
+	t.Setenv("JWT_SECRET", "0123456789abcdef0123456789abcdef")
+	if _, err := Load(); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ key, value string }{
+		{"JWT_SECRET", "short"}, {"ACCESS_TOKEN_TTL", "0s"}, {"ACCESS_TOKEN_TTL", "invalid"},
+		{"REFRESH_TOKEN_TTL", "1s"}, {"AUTH_RATE_LIMIT", "0"}, {"AUTH_RATE_WINDOW", "0s"},
+		{"AUTH_PASSWORD_WORKERS", "17"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			t.Setenv(tc.key, tc.value)
+			if _, err := Load(); err == nil {
+				t.Fatal("invalid config accepted")
+			}
+		})
+	}
+}
+
+func TestWorldConfiguration(t *testing.T) {
+	t.Setenv("WORLD_DAY_LENGTH", "24m")
+	t.Setenv("WORLD_EPOCH", "2026-01-01T00:00:00Z")
+	t.Setenv("WORLD_CONTENT_PATH", "content/world.json")
+	cfg, err := Load()
+	if err != nil || cfg.WorldDayLength != 24*time.Minute || cfg.WorldEpoch.Hour() != 0 || cfg.WorldContentPath != "content/world.json" {
+		t.Fatalf("world config: %v", err)
+	}
+	for _, tc := range []struct{ key, value string }{
+		{"WORLD_DAY_LENGTH", "19s"}, {"WORLD_DAY_LENGTH", "invalid"}, {"WORLD_DAY_LENGTH", "8761h"},
+		{"WORLD_EPOCH", "yesterday"}, {"WORLD_CONTENT_PATH", ""},
+	} {
+		t.Run(tc.key+tc.value, func(t *testing.T) {
+			t.Setenv(tc.key, tc.value)
+			if _, err := Load(); err == nil {
+				t.Fatal("invalid world config accepted")
+			}
+		})
+	}
+}
