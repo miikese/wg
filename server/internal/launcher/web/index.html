@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <title>Project Mission</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+  <main>
+    <nav aria-label="Primary navigation">
+      <a class="brand" href="/" aria-label="Project Mission home">
+        <span class="brand-mark" aria-hidden="true">M</span>
+        <span>Project Mission</span>
+      </a>
+      <span class="eyebrow">Foundation online</span>
+    </nav>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="kicker">The city is waiting</p>
+        <h1>Build your crew.<br><span>Own the night.</span></h1>
+        <p class="intro">A persistent open world of high-stakes missions, private hideouts, and stories made with friends.</p>
+        <div class="actions">
+          <a class="button primary" href="#operations">Explore operations</a>
+          <a class="button secondary" href="#system-status">System status</a>
+        </div>
+      </div>
+
+      <aside class="status-panel" id="system-status" aria-labelledby="status-title">
+        <div class="panel-heading">
+          <div>
+            <p class="label">Live network</p>
+            <h2 id="status-title">Gateway status</h2>
+          </div>
+          <span class="status-pill" id="overall-status">Connecting</span>
+        </div>
+        <dl class="metrics">
+          <div><dt>Version</dt><dd id="version">—</dd></div>
+          <div><dt>Environment</dt><dd id="environment">—</dd></div>
+          <div><dt>Uptime</dt><dd id="uptime">—</dd></div>
+        </dl>
+        <div class="dependencies" aria-label="Dependency status">
+          <div><span class="light pending" id="postgres-light"></span><span>PostgreSQL</span><strong id="postgres-status">Checking</strong></div>
+          <div><span class="light pending" id="redis-light"></span><span>Redis</span><strong id="redis-status">Checking</strong></div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="operations" id="operations" aria-labelledby="operations-title">
+      <div class="section-heading">
+        <div><p class="kicker">Choose your approach</p><h2 id="operations-title">Every mission changes the city</h2></div>
+        <p>Move alone, coordinate with a partner, or bring the whole family.</p>
+      </div>
+      <div class="card-grid">
+        <article class="card"><span class="card-number">01</span><h3>Open world</h3><p>Roam a living hub and mission zones driven by a shared day and night.</p></article>
+        <article class="card"><span class="card-number">02</span><h3>Team operations</h3><p>Take on focused solo jobs, two-player runs, and coordinated group missions.</p></article>
+        <article class="card"><span class="card-number">03</span><h3>Your identity</h3><p>Shape your look, build a home, and create a family with a base of your own.</p></article>
+      </div>
+    </section>
+  </main>
+  <footer><span>Project Mission</span><span>Server-authoritative. Built for the long night.</span></footer>
+</body>
+</html>

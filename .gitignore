@@ -1,4 +1,7 @@
 .gocache/
+.gomodcache/
+.gopath/
+.devdata/
 .env
 *.log
 

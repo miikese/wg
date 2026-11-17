@@ -1,0 +1,9 @@
+.git
+.gocache
+.gomodcache
+.gopath
+.devdata
+.env
+client
+docs
+*.log

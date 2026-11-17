@@ -22,3 +22,6 @@ Last updated: 2026-11-17
 - Resume by starting the first phase not marked `done`, after reading `AGENTS.md` and `docs/phases.md`.
 - Phase 0 milestone: Step 0 is committed at `ab84276`; Go 1.22.2 is installed. This machine has no sudo or Docker access; `golangci-lint` and Godot are not installed locally.
 - Phase 0 requirements updated for this machine: development and tests are Docker-independent, with embedded PostgreSQL/Redis, a shared test harness, and an embedded launcher/status API required before completion.
+- Recovered the interrupted Phase 0 scaffold: configuration, logging, graceful shutdown, PostgreSQL/Redis clients, health/readiness routes, Compose/Docker assets, CI, migrations, and baseline tests are present; `go test ./...` passes with a writable Go cache.
+- Phase 0 scaffold recovered from the interrupted session: the Go gateway, configuration, health probes, graceful shutdown, containers, CI, migrations, and initial tests pass with `make test`; embedded development dependencies and the launcher/status work remain.
+- Phase 0 embedded development milestone: `make up` falls back cleanly without Docker, `make dev` starts PostgreSQL 16 and Redis on ports 5432/6379 beneath `.devdata/`, and `/readyz` was verified at HTTP 200. The shared `server/internal/testutil` harness is in place.
