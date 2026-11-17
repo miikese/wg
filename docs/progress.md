@@ -4,7 +4,7 @@ Last updated: 2026-11-17
 
 | Phase | Status | Summary |
 | --- | --- | --- |
-| Phase 0 — Foundation | in progress | Brief committed; implementing the service scaffold, containers, CI, tests, and docs. |
+| Phase 0 — Foundation | done | Docker-free development and tests, gateway health/status APIs, embedded launcher, CI, containers, and documentation complete. |
 | Phase 1 — Accounts | not started | — |
 | Phase 2 — Realtime world and day/night | not started | — |
 | Phase 3 — Wardrobe and skins | not started | — |
@@ -26,3 +26,4 @@ Last updated: 2026-11-17
 - Phase 0 scaffold recovered from the interrupted session: the Go gateway, configuration, health probes, graceful shutdown, containers, CI, migrations, and initial tests pass with `make test`; embedded development dependencies and the launcher/status work remain.
 - Phase 0 embedded development milestone: `make up` falls back cleanly without Docker, `make dev` starts PostgreSQL 16 and Redis on ports 5432/6379 beneath `.devdata/`, and `/readyz` was verified at HTTP 200. The shared `server/internal/testutil` harness is in place.
 - Phase 0 verification milestone: the shared test harness now reuses the embedded PostgreSQL archive cache and an integration test exercises both PostgreSQL and Redis through the real store health checks; Docker daemon access is also included in the `make up` fallback check.
+- Phase 0 complete: `go vet ./...` and `go test ./...` pass; a fresh `make dev` run returned HTTP 200 from `/readyz` with PostgreSQL and Redis both `ok`, then shut down cleanly.
