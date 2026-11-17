@@ -2,7 +2,12 @@ PHASE 0: Foundation
 - Monorepo scaffold per the layout. Go module, docker-compose (postgres, redis, server), multi-stage Dockerfile, Makefile (up, down, test, lint, migrate).
 - /healthz and /readyz endpoints, config loader, slog setup, graceful shutdown.
 - GitHub Actions CI: lint + test.
-Done when: `make up` starts everything and `make test` passes.
+- Development and tests must not require sudo or Docker; this machine has neither available. Keep `docker-compose.yml`, but make `make up` print `docker compose not available, use: make dev` instead of failing when Docker Compose is unavailable.
+- `make dev` runs the gateway with embedded dependencies only when `DEV_EMBEDDED_DEPS=true` and `APP_ENV=development`. Use `github.com/fergusstrange/embedded-postgres` for a real PostgreSQL instance on port 5432 with data in the gitignored `.devdata/` directory and user, password, and database all set to `mission`. Use `github.com/alicebob/miniredis/v2` for Redis on port 6379.
+- Provide `server/internal/testutil` as the shared embedded PostgreSQL/Redis test harness so no test needs Docker.
+- Serve a responsive, dark game-launcher landing page from `GET /`, embedded with `go:embed`, with the `Project Mission` title, cards, a subtle accent glow, and no external CDNs or fonts. It polls `GET /api/status` every two seconds and displays status, version, uptime, environment, and green/red PostgreSQL and Redis lights.
+- Add `GET /api/status`, with tests, returning `{status, version, uptime_seconds, env, dependencies:{postgres, redis}}`.
+Done when: `make test` passes without Docker, `make dev` starts the gateway and embedded dependencies under the required development flags, and `/readyz` returns HTTP 200.
 
 PHASE 1: Accounts
 - REST: register, login, refresh, logout. argon2id password hashing. JWT access + refresh tokens.

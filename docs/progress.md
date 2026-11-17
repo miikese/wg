@@ -4,7 +4,7 @@ Last updated: 2026-11-17
 
 | Phase | Status | Summary |
 | --- | --- | --- |
-| Phase 0 — Foundation | not started | Repository baseline pending. |
+| Phase 0 — Foundation | in progress | Brief committed; implementing the service scaffold, containers, CI, tests, and docs. |
 | Phase 1 — Accounts | not started | — |
 | Phase 2 — Realtime world and day/night | not started | — |
 | Phase 3 — Wardrobe and skins | not started | — |
@@ -20,3 +20,5 @@ Last updated: 2026-11-17
 
 - The repository was empty at initial inspection; there was no existing implementation to preserve or reconcile.
 - Resume by starting the first phase not marked `done`, after reading `AGENTS.md` and `docs/phases.md`.
+- Phase 0 milestone: Step 0 is committed at `ab84276`; Go 1.22.2 is installed. This machine has no sudo or Docker access; `golangci-lint` and Godot are not installed locally.
+- Phase 0 requirements updated for this machine: development and tests are Docker-independent, with embedded PostgreSQL/Redis, a shared test harness, and an embedded launcher/status API required before completion.
