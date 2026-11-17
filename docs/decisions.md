@@ -29,3 +29,21 @@ Tests share a harness in `server/internal/testutil` that provides embedded Postg
 The gateway serves a responsive dark game-launcher page from `GET /`. Its HTML, CSS, and JavaScript are compiled into the binary with `go:embed`; it uses no external CDNs or fonts. The page identifies the game as `Project Mission`, uses cards and a subtle accent glow, and polls `GET /api/status` every two seconds.
 
 `GET /api/status` returns `status`, `version`, `uptime_seconds`, `env`, and dependency states for `postgres` and `redis`. The launcher presents those fields and uses green/red lights for the two dependencies. Automated tests cover both the page and status endpoint.
+
+## ADR-005: Accounts, sessions, and character ownership
+
+**Status:** accepted — 2026-11-17
+
+Phase 1 identifies accounts by a normalized, case-insensitive email address. Passwords are never trimmed and are stored only as salted Argon2id hashes (19 MiB memory, two iterations, one lane). Passwords must contain 12–128 bytes. Each account owns one character with a globally case-insensitive unique name; the server supplies level 1, XP 0, and coins 0. Character requests accept only a name, and authenticated identity determines ownership.
+
+Access and refresh tokens are HS256 JWTs with distinct token-use claims, a fixed issuer/audience, expiry, and random identifiers. Access tokens default to 15 minutes; refresh tokens default to 30 days. `JWT_SECRET` must provide at least 32 bytes outside development. Development may generate an ephemeral key when it is unset, keeping secrets out of version control; a restart then invalidates existing tokens.
+
+PostgreSQL stores only SHA-256 digests of refresh tokens. Refresh rotates the token atomically under a row lock. Reusing a rotated token revokes its session family; logout revokes that family. Other login sessions remain independent. Existing access tokens expire naturally within their short lifetime after logout.
+
+Redis applies a shared per-IP fixed-window limit across authentication endpoints (default 10 requests per minute), using an atomic script and expiry. The gateway uses the direct connection address and ignores untrusted forwarding headers. Dependency failures return a retryable service error instead of bypassing the limiter. A bounded password-work queue prevents concurrent Argon2id requests from exhausting memory.
+
+## ADR-006: Embedded migrations support local development and tests
+
+**Status:** accepted — 2026-11-17
+
+Ordered SQL migrations are embedded in Go and executed with `golang-migrate`. `make dev` applies them after its embedded PostgreSQL starts; integration tests use the same runner and files. `make migrate` and `make migrate-down` run a native Go migration command against `DATABASE_URL`, so account development never needs Docker. Non-embedded deployments apply migrations explicitly before serving account traffic.
