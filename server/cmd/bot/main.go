@@ -36,10 +36,14 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("BOT_DURATION: %w", err)
 	}
+	compression, err := strconv.ParseBool(env("BOT_COMPRESSION", "false"))
+	if err != nil {
+		return fmt.Errorf("BOT_COMPRESSION: %w", err)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	report, loadErr := bot.Run(ctx, bot.Config{URL: env("BOT_URL", "http://localhost:8080"), Zone: env("BOT_ZONE", "hub"), Count: count, Duration: duration, Prefix: os.Getenv("BOT_PREFIX"), Password: os.Getenv("BOT_PASSWORD")}, logger)
+	report, loadErr := bot.Run(ctx, bot.Config{Compression: compression, URL: env("BOT_URL", "http://localhost:8080"), Zone: env("BOT_ZONE", "hub"), Count: count, Duration: duration, Prefix: os.Getenv("BOT_PREFIX"), Password: os.Getenv("BOT_PASSWORD")}, logger)
 	if err := json.NewEncoder(os.Stdout).Encode(report); err != nil {
 		return err
 	}

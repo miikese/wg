@@ -107,7 +107,7 @@ func TestWorldConfiguration(t *testing.T) {
 		t.Fatalf("world config: %v", err)
 	}
 	for _, tc := range []struct{ key, value string }{
-		{"WORLD_DAY_LENGTH", "19s"}, {"WORLD_DAY_LENGTH", "invalid"}, {"WORLD_DAY_LENGTH", "8761h"},
+		{"WORLD_DAY_LENGTH", "19s"}, {"WORLD_DAY_LENGTH", "20.0000001s"}, {"WORLD_DAY_LENGTH", "invalid"}, {"WORLD_DAY_LENGTH", "8761h"},
 		{"WORLD_EPOCH", "yesterday"}, {"WORLD_CONTENT_PATH", ""},
 	} {
 		t.Run(tc.key+tc.value, func(t *testing.T) {

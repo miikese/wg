@@ -94,6 +94,21 @@ Zone spawn, bounds, speed, capacity, snapshot cadence, and spatial interest sett
 
 Connections have bounded queues, strict input validation, access-token expiry, and graceful shutdown. Character membership ends on leave/disconnect; zero input stops movement, and stale directions expire after 250 ms. Realtime integration tests use the Docker-free harness and exercise authenticated ownership, movement, duplicate membership, clock cadence/events, leave/rejoin, invalid frames, expiry, and shutdown.
 
+### Development world viewer
+
+Open [http://localhost:8080/debug/world](http://localhost:8080/debug/world), or follow **View live world** on the launcher. The page shows every zone as a top-down canvas with labelled moving player/bot dots, the total player count, and a sky bar driven by the server clock. It uses a read-only feed polled twice a second and needs no login or external assets. Both debug routes exist only when `APP_ENV=development`; they return 404 in production. The viewer does not join a zone or count as a player.
+
+For a quick 20-bot demo, run these commands in separate terminals from the repository root:
+
+```sh
+GOCACHE=$PWD/.gocache AUTH_RATE_LIMIT=1000 WORLD_DAY_LENGTH=20s make dev
+GOCACHE=$PWD/.gocache BOT_COUNT=20 BOT_DURATION=60s make bots
+```
+
+Set `BOT_COUNT=N` to choose the load. Registration and login consume at least `2*N` authentication requests from the shared IP allowance; raise `AUTH_RATE_LIMIT` on the development gateway accordingly. `WORLD_DAY_LENGTH=20s` makes a full day/night cycle visible quickly. Keep the gateway running while bots run; dots disappear when bots disconnect.
+
+On a stronger server, raise a zone's `snapshot_hz` in `content/world.json` from 5 to 10 or 20 (valid values are 1, 2, 4, 5, 10, 20), then restart the gateway. A separate content file can be selected with `WORLD_CONTENT_PATH`. Movement remains at 20 Hz. Measure cadence on the target machine with gateway and bots running alone before choosing a higher rate; the two-core Celeron N4020 hosts gateway, bots, PostgreSQL, and Redis together and cannot be assumed to sustain the declared rate under 100-player load.
+
 ### Bot load test
 
 Start a local gateway with enough authentication allowance to provision 100 fresh accounts. Use an accelerated clock to observe all phase events during a one-minute run:
@@ -104,9 +119,9 @@ AUTH_RATE_LIMIT=1000 WORLD_DAY_LENGTH=20s make dev
 BOT_COUNT=100 BOT_DURATION=60s make bots
 ```
 
-The bot command registers accounts, logs in, creates characters, joins the configured zone, and sends deterministic wandering directions at 20 Hz. Workload duration begins after all bots have joined; early connections keep receiving during provisioning. It checks the declared snapshot cadence, increasing ticks, input acknowledgments, periodic time samples, and cross-client clock agreement within 2 ms, then prints a JSON report. Nonzero exit means a failure. Bot accounts remain in the local database; each run uses a fresh prefix. Apply this workload only to a development gateway.
+The bot command registers accounts, logs in, creates characters, joins the configured zone, and sends deterministic wandering directions at 20 Hz. Workload duration begins after all bots have joined; early connections keep receiving during provisioning. It checks connection stability, increasing ticks, input acknowledgments, periodic time samples, and cross-client clock agreement within 2 ms, then prints a JSON report. Nonzero exit means a connection, acknowledgment, protocol, or clock failure. Snapshot cadence is a reported metric: below 75% of the declared rate prints a WARNING and does not fail a stable run. Bot accounts remain in the local database; each run uses a fresh prefix. Apply this workload only to a development gateway.
 
-Settings are `BOT_URL` (default `http://localhost:8080`), `BOT_ZONE` (`hub`), `BOT_COUNT` (`100`), `BOT_DURATION` (`60s`, minimum `6s`), optional `BOT_PREFIX` (up to 16 ASCII letters/digits/underscores), and optional `BOT_PASSWORD`. Unset passwords are generated securely and never logged. Automated integration exercises 100 simultaneous bots for 12 seconds with the default 24-minute clock. Longer live acceptance results are recorded in [`docs/phase2-load-test.md`](docs/phase2-load-test.md).
+Settings are `BOT_URL` (default `http://localhost:8080`), `BOT_ZONE` (`hub`), `BOT_COUNT` (`100`), `BOT_DURATION` (`60s`, minimum `6s`), optional `BOT_PREFIX` (up to 16 ASCII letters/digits/underscores), optional `BOT_PASSWORD`, and `BOT_COMPRESSION` (`false`; enable when testing a limited network). Unset passwords are generated securely and never logged. Automated integration exercises 100 simultaneous bots for 12 seconds with the default 24-minute clock. The isolated 60-second live acceptance report and machine limitations are recorded in [`docs/progress.md`](docs/progress.md) and [`docs/decisions.md`](docs/decisions.md).
 
 ## Repository map
 

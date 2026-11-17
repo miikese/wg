@@ -129,19 +129,13 @@ type incoming struct {
 }
 
 func readMessages(ctx context.Context, conn *websocket.Conn, ch chan<- incoming) {
-	window := time.Now()
-	count := 0
+	limiter := newFrameLimiter(time.Now())
 	for {
 		kind, data, err := conn.Read(ctx)
 		in := incoming{err: err}
 		if err == nil {
-			if time.Since(window) >= time.Second {
-				window = time.Now()
-				count = 0
-			}
-			count++
 			switch {
-			case count > 60:
+			case !limiter.allow(time.Now()):
 				in.err = errors.New("rate limited")
 				in.code = websocket.StatusPolicyViolation
 			case kind != websocket.MessageText:
@@ -166,7 +160,7 @@ func readMessages(ctx context.Context, conn *websocket.Conn, ch chan<- incoming)
 }
 
 func writeMessage(ctx context.Context, conn *websocket.Conn, m protocol.ServerMessage) error {
-	raw, err := json.Marshal(m)
+	raw, err := m.MarshalJSON()
 	if err != nil {
 		return err
 	}

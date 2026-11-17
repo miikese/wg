@@ -133,8 +133,8 @@ func Load() (Config, error) {
 	if cfg.WorldDayLength, err = durationEnv("WORLD_DAY_LENGTH", 24*time.Minute); err != nil {
 		return Config{}, err
 	}
-	if cfg.WorldDayLength < 20*time.Second || cfg.WorldDayLength > 365*24*time.Hour {
-		return Config{}, fmt.Errorf("WORLD_DAY_LENGTH must be between 20s and 8760h")
+	if cfg.WorldDayLength < 20*time.Second || cfg.WorldDayLength > 365*24*time.Hour || cfg.WorldDayLength%time.Millisecond != 0 {
+		return Config{}, fmt.Errorf("WORLD_DAY_LENGTH must be whole milliseconds between 20s and 8760h")
 	}
 	if cfg.WorldEpoch, err = time.Parse(time.RFC3339, envOrDefault("WORLD_EPOCH", "2026-01-01T00:00:00Z")); err != nil {
 		return Config{}, fmt.Errorf("WORLD_EPOCH must be RFC3339: %w", err)

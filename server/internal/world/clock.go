@@ -16,7 +16,7 @@ type Clock struct {
 
 // NewClock creates a clock that remains consistent across zones and restarts.
 func NewClock(epoch time.Time, length time.Duration, phases ClockConfig) (*Clock, error) {
-	if length < 20*time.Second || epoch.IsZero() || !(0 < phases.Dawn && phases.Dawn < phases.Day && phases.Day < phases.Dusk && phases.Dusk < phases.Night && phases.Night < 1) {
+	if length < 20*time.Second || length%time.Millisecond != 0 || epoch.IsZero() || !(0 < phases.Dawn && phases.Dawn < phases.Day && phases.Day < phases.Dusk && phases.Dusk < phases.Night && phases.Night < 1) {
 		return nil, fmt.Errorf("invalid world clock")
 	}
 	return &Clock{epoch: epoch, length: length, phases: phases}, nil

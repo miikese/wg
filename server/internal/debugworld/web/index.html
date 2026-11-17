@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <title>Live world · Project Mission</title>
+  <style>
+    :root { color-scheme: dark; font-family: ui-sans-serif, system-ui, sans-serif; color: #f4f7ff; background: #070a12; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(ellipse at 70% 0, #201839, #070a12 65%); min-height: 100vh; }
+    main { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 30px 0; }
+    nav, .heading, .metrics { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+    nav { padding-bottom: 28px; border-bottom: 1px solid #ffffff18; }
+    a { color: #b5a5ff; text-decoration: none; } a:hover { text-decoration: underline; }
+    .kicker { color: #a48fff; font-size: .72rem; text-transform: uppercase; letter-spacing: .16em; }
+    h1 { letter-spacing: -.05em; font-size: clamp(2rem, 6vw, 3.4rem); margin: 10px 0; }
+    p { color: #9ba7bd; line-height: 1.6; }
+    .card { padding: 22px; border: 1px solid #ffffff18; border-radius: 20px; background: #101624c9; margin-top: 22px; }
+    .metrics { justify-content: flex-start; gap: 32px; margin-bottom: 22px; color: #9ba7bd; }
+    strong { color: #f4f7ff; }
+    #connection { color: #42df91; } #connection.offline { color: #ff647c; }
+    .sky { position: relative; height: 38px; border-radius: 12px; overflow: hidden; background: linear-gradient(90deg, #111b3f 0%, #232956 24%, #d58b85 27%, #70bde5 34%, #70bde5 69%, #e18873 76%, #111b3f 82%); }
+    #sun { position: absolute; top: 7px; width: 24px; height: 24px; border-radius: 50%; background: #fff0c2; box-shadow: 0 0 18px #fff0c2aa; transform: translateX(-50%); }
+    .sky-labels { display: flex; justify-content: space-between; margin-top: 8px; color: #9ba7bd; font-size: .8rem; }
+    canvas { display: block; width: 100%; height: clamp(420px, 62vw, 680px); border-radius: 12px; background: #090f1b; }
+    .note { font-size: .85rem; margin-bottom: 0; }
+    @media (max-width: 560px) { .card { padding: 14px; } .metrics { gap: 16px; } }
+  </style>
+</head>
+<body>
+<main>
+  <nav><a href="/">← Project Mission launcher</a><span class="kicker">Live world</span></nav>
+  <div class="heading"><div><p class="kicker">The city in motion</p><h1>Watch the world unfold.</h1></div><p id="connection" role="status" aria-live="polite">Connecting…</p></div>
+  <section class="card" aria-label="World clock and population">
+    <div class="metrics"><span>Players online <strong id="players">0</strong></span><span>World time <strong id="clock">—</strong></span><span>Day <strong id="day">—</strong></span><span>Phase <strong id="phase">—</strong></span></div>
+    <div class="sky" aria-label="Server day and night cycle"><span id="sun"></span></div>
+    <div class="sky-labels"><span>Midnight</span><span>Dawn</span><span>Noon</span><span>Dusk</span><span>Midnight</span></div>
+  </section>
+  <section class="card" aria-label="Top-down view of every zone">
+    <canvas id="map" aria-label="Labelled player positions in every zone">Your browser needs canvas support to show the live map.</canvas>
+    <p class="note">Each dot is a player or bot. The map follows the group as it moves; labels show character names. Updates arrive twice a second.</p>
+  </section>
+</main>
+<script>
+(() => {
+  const canvas = document.querySelector("#map");
+  const ctx = canvas.getContext("2d");
+  const connection = document.querySelector("#connection");
+  let state = null;
+  let receivedAt = 0;
+
+  function color(id) {
+    let hash = 0;
+    for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
+    return `hsl(${Math.abs(hash) % 360} 78% 72%)`;
+  }
+
+  function draw() {
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+    }
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    if (!state) {
+      ctx.fillStyle = "#9ba7bd"; ctx.font = "15px system-ui";
+      ctx.fillText("Waiting for the live world…", 24, 42);
+      return;
+    }
+    const time = state.time;
+    const elapsed = Math.min(performance.now() - receivedAt, 2000);
+    const absolute = time.fraction + elapsed / time.day_length_ms;
+    const fraction = absolute % 1;
+    const minutes = Math.floor(fraction * 24 * 60);
+    document.querySelector("#clock").textContent = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+    document.querySelector("#day").textContent = time.day + Math.floor(absolute);
+    document.querySelector("#sun").style.left = `${fraction * 100}%`;
+    const columns = width < 600 ? 1 : Math.ceil(Math.sqrt(state.zones.length));
+    const rows = Math.ceil(state.zones.length / columns);
+    state.zones.forEach((zone, index) => {
+      const tileW = width / columns, tileH = height / rows;
+      const left = (index % columns) * tileW, top = Math.floor(index / columns) * tileH;
+      ctx.save(); ctx.beginPath(); ctx.rect(left, top, tileW, tileH); ctx.clip();
+      ctx.strokeStyle = "#ffffff18"; ctx.strokeRect(left + 8, top + 8, tileW - 16, tileH - 16);
+      ctx.fillStyle = "#b5a5ff"; ctx.font = "13px system-ui";
+      ctx.fillText(`${zone.id} · ${zone.entities.length} players · ${zone.snapshot_hz} Hz`, left + 20, top + 30);
+      let minX = zone.bounds.min.x, maxX = zone.bounds.max.x, minZ = zone.bounds.min.z, maxZ = zone.bounds.max.z;
+      if (zone.entities.length) {
+        const xs = zone.entities.map(e => e.position.x), zs = zone.entities.map(e => e.position.z);
+        const centerX = (Math.min(...xs) + Math.max(...xs)) / 2, centerZ = (Math.min(...zs) + Math.max(...zs)) / 2;
+        const span = Math.max(64, Math.max(...xs) - Math.min(...xs) + 24, Math.max(...zs) - Math.min(...zs) + 24);
+        minX = centerX - span / 2; maxX = centerX + span / 2; minZ = centerZ - span / 2; maxZ = centerZ + span / 2;
+      }
+      const scale = Math.min((tileW - 90) / (maxX - minX), (tileH - 100) / (maxZ - minZ));
+      const mapW = (maxX - minX) * scale, mapH = (maxZ - minZ) * scale;
+      const offsetX = left + (tileW - mapW) / 2, offsetY = top + 50 + (tileH - 70 - mapH) / 2;
+      ctx.strokeStyle = "#ffffff0c"; ctx.lineWidth = 1;
+      for (let i = 0; i <= 8; i++) {
+        ctx.beginPath(); ctx.moveTo(offsetX + mapW * i / 8, offsetY); ctx.lineTo(offsetX + mapW * i / 8, offsetY + mapH); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(offsetX, offsetY + mapH * i / 8); ctx.lineTo(offsetX + mapW, offsetY + mapH * i / 8); ctx.stroke();
+      }
+      zone.entities.forEach(entity => {
+        const x = offsetX + (entity.position.x - minX) * scale, y = offsetY + (entity.position.z - minZ) * scale;
+        ctx.fillStyle = color(entity.id); ctx.beginPath(); ctx.arc(x, y, 4, 0, 2 * Math.PI); ctx.fill();
+        ctx.font = "10px system-ui"; ctx.strokeStyle = "#090f1b"; ctx.lineWidth = 3;
+        ctx.strokeText(entity.name, x + 7, y - 7); ctx.fillText(entity.name, x + 7, y - 7);
+      });
+      ctx.restore();
+    });
+  }
+
+  async function poll() {
+    const abort = new AbortController();
+    const timeout = setTimeout(() => abort.abort(), 4000);
+    try {
+      const response = await fetch("/debug/world/state", {cache: "no-store", signal: abort.signal});
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      state = await response.json(); receivedAt = performance.now();
+      document.querySelector("#players").textContent = state.player_count;
+      document.querySelector("#phase").textContent = state.time.phase;
+      connection.textContent = "Live"; connection.className = "";
+    } catch (_) {
+      connection.textContent = "World unavailable — reconnecting…"; connection.className = "offline";
+    } finally {
+      clearTimeout(timeout);
+      setTimeout(poll, 500);
+    }
+  }
+  poll(); setInterval(draw, 1000 / 30);
+})();
+</script>
+</body>
+</html>

@@ -12,6 +12,7 @@ import (
 	"github.com/project-mission/project-mission/server/internal/auth"
 	"github.com/project-mission/project-mission/server/internal/buildinfo"
 	"github.com/project-mission/project-mission/server/internal/config"
+	"github.com/project-mission/project-mission/server/internal/debugworld"
 	"github.com/project-mission/project-mission/server/internal/embeddeddeps"
 	"github.com/project-mission/project-mission/server/internal/health"
 	"github.com/project-mission/project-mission/server/internal/httpapi"
@@ -91,7 +92,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	statusHandler := statusapi.NewHandler(healthHandler, buildinfo.Version, cfg.Environment, time.Now())
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.NewRouter(logger, healthHandler, statusHandler, accountHandler, realtimeHandler),
+		Handler:           httpapi.NewRouter(logger, healthHandler, statusHandler, accountHandler, realtimeHandler, debugworld.NewHandler(cfg.Environment, realtimeWorld)),
 		ReadHeaderTimeout: 5 * cfg.ReadinessTimeout,
 		IdleTimeout:       60 * cfg.ReadinessTimeout,
 	}

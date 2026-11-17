@@ -51,8 +51,9 @@ type zone struct {
 	players map[string]*player
 }
 type result struct {
-	sub *Subscription
-	err error
+	sub  *Subscription
+	view *View
+	err  error
 }
 type command struct {
 	ctx       context.Context
@@ -161,6 +162,8 @@ func (w *World) apply(cmd command, now time.Time) result {
 		return result{err: err}
 	}
 	switch cmd.kind {
+	case "view":
+		return result{view: w.view(now)}
 	case "join":
 		z, ok := w.zones[cmd.zone]
 		if !ok {

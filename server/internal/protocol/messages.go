@@ -115,12 +115,8 @@ func (e Entity) WithCachedJSON() Entity {
 }
 
 func (e Entity) marshalFields() ([]byte, error) {
-	type fields struct {
-		ID       string `json:"id"`
-		Name     string `json:"name"`
-		Position Vector `json:"position"`
-	}
-	return json.Marshal(fields{ID: e.ID, Name: e.Name, Position: e.Position})
+	type fields Entity
+	return json.Marshal(fields(e))
 }
 
 // MarshalJSON reuses immutable entity JSON while preserving correctness after state changes.
@@ -163,4 +159,59 @@ type ServerMessage struct {
 	Time       *WorldTime `json:"time,omitempty"`
 	Event      string     `json:"event,omitempty"`
 	Error      *Error     `json:"error,omitempty"`
+}
+
+// MarshalJSON assembles frames from immutable entity JSON without reencoding each
+// visible entity for every receiver. The header retains the struct's wire tags.
+func (m ServerMessage) MarshalJSON() ([]byte, error) {
+	type fields ServerMessage
+	header := fields(m)
+	header.Entities, header.Added, header.Updated, header.Removed = nil, nil, nil, nil
+	raw, err := json.Marshal(header)
+	if err != nil {
+		return nil, err
+	}
+	capacity := len(raw) + 128 + len(m.Removed)*64
+	for _, entities := range [][]Entity{m.Entities, m.Added, m.Updated} {
+		for _, entity := range entities {
+			if entity.encodingMatches() {
+				capacity += len(entity.encoding.data) + 1
+			} else {
+				capacity += 256
+			}
+		}
+	}
+	buf := make([]byte, len(raw)-1, capacity)
+	copy(buf, raw[:len(raw)-1])
+	for _, field := range []struct {
+		name     string
+		entities []Entity
+	}{{"entities", m.Entities}, {"added", m.Added}, {"updated", m.Updated}} {
+		if len(field.entities) == 0 {
+			continue
+		}
+		buf = append(buf, ',', '"')
+		buf = append(buf, field.name...)
+		buf = append(buf, '"', ':', '[')
+		for i, entity := range field.entities {
+			if i > 0 {
+				buf = append(buf, ',')
+			}
+			encoded, encodeErr := entity.MarshalJSON()
+			if encodeErr != nil {
+				return nil, encodeErr
+			}
+			buf = append(buf, encoded...)
+		}
+		buf = append(buf, ']')
+	}
+	if len(m.Removed) > 0 {
+		removed, removeErr := json.Marshal(m.Removed)
+		if removeErr != nil {
+			return nil, removeErr
+		}
+		buf = append(buf, `,"removed":`...)
+		buf = append(buf, removed...)
+	}
+	return append(buf, '}'), nil
 }

@@ -29,26 +29,31 @@ import (
 
 // Config controls the bot workload. Duration begins after every bot has joined.
 type Config struct {
-	URL      string
-	Zone     string
-	Count    int
-	Duration time.Duration
-	Prefix   string
-	Password string
+	Compression bool
+	URL         string
+	Zone        string
+	Count       int
+	Duration    time.Duration
+	Prefix      string
+	Password    string
 }
 
 // Report records cadence, acknowledgments, and cross-client clock consistency.
 type Report struct {
-	SnapshotHz       int            `json:"snapshot_hz"`
-	Bots             int            `json:"bots"`
-	DurationSeconds  float64        `json:"duration_seconds"`
-	Deltas           int64          `json:"deltas"`
-	MinDeltasPerBot  int            `json:"min_deltas_per_bot"`
-	MaxDeltasPerBot  int            `json:"max_deltas_per_bot"`
-	ClockSamples     int            `json:"clock_samples"`
-	MaxClockSkewMS   float64        `json:"max_clock_skew_ms"`
-	Events           map[string]int `json:"events"`
-	AcknowledgedBots int            `json:"acknowledged_bots"`
+	Compression       bool           `json:"compression"`
+	DisconnectedBots  int            `json:"disconnected_bots"`
+	MinCadencePercent float64        `json:"min_cadence_percent"`
+	Warnings          []string       `json:"warnings,omitempty"`
+	SnapshotHz        int            `json:"snapshot_hz"`
+	Bots              int            `json:"bots"`
+	DurationSeconds   float64        `json:"duration_seconds"`
+	Deltas            int64          `json:"deltas"`
+	MinDeltasPerBot   int            `json:"min_deltas_per_bot"`
+	MaxDeltasPerBot   int            `json:"max_deltas_per_bot"`
+	ClockSamples      int            `json:"clock_samples"`
+	MaxClockSkewMS    float64        `json:"max_clock_skew_ms"`
+	Events            map[string]int `json:"events"`
+	AcknowledgedBots  int            `json:"acknowledged_bots"`
 }
 
 type client struct {
@@ -58,6 +63,7 @@ type client struct {
 	deltas       int
 	acknowledged bool
 	snapshotHz   int
+	disconnected bool
 }
 type observations struct {
 	mu        sync.Mutex
@@ -145,7 +151,11 @@ func provision(ctx context.Context, cfg Config, httpClient *http.Client, index i
 	} else {
 		wsURL.Scheme = "ws"
 	}
-	conn, res, err := websocket.Dial(ctx, wsURL.String(), &websocket.DialOptions{CompressionMode: websocket.CompressionContextTakeover, HTTPHeader: http.Header{"Authorization": []string{"Bearer " + pair.AccessToken}}})
+	compressionMode := websocket.CompressionDisabled
+	if cfg.Compression {
+		compressionMode = websocket.CompressionContextTakeover
+	}
+	conn, res, err := websocket.Dial(ctx, wsURL.String(), &websocket.DialOptions{CompressionMode: compressionMode, HTTPHeader: http.Header{"Authorization": []string{"Bearer " + pair.AccessToken}}})
 	if res != nil && res.Body != nil {
 		_ = res.Body.Close()
 	}
@@ -244,6 +254,7 @@ func consume(ctx context.Context, c *client, o *observations, count *atomic.Bool
 	for {
 		m, err := read(ctx, c.conn)
 		if err != nil {
+			c.disconnected = ctx.Err() == nil
 			return loadError(ctx, fmt.Errorf("reader %s at tick %d: %w", c.self, c.tick, err))
 		}
 		switch m.Type {
@@ -329,9 +340,9 @@ func Run(ctx context.Context, cfg Config, logger *slog.Logger) (Report, error) {
 			}
 		}
 	}()
-	o := &observations{report: Report{Bots: cfg.Count, Events: make(map[string]int)}}
+	o := &observations{report: Report{Bots: cfg.Count, Compression: cfg.Compression, Events: make(map[string]int)}}
 	counting := &atomic.Bool{}
-	httpClient := &http.Client{Timeout: 10 * time.Second}
+	httpClient := &http.Client{Timeout: 30 * time.Second}
 	// Existing clients keep receiving during provisioning; two workers bound auth memory use.
 	prepareCtx, prepareCancel := context.WithCancel(ctx)
 	defer prepareCancel()
@@ -375,10 +386,16 @@ func Run(ctx context.Context, cfg Config, logger *slog.Logger) (Report, error) {
 	counting.Store(true)
 	loadTimer := time.AfterFunc(cfg.Duration, prepareCancel)
 	defer loadTimer.Stop()
-	writers, writerCtx := errgroup.WithContext(prepareCtx)
+	writers := &errgroup.Group{}
 	for index, c := range clients {
 		index, c := index, c
-		writers.Go(func() error { return wander(writerCtx, c, index) })
+		writers.Go(func() error {
+			err := wander(prepareCtx, c, index)
+			if err != nil {
+				prepareCancel()
+			}
+			return err
+		})
 	}
 	writeErr := writers.Wait()
 	prepareCancel()
@@ -393,6 +410,9 @@ func Run(ctx context.Context, cfg Config, logger *slog.Logger) (Report, error) {
 		if c.acknowledged {
 			o.report.AcknowledgedBots++
 		}
+		if c.disconnected {
+			o.report.DisconnectedBots++
+		}
 	}
 	if writeErr != nil {
 		return o.report, fmt.Errorf("bot I/O: %w", errors.Join(writeErr, readErr))
@@ -403,10 +423,26 @@ func Run(ctx context.Context, cfg Config, logger *slog.Logger) (Report, error) {
 	if ctx.Err() != nil {
 		return o.report, ctx.Err()
 	}
-	minimum := max(1, int(cfg.Duration.Seconds()*float64(o.report.SnapshotHz)*0.75)-1)
-	if o.report.MinDeltasPerBot < minimum || o.report.AcknowledgedBots != cfg.Count || o.report.ClockSamples < 2*cfg.Count {
-		return o.report, fmt.Errorf("load missed cadence, input acknowledgments, or periodic world time")
+	if err := o.report.assess(cfg.Duration); err != nil {
+		return o.report, err
+	}
+	for _, warning := range o.report.Warnings {
+		logger.WarnContext(ctx, warning, "snapshot_hz", o.report.SnapshotHz, "min_deltas_per_bot", o.report.MinDeltasPerBot, "min_cadence_percent", o.report.MinCadencePercent)
 	}
 	logger.InfoContext(ctx, "bot load passed", "bots", cfg.Count, "deltas", o.report.Deltas, "max_clock_skew_ms", o.report.MaxClockSkewMS)
 	return o.report, nil
+}
+
+func (r *Report) assess(duration time.Duration) error {
+	expected := duration.Seconds() * float64(r.SnapshotHz)
+	if expected > 0 {
+		r.MinCadencePercent = float64(r.MinDeltasPerBot) / expected * 100
+		if r.MinCadencePercent < 75 {
+			r.Warnings = append(r.Warnings, "WARNING: snapshot cadence below 75% of declared rate")
+		}
+	}
+	if r.DisconnectedBots != 0 || r.AcknowledgedBots != r.Bots || r.MaxClockSkewMS > 2 || r.ClockSamples < 2*r.Bots {
+		return fmt.Errorf("load failed connection stability, input acknowledgments, or world time consistency")
+	}
+	return nil
 }

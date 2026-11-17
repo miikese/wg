@@ -171,13 +171,42 @@ Every 50 ms (20 Hz) the server advances positions by at most content-defined spe
 {"version":1,"type":"left","tick":0,"last_seq":0}
 ```
 
-World time is derived from `WORLD_EPOCH` (UTC RFC3339, default `2026-01-01T00:00:00Z`) and `WORLD_DAY_LENGTH` (default `24m`, minimum `20s`), consistently across zones and gateway restarts with identical configuration. `day` is the signed day index since the epoch, `fraction` is [0,1), and `hour` is fraction × 24. `server_unix_ms` timestamps the observation. Interpolate elapsed real time divided by `day_length_ms` between observations. The server broadcasts `world_time` every five seconds and `time_event` when crossing `dawn`, `day`, `dusk`, or `night` thresholds from `content/world.json`. Dawn is 06:00–07:00, day 07:00–18:00, dusk 18:00–19:00, night 19:00–06:00. Each crossed boundary emits once; after a long process suspension, event replay is bounded to the current and preceding day. Event names identify the crossed boundary; the attached time describes the current observation.
+World time is derived from `WORLD_EPOCH` (UTC RFC3339, default `2026-01-01T00:00:00Z`) and `WORLD_DAY_LENGTH` (default `24m`, minimum `20s`, whole milliseconds), consistently across zones and gateway restarts with identical configuration. `day` is the signed day index since the epoch, `fraction` is [0,1), and `hour` is fraction × 24. `server_unix_ms` timestamps the observation. Interpolate elapsed real time divided by `day_length_ms` between observations. The server broadcasts `world_time` every five seconds and `time_event` when crossing `dawn`, `day`, `dusk`, or `night` thresholds from `content/world.json`. Dawn is 06:00–07:00, day 07:00–18:00, dusk 18:00–19:00, night 19:00–06:00. Each crossed boundary emits once; after a long process suspension, event replay is bounded to the current and preceding day. Event names identify the crossed boundary; the attached time describes the current observation.
 
 ```json
 {"version":1,"type":"time_event","tick":200,"last_seq":0,"event":"night","time":{"day":320,"fraction":0.8,"hour":19.2,"phase":"night","server_unix_ms":1794873600000,"day_length_ms":1440000}}
 {"version":1,"type":"error","tick":0,"last_seq":0,"error":{"code":"invalid_input","message":"Invalid realtime message."}}
 ```
 
-The gateway supports negotiated `permessage-deflate` compression with context takeover; bots request it for dense-zone workloads. Limits apply to decoded input frames.
+The gateway supports negotiated `permessage-deflate` compression with context takeover. Bot loads use uncompressed frames by default to conserve CPU on the development machine. Limits apply to decoded input frames.
 
-Transport limits: 4096-byte text frames, 60 messages per second per connection, five seconds to join after connecting/leaving, two-second write deadlines, and a 64-message bounded output queue. Slow readers are disconnected and removed from the world. Socket errors use the account error shape inside a versioned `type: error` frame. Codes are `invalid_input`, `not_joined`, `already_joined`, `unknown_zone`, `zone_full`, and `invalid_sequence`; `rate_limited` ends the connection. Invalid frame format ends the connection with 1008 (1003 for binary frames, 1009 for oversized frames); expired JWTs use 1008, slow readers use 1013, and shutdown uses 1001. Pre-upgrade failures use HTTP 401 (JWT), 409 (`character_required`), or 503 (database/world unavailable). No in-memory world positions persist across gateway restarts.
+Transport limits: 4096-byte text frames, 60 messages per second with a bounded burst of 120 frames per connection, five seconds to join after connecting/leaving, two-second write deadlines, and a 64-message bounded output queue. Slow readers are disconnected and removed from the world. Socket errors use the account error shape inside a versioned `type: error` frame. Codes are `invalid_input`, `not_joined`, `already_joined`, `unknown_zone`, `zone_full`, and `invalid_sequence`; `rate_limited` ends the connection. Invalid frame format ends the connection with 1008 (1003 for binary frames, 1009 for oversized frames); expired JWTs use 1008, slow readers use 1013, and shutdown uses 1001. Pre-upgrade failures use HTTP 401 (JWT), 409 (`character_required`), or 503 (database/world unavailable). No in-memory world positions persist across gateway restarts.
+
+## Development world inspection (Phase 2)
+
+These read-only routes are registered only when `APP_ENV=development`. In production and all other environments both return HTTP 404. They require no account token, expose only public character state, and never join or change the world. Responses use `Cache-Control: no-store`.
+
+### `GET /debug/world`
+
+Returns HTTP 200 with a self-contained HTML canvas viewer. The viewer polls the state endpoint twice a second with one request at a time, displays every zone's labelled characters and the total player count, and interpolates the sky bar from the server's clock. The launcher links here in development.
+
+### `GET /debug/world/state`
+
+Returns HTTP 200 with a simulation-owned copy of all zones and members (including characters outside another player's interest radius):
+
+```json
+{
+  "version": 1,
+  "tick": 120,
+  "time": {"day": 0, "fraction": 0.5, "hour": 12, "phase": "day", "server_unix_ms": 1763395200000, "day_length_ms": 20000},
+  "player_count": 1,
+  "zones": [{
+    "id": "hub",
+    "bounds": {"min": {"x": -500, "z": -500}, "max": {"x": 500, "z": 500}},
+    "snapshot_hz": 5,
+    "entities": [{"id": "<character UUID>", "name": "NightRunner", "position": {"x": 0.3, "z": 0}}]
+  }]
+}
+```
+
+Empty zones have `"entities":[]`; `player_count` counts memberships across all zones, excluding observers. Clock fields have the same meaning as WebSocket world time. A stopped or unavailable world returns HTTP 503 with `{"error":{"code":"world_unavailable","message":"World inspection temporarily unavailable."}}`. POST and other write methods return HTTP 405; no debug write endpoint exists.

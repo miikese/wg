@@ -10,6 +10,8 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -X github.com/pr
 FROM alpine:3.20
 RUN apk add --no-cache ca-certificates && addgroup -S mission && adduser -S -G mission mission
 USER mission
+WORKDIR /app
+COPY --from=build /src/content/world.json /app/content/world.json
 COPY --from=build /out/gateway /usr/local/bin/gateway
 EXPOSE 8080
 ENTRYPOINT ["gateway"]

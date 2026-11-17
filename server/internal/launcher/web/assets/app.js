@@ -30,6 +30,7 @@ async function refreshStatus() {
     const response = await fetch("/api/status", { cache: "no-store" });
     if (!response.ok) throw new Error(`status ${response.status}`);
     const status = await response.json();
+    document.querySelector("#world-debug-link").hidden = status.env !== "development";
     elements.overall.textContent = status.status;
     elements.overall.className = `status-pill ${status.status === "ready" ? "ready" : "degraded"}`;
     elements.version.textContent = status.version;

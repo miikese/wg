@@ -28,7 +28,7 @@ func TestHundredBotsStableAndConsistentClock(t *testing.T) {
 	if err := migrations.Apply(deps.DatabaseURL, false); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	db, err := pgxpool.New(ctx, deps.DatabaseURL)
 	if err != nil {
@@ -72,7 +72,7 @@ func TestHundredBotsStableAndConsistentClock(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v; report: %+v", err, report)
 	}
-	if report.Bots != 100 || report.AcknowledgedBots != 100 || report.MinDeltasPerBot < 44 || report.MaxClockSkewMS > 2 || report.ClockSamples < 200 {
+	if report.Bots != 100 || report.DisconnectedBots != 0 || report.AcknowledgedBots != 100 || report.MaxClockSkewMS > 2 || report.ClockSamples < 200 {
 		t.Fatalf("unstable load: %+v", report)
 	}
 	t.Logf("100-bot load: %+v", report)

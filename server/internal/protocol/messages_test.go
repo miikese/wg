@@ -68,3 +68,22 @@ func TestEntityEncodingPreservesChangedAuthoritativeState(t *testing.T) {
 		t.Fatal("cached state mismatch")
 	}
 }
+
+func TestServerFrameEncodingPreservesEveryField(t *testing.T) {
+	entity := Entity{ID: "one", Name: "Runner\"\n", Position: Vector{X: 1, Z: -2}}.WithCachedJSON()
+	m := ServerMessage{Version: 1, Type: "delta", ZoneID: "hub", SelfID: "one", SnapshotHz: 5, Tick: 42, LastSeq: 3, Entities: []Entity{entity}, Added: []Entity{entity}, Updated: []Entity{entity}, Removed: []string{"departed\""}, Time: &WorldTime{Phase: "day", DayLengthMS: 20000}, Event: "day", Error: &Error{Code: "invalid_input", Message: "test"}}
+	raw, err := m.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded ServerMessage
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatalf("invalid frame: %s: %v", raw, err)
+	}
+	if decoded.Type != m.Type || decoded.Tick != 42 || decoded.LastSeq != 3 || decoded.SelfID != "one" || decoded.SnapshotHz != 5 || len(decoded.Entities) != 1 || len(decoded.Added) != 1 || len(decoded.Updated) != 1 || len(decoded.Removed) != 1 || decoded.Time.Phase != "day" || decoded.Error.Code != "invalid_input" {
+		t.Fatalf("missing frame fields: %s", raw)
+	}
+	if decoded.Updated[0].Name != entity.Name || decoded.Updated[0].Position != entity.Position || decoded.Removed[0] != m.Removed[0] {
+		t.Fatalf("entity escaping/state: %s", raw)
+	}
+}
