@@ -40,7 +40,7 @@ test('GLB URLs preserve nested asset keys and reject traversal or foreign URLs',
 test('optional GLB loads use named animations, per-rig skeletons and budget fallback',async()=>{
   const library=new CharacterLibrary({loadAssets:false});
   const json={asset:{version:'2.0'},scene:0,scenes:[{nodes:[0]}],nodes:[{name:'original_mascot'}],animations:[{name:'idle',samplers:[],channels:[]},{name:'walk',samplers:[],channels:[]},{name:'run',samplers:[],channels:[]}]};
-  const asset=await library.loader.parseAsync(JSON.stringify(json),'');
+  const asset=await library.loader.parseAsync(JSON.stringify(json),'');asset.scene.add(new THREE.Mesh(new THREE.BoxGeometry(1,2,1),new THREE.MeshBasicMaterial()));
   library.asset=async()=>asset;
   const a=library.create({full_skin:'local/bear'}),b=library.create({full_skin:'local/bear'});await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(a.root.userData.asset,'local/bear');assert.equal(a.body.visible,false);assert.notEqual(a.loaded[0],b.loaded[0]);assert.equal(a.actions[0].current,'idle');
@@ -65,4 +65,21 @@ test("character URL filtering leaves unrelated Three.js loaders untouched",()=>{
   assert.notEqual(library.loader.manager,THREE.DefaultLoadingManager);
   assert.ok(library.loader.manager.resolveURL(url).startsWith("data:"));
   library.dispose();
+});
+
+test('GLB arm wave overrides gait animation after mixer evaluation',async()=>{
+  const library=new CharacterLibrary({loadAssets:false}),scene=new THREE.Group(),arm=new THREE.Group();arm.name='arm_right';scene.add(arm,new THREE.Mesh(new THREE.BoxGeometry(1,2,1),new THREE.MeshBasicMaterial()));
+  const clips=['idle','walk','run'].map(name=>new THREE.AnimationClip(name,1,[new THREE.QuaternionKeyframeTrack('arm_right.quaternion',[0,1],[0,0,0,1,0,0,0,1])]));
+  library.asset=async()=>({scene,animations:clips});const rig=library.create({full_skin:'fixture/animated'});await new Promise(r=>setTimeout(r,0));rig.wave(1000);rig.update(.1,0,0,1100);assert.ok(rig.actions[0].arm.rotation.z<-1);rig.update(.1,0,0,4000);assert.ok(Math.abs(rig.actions[0].arm.rotation.z)<.001);library.dispose();
+});
+test('empty GLB scenes keep the procedural character visible',async()=>{
+  const previous=globalThis.fetch;globalThis.fetch=async()=>new Response(JSON.stringify({asset:{version:'2.0'},scene:0,scenes:[{nodes:[0]}],nodes:[{}],animations:['idle','walk','run'].map(name=>({name,samplers:[],channels:[]}))}));const library=new CharacterLibrary();
+  try{const rig=library.create({full_skin:'fixture/empty'});await Promise.all(library.requests.values());await new Promise(r=>setTimeout(r,0));assert.equal(rig.body.visible,true);assert.equal(rig.root.userData.asset,undefined);}finally{library.dispose();globalThis.fetch=previous;}
+});
+
+test('skinned GLB clones initialize bone matrices before body normalization',async()=>{
+  const library=new CharacterLibrary({loadAssets:false}),scene=new THREE.Group(),geometry=new THREE.BoxGeometry(1,2,1),count=geometry.attributes.position.count;
+  geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(new Uint16Array(count*4),4));const weights=new Float32Array(count*4);for(let i=0;i<count;i++)weights[i*4]=1;geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
+  const mesh=new THREE.SkinnedMesh(geometry,new THREE.MeshBasicMaterial()),bone=new THREE.Bone();bone.name='root_bone';mesh.add(bone);mesh.bind(new THREE.Skeleton([bone]));scene.add(mesh);scene.updateMatrixWorld(true);mesh.skeleton.update();
+  library.asset=async()=>({scene,animations:['idle','walk','run'].map(name=>new THREE.AnimationClip(name,1,[]))});const rig=library.create({full_skin:'fixture/skinned'});await new Promise(r=>setTimeout(r,0));assert.equal(rig.body.visible,false);assert.equal(rig.root.userData.asset,'fixture/skinned');const clone=rig.loaded[0].children[0];assert.notEqual(clone.skeleton,mesh.skeleton);assert.ok(clone.skeleton.boneMatrices.some(v=>v!==0));assert.ok(Number.isFinite(rig.loaded[0].scale.y));library.dispose();geometry.dispose();mesh.material.dispose();
 });

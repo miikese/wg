@@ -51,7 +51,7 @@ export class CharacterLibrary {
         const bytes=await response.arrayBuffer();if(this.closed)return null;
         const asset=await this.loader.parseAsync(bytes,new URL('.',url).href);
         const names=new Set(asset.animations.map(a=>a.name.toLowerCase()));
-        if(triangleCount(asset.scene)>=6000||!['idle','walk','run'].every(name=>names.has(name))){disposeLoaded(asset.scene);return null;}
+        if(triangleCount(asset.scene)<1||triangleCount(asset.scene)>=6000||!['idle','walk','run'].every(name=>names.has(name))){disposeLoaded(asset.scene);return null;}
         // Bound source designs so optional art cannot explode visual/resource cost.
         if(this.closed){disposeLoaded(asset.scene);return null;}return asset;
       }catch{return null;}
@@ -127,11 +127,11 @@ export class CharacterRig {
   async attachAsset(slot,key) {
     const asset=await this.library.asset(key);if(!asset||this.disposed)return;
     // Each clone keeps immutable geometry/materials; mixers are per character.
-    const object=cloneRig(asset.scene);const replacing=slot==='full_skin';
+    const object=cloneRig(asset.scene);object.updateMatrixWorld(true);object.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.update();});const replacing=slot==='full_skin';
     if(triangleCount(object)+(replacing?0:triangleCount(this.root))>=6000)return;
-    if(slot==='full_skin') {this.body.visible=false;if(this.particles)this.particles.visible=false;this.root.add(object);const box=new THREE.Box3().setFromObject(object),size=box.getSize(new THREE.Vector3());object.scale.setScalar(2.6/Math.max(size.y,.001));object.position.y=-box.min.y*object.scale.y;}
+    if(slot==='full_skin') {const box=new THREE.Box3().setFromObject(object),size=box.getSize(new THREE.Vector3());if(!Number.isFinite(size.y)||size.y<.001)return;this.body.visible=false;if(this.particles)this.particles.visible=false;this.root.add(object);object.scale.setScalar(2.6/size.y);object.position.y=-box.min.y*object.scale.y;}
     else {const mount=this.mounts[slot];mount.clear();mount.add(object);}
-    this.loaded.push(object);const mixer=new THREE.AnimationMixer(object);const actions=Object.fromEntries(asset.animations.map(clip=>[clip.name.toLowerCase(),mixer.clipAction(clip)]));actions.idle?.play();this.actions.push({mixer,actions,current:'idle',fullBody:slot==='full_skin',object,arm:object.getObjectByName('arm_right')});this.root.userData.asset=key;this.root.userData.triangles=triangleCount(this.root);
+    this.loaded.push(object);const mixer=new THREE.AnimationMixer(object);const actions=Object.fromEntries(asset.animations.map(clip=>[clip.name.toLowerCase(),mixer.clipAction(clip)]));actions.idle?.play();this.actions.push({mixer,actions,current:'idle',fullBody:slot==='full_skin',object,arm:object.getObjectByName('arm_right'),armBindZ:object.getObjectByName('arm_right')?.rotation.z||0});this.root.userData.asset=key;this.root.userData.triangles=triangleCount(this.root);
   }
   wave(now=performance.now()) {this.waveUntil=now+1800;}
   update(dt,speed,yaw,now) {
@@ -148,7 +148,7 @@ export class CharacterRig {
     if(this.tail)this.tail.rotation.z=Math.sin(now*.005)*.18;
     if(this.rim&&this.rarity==='mythic')this.rim.scale.set(1.6+Math.sin(now*.005)*.08,2.75,1.45);
     if(this.particles){for(let i=0;i<12;i++){const t=now*.001+i*Math.PI/6;this.matrix.makeScale(.07,.07,.07);this.matrix.setPosition(Math.cos(t)*.75,1.1+Math.sin(t*1.7)*1.05,Math.sin(t)*.75);this.particles.setMatrixAt(i,this.matrix);}this.particles.instanceMatrix.needsUpdate=true;}
-    const gait=this.speed>4?'run':moving?'walk':'idle';for(const entry of this.actions){const name=wave&&entry.actions.wave?'wave':gait;if(entry.fullBody&&!entry.actions.wave){const fallback=wave&&!entry.arm;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm)entry.arm.rotation.z=wave?-2.25+Math.sin(now*.018)*.25:0;}if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.15);entry.actions[name]?.reset().fadeIn(.15).play();entry.current=name;}entry.mixer.update(dt);}
+    const gait=this.speed>4?'run':moving?'walk':'idle';for(const entry of this.actions){const name=wave&&entry.actions.wave?'wave':gait;if(entry.fullBody&&!entry.actions.wave){const fallback=wave&&!entry.arm;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm&&!wave)entry.arm.rotation.z=entry.armBindZ;}if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.15);entry.actions[name]?.reset().fadeIn(.15).play();entry.current=name;}entry.mixer.update(dt);if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
     this.root.userData.animation=wave?'wave':gait;
   }
   dispose() {if(this.disposed)return;this.disposed=true;for(const entry of this.actions){entry.mixer.stopAllAction();entry.mixer.uncacheRoot(entry.mixer.getRoot());}this.effectMaterial?.dispose();this.root.removeFromParent();this.library.rigs.delete(this);}
