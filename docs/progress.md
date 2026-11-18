@@ -16,6 +16,7 @@ Last updated: 2026-11-18
 | Phase 9 — Godot 4 client | done | Native Godot accounts, third-person prediction/interpolation, server-clock lighting, modular wardrobe/houses, mission HUD/markers, and friends/parties/chat complete; client/backend tests, lint, and two independent graphical game clients pass. |
 | Phase 10 — Hardening and launch | done | Strict intent/admission hardening, private metrics/JSON logs, patched builds, VPS/TLS/export/backup docs, architecture and full load/restore acceptance complete; normal/race suites, CI lint, security scan and native client checks pass. |
 | Phase 11 — Browser playtest client | in progress | New embedded /play client: browser authentication, Canvas world/3D projection, houses/wardrobe, missions and social flows; implementation and acceptance pending. |
+| Phase 11b: 3D browser view | in progress | Replace /play Canvas rendering with locally vendored Three.js, camera-relative movement, authoritative yaw, interpolated remote characters, and low-cost quality controls; validation pending. |
 
 ## Notes
 

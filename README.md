@@ -8,6 +8,9 @@ the environment settings in [`.env.example`](.env.example).
 
 ## Browser playtest (Phase 11)
 
+Phase 11b uses the locally vendored Three.js 0.160.1 module and its MIT license
+under `server/internal/launcher/web/play/vendor/`, embedded with the browser assets.
+
 Run `GOCACHE="$PWD/.gocache" make dev`, then open
 [http://localhost:8080/play](http://localhost:8080/play), or choose **Play in your
 browser** on the launcher. No client install, CDN, downloaded art or npm packages

@@ -7,7 +7,7 @@ import (
 	"net/http"
 )
 
-//go:embed web/index.html web/assets/* web/play/*
+//go:embed web/index.html web/assets/* web/play/* web/play/vendor/*
 var files embed.FS
 
 // Index returns the landing page handler.

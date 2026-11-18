@@ -40,6 +40,16 @@ func TestPlayAssets(t *testing.T) {
 		}
 	}
 	missing := httptest.NewRecorder()
+	for _, asset := range []string{"vendor/three.module.js", "vendor/LICENSE-three.txt"} {
+		res := httptest.NewRecorder()
+		PlayAssets().ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/play/assets/"+asset, nil))
+		if res.Code != http.StatusOK || res.Body.Len() == 0 {
+			t.Fatalf("vendored asset %s: %d", asset, res.Code)
+		}
+		if strings.HasSuffix(asset, ".js") && !strings.Contains(res.Header().Get("Content-Type"), "javascript") {
+			t.Fatalf("vendored module has incompatible MIME type %s", res.Header().Get("Content-Type"))
+		}
+	}
 	PlayAssets().ServeHTTP(missing, httptest.NewRequest(http.MethodGet, "/play/assets/missing.js", nil))
 	if missing.Code != http.StatusNotFound {
 		t.Fatal("missing assets must return 404")
