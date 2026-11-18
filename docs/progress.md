@@ -18,7 +18,9 @@ Last updated: 2026-11-18
 | Phase 11 — Browser playtest client | in progress | New embedded /play client: browser authentication, Canvas world/3D projection, houses/wardrobe, missions and social flows; implementation and acceptance pending. |
 | Phase 11b: 3D browser view | done | Locally vendored Three.js, camera-relative movement/yaw, remote interpolation and quality controls pass live two-tab graphics/gameplay acceptance, including context recovery and logout/re-entry. Backend suites, model/syntax and vet checks pass; see docs/phase11b-completion.md. |
 
-| Phase 11c: Characters | done | Original outlined chunky human/bear/fox/cat rigs, blink/brows, breathing/walk/run/turn/hop/B-wave, catalog rarity styling, local GLB fallback and rotating confirmed-outfit preview. Six rig/GLB tests, model/syntax/vet and live art/two-tab wardrobe acceptance pass; docs/art-spec.md and docs/phase11c-test.md. |
+| Phase 11c: Characters | done | Original outlined chunky human/bear/fox/cat rigs, blink/brows, breathing/walk/run/turn/hop/B-wave, catalog rarity styling, local GLB fallback and rotating confirmed-outfit preview. Ten rig/GLB tests, model/syntax/vet and live art/two-tab wardrobe acceptance pass; docs/art-spec.md and docs/phase11c-test.md. |
+
+| Phase 11d: City and environment | done | Instanced content-driven buildings, roads/props and exact store/mission/home anchors; clock gradient/fog/sun/moon/stars, night windows and dusk lamps. City tests, live art/clock/full two-tab gameplay and graphics recovery pass. Low defaults to DPR 1/30 FPS cap; docs/phase11d-test.md records budgets and hardware limits. |
 
 ## Notes
 

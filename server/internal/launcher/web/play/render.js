@@ -1,4 +1,6 @@
 import * as THREE from './vendor/three.module.js';
+import {City} from './city.js';
+import {SkyCycle} from './sky.js';
 import {CharacterLibrary} from './characters.js';
 import {colorFor, cameraDirection} from './model.js';
 
@@ -9,7 +11,7 @@ export class Renderer {
     this.canvas=canvas;this.map=minimap;this.model=model;this.scene=scene;
     this.topDown=false;this.yaw=0;this.pitch=.52;this.distance=17;this.width=0;this.height=0;this.zoneKey='';this.lastAt=0;this.frames=0;this.fpsAt=0;this.renderFrames=0;
     this.characters=new CharacterLibrary();this.geometries=new Map();this.materials=new Map();this.avatars=new Map();this.markers=new Map();this.lamps=[];
-    this.root=new THREE.Scene();this.root.background=new THREE.Color('#547c91');this.root.fog=new THREE.Fog(this.root.background,45,130);
+    this.root=new THREE.Scene();this.root.background=null;this.root.fog=new THREE.Fog('#b8dfe8',45,115);this.skyCycle=new SkyCycle(model.content.world.clock);this.root.add(this.skyCycle.root);this.city=null;
     this.world=new THREE.Group();this.root.add(this.world);
     this.camera=new THREE.PerspectiveCamera(55,1,.1,180);this.overhead=new THREE.OrthographicCamera(-20,20,20,-20,.1,180);
     this.target=new THREE.Vector3();this.projected=new THREE.Vector3();this.follow=new THREE.Vector3();this.sky=new THREE.Color();
@@ -52,29 +54,21 @@ export class Renderer {
   drop(group) {group.traverse(o=>{o.userData.label?.remove();if(o.isLight)o.dispose();});group.removeFromParent();}
   rebuild(house) {
     const interior=this.model.zoneID.startsWith('house:'),mission=this.model.mission,key=JSON.stringify([this.model.zoneID,this.model.zone.bounds,house?.home_id]);if(key===this.zoneKey)return;
-    this.zoneKey=key;this.drop(this.world);this.world=new THREE.Group();this.root.add(this.world);this.lamps=[];
+    this.zoneKey=key;this.city?.dispose();this.city=null;this.drop(this.world);this.world=new THREE.Group();this.root.add(this.world);this.lamps=[];
     for(const entry of this.avatars.values()){entry.rig.dispose();this.drop(entry.group);}this.avatars.clear();for(const marker of this.markers.values())this.drop(marker);this.markers.clear();
     const b=this.model.zone.bounds,w=b.max.x-b.min.x,d=b.max.z-b.min.z,cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2;
-    this.box(this.world,cx,-.15,cz,w,.3,d,interior?'#494a61':'#426a5b');
+    if(interior||mission)this.box(this.world,cx,-.15,cz,w,.3,d,interior?'#494a61':'#426a5b');
     if(interior){this.box(this.world,cx,1.8,b.min.z,w,3.6,.22,'#686279');this.box(this.world,b.min.x,1.8,cz,.22,3.6,d,'#686279');this.box(this.world,b.max.x,1.8,cz,.22,3.6,d,'#686279');}
-    else if(!mission){
-      this.box(this.world,0,.012,cz,6,.024,d,'#637887');this.box(this.world,cx,.014,0,w,.028,6,'#637887');
-      for(const building of this.scene.buildings||[]){
-        const [x,y,z]=building.position,[bw,bh,bd]=building.size;this.box(this.world,x,y,z,bw,bh,bd,`#${building.color}`);this.box(this.world,x,y+bh/2+.15,z,bw+.3,.3,bd+.3,'#35495f');
-        for(let floor=0;floor<Math.floor(bh/2);floor++)for(let i=-1;i<=1;i++)this.box(this.world,x+i*2,y-bh/2+1+floor*2,z+bd/2+.02,.7,.9,.04,'#ffda8f',true);
-      }
-      for(const [x,z] of this.scene.trees||[]){this.box(this.world,x,.8,z,.35,1.6,.35,'#77634e');this.box(this.world,x,2.3,z,2,1.8,2,'#548575');}
-      for(const [x,z] of this.scene.lamps||[]){this.box(this.world,x,1.3,z,.12,2.6,.12,'#697b8e');this.box(this.world,x,2.65,z,.35,.22,.35,'#ffda8f',true);const light=new THREE.PointLight('#ffda8f',0,9,2);light.position.set(x,2.5,z);this.world.add(light);this.lamps.push(light);}
-    }
+    else if(!mission){this.city=new City(this.scene,this.model.zone,house);this.world.add(this.city.root);}
     this.target.set(this.model.position.x,1,this.model.position.z);
   }
   marker(key,point,title,color,shape='board') {
     let group=this.markers.get(key);
     if(!group){group=new THREE.Group();const ring=new THREE.Mesh(this.geometry('ring'),this.material(color));ring.rotation.x=-Math.PI/2;ring.position.y=.04;group.add(ring);
-      if(shape!=='ring')this.box(group,0,shape==='door'?1.1:.75,0,shape==='door'?.85:.7,shape==='door'?2.2:1.5,.2,color);
+      if(shape!=='ring'&&!(this.city&&['home','board'].includes(key)||this.city&&key.startsWith('store:')))this.box(group,0,shape==='door'?1.1:.75,0,shape==='door'?.85:.7,shape==='door'?2.2:1.5,.2,color);
       this.label(group,title,color);this.markers.set(key,group);this.root.add(group);
     }
-    group.userData.seen=true;group.position.set(point.position.x,0,point.position.z);group.children[0].scale.setScalar(point.radius||1);
+    group.children[0].visible=!this.city||shape==='ring';group.userData.seen=true;group.position.set(point.position.x,0,point.position.z);group.children[0].scale.setScalar(point.radius||1);
     for(const child of group.children)child.material=this.material(color);group.userData.label.textContent=title;group.userData.label.style.color=color;
   }
   avatar(entity,position,dt,now) {
@@ -99,13 +93,12 @@ export class Renderer {
     }
   }
   draw(house,now) {
-    if(this.canvas.dataset.context==='lost')return;const rect=this.canvas.getBoundingClientRect();if(!rect.width||!rect.height||!this.model.zoneID)return;
+    if(this.canvas.dataset.context==='lost'||now-this.lastAt<1000/(this.quality==='low'?30:60))return;const rect=this.canvas.getBoundingClientRect();if(!rect.width||!rect.height||!this.model.zoneID)return;
     if(rect.width!==this.width||rect.height!==this.height){this.width=rect.width;this.height=rect.height;this.webgl.setSize(this.width,this.height,false);this.camera.aspect=this.width/this.height;this.camera.updateProjectionMatrix();}
     this.rebuild(house);const dt=Math.min(.1,Math.max(.001,(now-this.lastAt)/1000));this.lastAt=now;
     const clock=this.model.clock(),daylight=Math.max(0,Math.sin((clock.fraction-.25)*Math.PI*2)),interior=this.model.zoneID.startsWith('house:'),mission=this.model.mission;
-    this.sky.set('#13233f').lerp(new THREE.Color('#83b8cf'),daylight);if(clock.phase==='dawn'||clock.phase==='dusk')this.sky.lerp(new THREE.Color('#d99e92'),.4);
-    this.root.background.copy(this.sky);this.root.fog.color.copy(this.sky);this.canvas.dataset.sky=this.sky.getHexString();this.ambient.intensity=interior?1.7:.7+daylight*1.4;this.sun.intensity=interior?.5:.15+daylight*2.6;
-    const p=this.model.position,angle=clock.fraction*Math.PI*2;this.sun.position.set(p.x+Math.cos(angle)*30,8+daylight*35,p.z+Math.sin(angle)*30);this.sun.target.position.set(p.x,0,p.z);this.sun.target.updateMatrixWorld();
+    const lighting=this.skyCycle.update(clock,this.model.position);this.root.fog.color.copy(lighting.fog);this.canvas.dataset.sky=lighting.fog.getHexString();this.ambient.intensity=interior?1.7:lighting.ambient;this.sun.intensity=interior?.5:lighting.directional;this.city?.update(clock);this.skyCycle.root.visible=!interior;
+    const p=this.model.position,angle=(clock.fraction-.25)*Math.PI*2;this.sun.position.set(p.x+Math.cos(angle)*30,8+daylight*35,p.z+Math.sin(angle)*30);this.sun.target.position.set(p.x,0,p.z);this.sun.target.updateMatrixWorld();
     this.lamps.forEach((light,i)=>{light.visible=i<QUALITY[this.quality].lamps&&daylight<.3;light.intensity=6*(1-daylight);});
     for(const material of this.materials.values())if(material.emissive.getHex())material.emissiveIntensity=.08+(1-daylight)*.9;
     this.target.lerp(this.follow.set(p.x,1,p.z),1-Math.exp(-dt*10));const aspect=this.width/this.height,reach=this.distance*1.2;
@@ -121,7 +114,7 @@ export class Renderer {
     for(const entry of this.avatars.values())entry.seen=false;for(const entity of entities)this.avatar(entity,this.model.renderPosition(entity),dt,now);
     for(const [id,entry] of this.avatars)if(!entry.seen){entry.rig.dispose();this.drop(entry.group);this.avatars.delete(id);}
     this.webgl.render(this.root,camera);this.updateLabels(camera);this.drawMap(house,entities);
-    this.canvas.dataset.drawCalls=String(this.webgl.info.render.calls);this.canvas.dataset.avatars=String(this.avatars.size);this.canvas.dataset.characterTriangles=String(Math.max(0,...[...this.avatars.values()].map(e=>e.rig.root.userData.triangles)));this.canvas.dataset.animation=this.avatars.get(this.model.selfID)?.rig.root.userData.animation||'idle';this.canvas.dataset.renderFrames=String(++this.renderFrames);this.frames++;
+    this.canvas.dataset.drawCalls=String(this.webgl.info.render.calls);this.canvas.dataset.triangles=String(this.webgl.info.render.triangles);this.canvas.dataset.cityInstances=String(this.city?.stats().instances||0);this.canvas.dataset.lampsOn=String(this.city?.root.userData.lampsOn||false);this.canvas.dataset.avatars=String(this.avatars.size);this.canvas.dataset.characterTriangles=String(Math.max(0,...[...this.avatars.values()].map(e=>e.rig.root.userData.triangles)));this.canvas.dataset.animation=this.avatars.get(this.model.selfID)?.rig.root.userData.animation||'idle';this.canvas.dataset.renderFrames=String(++this.renderFrames);this.frames++;
     if(now-this.fpsAt>=1000){this.canvas.dataset.fps=String(Math.round(this.frames*1000/(now-this.fpsAt)));this.frames=0;this.fpsAt=now;}
   }
   drawMap(house,entities) {
@@ -135,6 +128,6 @@ export class Renderer {
     for(const e of entities)dot(this.model.renderPosition(e),e.id===this.model.selfID?'#afffe3':'#78a6ec',e.id===this.model.selfID?4:3);c.fillStyle='#829cb9';c.font='9px system-ui';c.fillText(`N ↑ · ±${Math.round(range)}m`,7,12);
   }
   dispose() {
-    this.characters.dispose();this.events.abort();this.labels.remove();this.root.traverse(o=>{if(o.isLight)o.dispose();});for(const geometry of this.geometries.values())geometry.dispose();for(const material of this.materials.values())material.dispose();this.webgl.dispose();this.avatars.clear();this.markers.clear();
+    this.city?.dispose();this.skyCycle.dispose();this.characters.dispose();this.events.abort();this.labels.remove();this.root.traverse(o=>{if(o.isLight)o.dispose();});for(const geometry of this.geometries.values())geometry.dispose();for(const material of this.materials.values())material.dispose();this.webgl.dispose();this.avatars.clear();this.markers.clear();
   }
 }

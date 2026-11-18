@@ -256,3 +256,10 @@ A run persists a frozen definition. Success locks the run and player, reads thos
 - Copy public slot/rarity/asset-key metadata from content/items.json into web/play/catalog.js because remote appearance messages carry keys without rarity; owned inventory replies override that visual snapshot. Neither copy nor unknown-asset fallback grants inventory. Mythic is future visual metadata only.
 - Locally vendor GLTFLoader and its geometry/skeleton utilities from the existing Three.js 0.160.1 package. Missing or invalid self-contained assets retain procedural art; valid full skins replace the body, with separate skeletons/mixers and shared immutable resources. Wave is local visual state, with no protocol change.
 - A separate bounded WebGL preview shows only the confirmed outfit and is disposed on panel replacement/close/logout. User edit scope excludes README and backend/content changes, so instructions and art contract live in docs/art-spec.md.
+
+## Phase 11d — Instanced city and server-clock sky
+
+- Preserve authenticated building/tree/lamp/board metadata and live store/home circles. Derive bounded roads/sidewalks/crossings, roof variants, benches/crates/fences and parked cars deterministically around those existing hub placements. Decoration is visual only; server movement and interactions are unchanged.
+- Instance opaque props and window/lamp/ring surfaces by shape/material, with per-instance colours. Window grids cap floors/rows/columns. Shared emission makes windows warm at night and lamps bright at dusk without per-prop lights. Low defaults to DPR 1 and a 30 FPS rendering cap with shadows disabled.
+- Use a shader sky gradient, matching horizon fog, sun/moon geometry and 140 seeded star points from server fraction/phase. Hemisphere and directional intensity change continuously with daylight; houses retain their interior lighting. No external art, CDN, postprocessing or content edits are required.
+- Keep existing projected billboard labels and exact E/M/H anchors. Public art fixtures and manual instructions live under web/play/tests and docs, within the requested edit scope.
