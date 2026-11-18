@@ -22,9 +22,10 @@ export class Renderer {
     this.webgl.outputColorSpace=THREE.SRGBColorSpace;this.webgl.toneMapping=THREE.ACESFilmicToneMapping;this.webgl.shadowMap.type=THREE.PCFShadowMap;
     this.labels=document.createElement('div');this.labels.className='world-labels';canvas.after(this.labels);
     this.events=new AbortController();const options={signal:this.events.signal};this.drag=null;
-    canvas.addEventListener('pointerdown',e=>{if(e.button!==0&&e.button!==2)return;this.drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);},options);
+    canvas.addEventListener('pointerdown',e=>{if(this.drag||e.button!==0&&e.button!==2)return;this.drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);},options);
     canvas.addEventListener('pointermove',e=>{if(!this.drag||this.drag.id!==e.pointerId||this.topDown)return;this.yaw-=(e.clientX-this.drag.x)*.006;this.pitch=THREE.MathUtils.clamp(this.pitch+(e.clientY-this.drag.y)*.004,.2,1.15);this.drag.x=e.clientX;this.drag.y=e.clientY;},options);
-    for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,()=>{this.drag=null;},options);
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(this.drag?.id===e.pointerId)this.drag=null;},options);
+    window.addEventListener('blur',()=>{this.drag=null;},options);
     canvas.addEventListener('contextmenu',e=>e.preventDefault(),options);
     canvas.addEventListener('wheel',e=>{e.preventDefault();this.distance=THREE.MathUtils.clamp(this.distance+e.deltaY*.015,8,32);},{...options,passive:false});
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();canvas.dataset.context='lost';},options);
@@ -37,6 +38,8 @@ export class Renderer {
     for(const mat of this.materials.values())mat.needsUpdate=true;
   }
   movement(x,z) {return cameraDirection(x,z,this.topDown?0:this.yaw);}
+  orbit(x,z,seconds) {if(this.topDown)return;this.yaw-=x*seconds*2.4;this.pitch=THREE.MathUtils.clamp(this.pitch+z*seconds*1.6,.2,1.15);}
+  zoom(amount) {this.distance=THREE.MathUtils.clamp(this.distance+amount,8,32);}
   geometry(kind) {
     if(!this.geometries.has(kind))this.geometries.set(kind,kind==='ring'?new THREE.RingGeometry(.85,1,24):new THREE.BoxGeometry(1,1,1));return this.geometries.get(kind);
   }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090d18">
   <title>Play · Project Mission</title>
   <link rel="stylesheet" href="/play/assets/play.css">
@@ -41,7 +41,12 @@
     <section id="game" hidden>
       <div class="skybar"><span id="clock">Waiting for world time</span><div class="daytrack"><span id="sun"></span></div><span id="zone-name">Town</span></div>
       <div class="viewport">
-        <canvas id="world" tabindex="0" aria-label="3D game world. Move with WASD or arrows, drag to orbit, scroll to zoom. H uses the home door, E interacts, M opens missions, F opens friends, V changes view."></canvas>
+        <canvas id="world" tabindex="0" aria-label="3D game world. Move with WASD, arrows, touch thumbstick or controller left stick. Drag or use the right stick to orbit. Use the action buttons for homes, wardrobe and missions."></canvas>
+        <div id="touch-controls" class="touch-controls" aria-label="Touch game controls">
+          <div id="touch-stick" class="touch-stick" role="group" aria-label="Movement thumbstick: drag to walk"><span></span></div>
+          <div class="touch-actions"><button id="touch-home" type="button">Home</button><button id="touch-action" type="button" class="primary">Use</button><button id="touch-wave" type="button">Wave</button><button id="zoom-in" type="button" aria-label="Zoom camera in">＋</button><button id="zoom-out" type="button" aria-label="Zoom camera out">−</button></div>
+        </div>
+        <span id="controller-status" class="controller-status" role="status" hidden>Controller connected</span>
         <label class="quality-control">Quality <select id="quality"><option value="low" selected>Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
         <div class="tools" aria-label="Game panels"><button id="missions-button" title="M">Missions <kbd>M</kbd></button><button id="social-button" title="F">Friends <kbd>F</kbd></button><button id="home-button" title="H">Home <kbd>H</kbd></button><button id="wardrobe-button" title="E">Wardrobe <kbd>E</kbd></button><button id="view-button" title="V">Top-down <kbd>V</kbd></button><button id="help-button">How to play</button></div>
         <div class="map-card"><canvas id="minimap" width="180" height="140" aria-label="Minimap of nearby players and destinations"></canvas><p id="population">0 nearby</p></div>

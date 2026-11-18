@@ -566,3 +566,12 @@ five-second deadline. Remote entities interpolate with a 200ms delay and freeze
 when samples are stale. Minimap positions follow the same interest-filtered feed.
 Clock/ambient lighting interpolate server samples using monotonic elapsed time.
 Chat uses literal text and keeps at most 200 local lines.
+
+Touch thumbstick and standard-mapped browser controllers send the same normalized
+20 Hz `input.move` direction intent as keyboard play. Camera orbit/zoom and menu
+focus are local visuals. Analog sticks have a radial deadzone; combined inputs
+remain bounded to unit length. Panels, text entry, results and hidden/unfocused
+tabs stop movement. Touch cancellation, controller disconnect/switch and zone
+transfers clear held inputs; after reset the controller must return to neutral.
+Touch/face-button interactions reuse existing home, wardrobe and mission commands
+and retain all server checks. No phone/controller-specific protocol messages.

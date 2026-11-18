@@ -2,6 +2,7 @@ import {WorldModel, inCircle, colorFor, distance} from './model.js';
 import {CharacterPreview} from './characters.js';
 import {Renderer} from './render.js';
 import {createGuest} from './guest.js';
+import {BrowserControls} from './controls.js';
 
 const $=id=>document.getElementById(id);
 const keys=new Set();
@@ -9,6 +10,9 @@ let wardrobePreview=null;
 let register=false,tokens=null,expiresAt=0,refreshing=null,refreshTimer=0,socket=null,connectionEpoch=0,sessionEpoch=0,reconnectTimer=0,joinTimer=0,noticeTimer=0;
 let character=null,content=null,model=null,renderer=null,home=null,insideHome=null,wardrobe=null,social=null,panelKind='',boardBusy=false,board=null,missionAt=0,readyRun='',lastMissionRun='',resultSeen='',pollAt=0,transition=false,terminalAt=0,lastError=null;
 const homes=new Map(),graphs=new Map();
+const controls=new BrowserControls($('touch-stick'),stopMovement);
+let controlAt=0;
+function clearInputs(){keys.clear();controls.reset();}
 
 function node(tag,text,cls) {const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function button(text,fn,cls) {const b=node('button',text,cls);b.type='button';b.addEventListener('click',()=>guard(fn));return b;}
@@ -40,7 +44,7 @@ function send(type,fields={}) {
   if(!socket||socket.readyState!==WebSocket.OPEN)throw new Error('Reconnect to the world first.');
   if(socket.bufferedAmount>16384)throw new Error('Connection is catching up.');
   socket.send(JSON.stringify({version:1,type,...fields}));
-  if(['mission_start','mission_queue','mission_invite','mission_accept','mission_group_create','mission_group_join','mission_leave','enter_house','exit_house'].includes(type)){transition=true;keys.clear();}
+  if(['mission_start','mission_queue','mission_invite','mission_accept','mission_group_create','mission_group_join','mission_leave','enter_house','exit_house'].includes(type)){transition=true;clearInputs();}
 }
 function socialCommand(action,fields={}) {send('social',{social:{action,...fields}});}
 function validID(value) {const id=value.trim().toLowerCase();if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))throw new Error('Paste the complete player ID.');return id;}
@@ -48,8 +52,8 @@ function textInput(placeholder,maxLength=64) {const n=node('input');n.placeholde
 function field(label,input) {const n=node('label',label);n.append(input);return n;}
 function group(...items) {const n=node('div',undefined,'row');n.append(...items);return n;}
 function item(title,description) {const n=node('div',undefined,'item');n.append(node('h3',title));if(description)n.append(node('p',description));return n;}
-function openPanel(kind,title) {wardrobePreview?.dispose();wardrobePreview=null;keys.clear();panelKind=kind;$('panel-title').textContent=title;$('panel-body').replaceChildren();$('panel').hidden=false;return $('panel-body');}
-function closePanel() {wardrobePreview?.dispose();wardrobePreview=null;panelKind='';$('panel').hidden=true;keys.clear();$('world').focus();}
+function openPanel(kind,title) {wardrobePreview?.dispose();wardrobePreview=null;stopMovement();panelKind=kind;$('panel-title').textContent=title;$('panel-body').replaceChildren();$('panel').hidden=false;return $('panel-body');}
+function closePanel() {wardrobePreview?.dispose();wardrobePreview=null;panelKind='';$('panel').hidden=true;clearInputs();$('world').focus();}
 
 function accountMode(value){register=value;$('account-title').textContent=register?'Create your account':'Welcome back';$('account-submit').textContent=register?'Create account':'Log in';$('account-toggle').textContent=register?'Already registered? Log in':'New here? Create an account';$('password').autocomplete=register?'new-password':'current-password';}
 function accountBusy(value){for(const id of ['guest-play','account-submit','account-toggle'])$(id).disabled=value;}
@@ -82,7 +86,7 @@ async function enter(c) {
 }
 async function reconnect() {
   if(!tokens||!model)return;
-  const epoch=++connectionEpoch;clearTimeout(joinTimer);clearTimeout(reconnectTimer);keys.clear();
+  const epoch=++connectionEpoch;clearTimeout(joinTimer);clearTimeout(reconnectTimer);clearInputs();
   const old=socket;socket=null;if(old){old.close(1000,'Reconnect');await new Promise(resolve=>{if(old.readyState===WebSocket.CLOSED)return resolve();old.addEventListener('close',resolve,{once:true});setTimeout(resolve,1500);});}
   if(epoch!==connectionEpoch||!tokens)return;
   if(expiresAt-Date.now()<10000)await refresh();if(epoch!==connectionEpoch||!tokens)return;
@@ -92,12 +96,12 @@ async function reconnect() {
   let joined=false,fatal=false;
   ws.onopen=()=>{if(epoch!==connectionEpoch)return;connection('Joining town…');joinTimer=setTimeout(()=>{if(epoch===connectionEpoch&&!joined)guard(()=>send('join_zone',{zone_id:content.world.zones[0].id}));},650);};
   ws.onmessage=e=>{if(epoch!==connectionEpoch)return;guard(()=>{const m=JSON.parse(e.data);if(m.version!==1)throw new Error('Unsupported server protocol.');if(m.type==='snapshot'||m.type==='mission'){joined=true;clearTimeout(joinTimer);}if(m.type==='error'&&['already_joined','mission_active','invalid_input','invalid_sequence'].includes(m.error.code)){fatal=true;connection('Session stopped');}receive(m);});};
-  ws.onclose=()=>{if(epoch!==connectionEpoch)return;clearTimeout(joinTimer);keys.clear();model.pending=[];connection('Disconnected');if(tokens&&!fatal)reconnectTimer=setTimeout(()=>guard(reconnect),2000);else if(fatal)notice('This character may already be active in another tab, or the session was rejected. Use a separate account or log in again.');};
+  ws.onclose=()=>{if(epoch!==connectionEpoch)return;clearTimeout(joinTimer);clearInputs();model.pending=[];connection('Disconnected');if(tokens&&!fatal)reconnectTimer=setTimeout(()=>guard(reconnect),2000);else if(fatal)notice('This character may already be active in another tab, or the session was rejected. Use a separate account or log in again.');};
   ws.onerror=()=>{if(epoch===connectionEpoch)connection('Connection failed');};
 }
 function endSession() {
   wardrobePreview?.dispose();wardrobePreview=null;renderer?.dispose();
-  sessionEpoch++;connectionEpoch++;tokens=null;expiresAt=0;clearTimeout(refreshTimer);clearTimeout(reconnectTimer);clearTimeout(joinTimer);socket?.close(1000,'Logout');socket=null;keys.clear();model=null;renderer=null;character=null;home=null;insideHome=null;social=null;wardrobe=null;homes.clear();graphs.clear();board=null;panelKind='';$('panel').hidden=true;$('mission-hud').hidden=true;$('result').hidden=true;$('chat-history').replaceChildren();$('copy-social').dataset.id='';screen('accounts');connection('Offline');
+  sessionEpoch++;connectionEpoch++;tokens=null;expiresAt=0;clearTimeout(refreshTimer);clearTimeout(reconnectTimer);clearTimeout(joinTimer);socket?.close(1000,'Logout');socket=null;clearInputs();model=null;renderer=null;character=null;home=null;insideHome=null;social=null;wardrobe=null;homes.clear();graphs.clear();board=null;panelKind='';$('panel').hidden=true;$('mission-hud').hidden=true;$('result').hidden=true;$('chat-history').replaceChildren();$('copy-social').dataset.id='';screen('accounts');connection('Offline');
 }
 $('logout').onclick=()=>guard(async()=>{if(refreshing)await refreshing;const token=tokens?.refresh_token;endSession();if(token)await request('/api/v1/auth/logout',{refresh_token:token});});
 $('reconnect').onclick=()=>guard(reconnect);
@@ -110,8 +114,8 @@ function receive(m) {
     case 'house':{
       if(m.action==='home')home=m.house;
       if(m.action==='invited'){homes.set(m.house.home_id,m.house);notice('Home invitation received. Open Home to visit.');}
-      if(m.action==='entered'){insideHome=m.house;homes.delete(m.house.home_id);keys.clear();closePanel();}
-      if(['exited','kicked','owner_left'].includes(m.action)){insideHome=null;keys.clear();closePanel();}
+      if(m.action==='entered'){insideHome=m.house;homes.delete(m.house.home_id);clearInputs();closePanel();}
+      if(['exited','kicked','owner_left'].includes(m.action)){insideHome=null;clearInputs();closePanel();}
       if(panelKind==='home')homePanel();break;
     }
     case 'wardrobe':wardrobe=m.wardrobe;renderer.itemMetadata=wardrobe.items;renderer.selfAppearance=Object.fromEntries(wardrobe.items.filter(i=>wardrobe.equipped[i.slot]===i.id).map(i=>[i.slot,i.asset_key]));if(panelKind==='wardrobe')wardrobePanel();break;
@@ -120,12 +124,12 @@ function receive(m) {
     case 'mission':{
       transition=false;
       const state=m.mission;
-      if(state.lifecycle==='cleanup'){model.disconnect();model.selfID=character.id;insideHome=null;$('mission-hud').hidden=true;$('result').hidden=true;keys.clear();readyRun='';lastMissionRun='';resultSeen='';send('join_zone',{zone_id:content.world.zones[0].id});guard(loadBoard);break;}
-      if(state.run_id!==lastMissionRun){lastMissionRun=state.run_id;readyRun='';keys.clear();closePanel();$('result').hidden=true;}
+      if(state.lifecycle==='cleanup'){model.disconnect();model.selfID=character.id;insideHome=null;$('mission-hud').hidden=true;$('result').hidden=true;clearInputs();readyRun='';lastMissionRun='';resultSeen='';send('join_zone',{zone_id:content.world.zones[0].id});guard(loadBoard);break;}
+      if(state.run_id!==lastMissionRun){lastMissionRun=state.run_id;readyRun='';clearInputs();closePanel();$('result').hidden=true;}
       model.missionState(state,graphs.get(state.mission_id));
       const self=model.entities.get(model.selfID);if(self){self.name=character.name;self.appearance=renderer.selfAppearance || {};}
       missionAt=performance.now();connection('Online · mission');missionHUD();
-      if(['success','fail'].includes(state.lifecycle)&&resultSeen!==state.run_id){resultSeen=state.run_id;terminalAt=performance.now();if(lastError&&terminalAt-lastError.at<500&&['mission_state','objective_unavailable','mission_not_found'].includes(lastError.code))$('notice').hidden=true;keys.clear();closePanel();$('result-title').textContent=state.lifecycle==='success'?'Mission complete':'Mission ended';$('result-details').textContent=state.rewards?`${state.rewards.xp} XP · ${state.rewards.coins} coins · ${(state.rewards.item_drops || []).join(', ') || 'No item drops'}`:`Reason: ${state.failure || 'Mission failed'}`;$('result').hidden=false;send('list_inventory');}
+      if(['success','fail'].includes(state.lifecycle)&&resultSeen!==state.run_id){resultSeen=state.run_id;terminalAt=performance.now();if(lastError&&terminalAt-lastError.at<500&&['mission_state','objective_unavailable','mission_not_found'].includes(lastError.code))$('notice').hidden=true;clearInputs();closePanel();$('result-title').textContent=state.lifecycle==='success'?'Mission complete':'Mission ended';$('result-details').textContent=state.rewards?`${state.rewards.xp} XP · ${state.rewards.coins} coins · ${(state.rewards.item_drops || []).join(', ') || 'No item drops'}`:`Reason: ${state.failure || 'Mission failed'}`;$('result').hidden=false;send('list_inventory');}
       break;
     }
     case 'error':transition=false;lastError={code:m.error.code,at:performance.now()};if(['success','fail'].includes(model.mission?.lifecycle)&&lastError.at-terminalAt<500&&['mission_state','objective_unavailable','mission_not_found'].includes(m.error.code))break;notice(`${m.error.message} (${m.error.code})`);if(panelKind==='missions')guard(loadBoard);break;
@@ -214,12 +218,49 @@ $('copy-character').onclick=()=>guard(()=>copy(character?.id));$('copy-social').
 $('chat-channel').onchange=()=>{$('whisper-target').hidden=$('chat-channel').value!=='whisper';};
 $('chat-form').onsubmit=e=>{e.preventDefault();guard(()=>{const text=$('chat-text').value.trim();if(!text||[...text].length>500||/[\p{Cc}]/u.test(text))throw new Error('Use 1–500 characters of plain text.');const channel=$('chat-channel').value;const fields={channel,text};if(channel==='whisper')fields.target_id=validID($('whisper-target').value);socialCommand('chat',fields);$('chat-text').value='';$('world').focus();});};
 function helpPanel() {
-  const body=openPanel('help','How to play');const list=node('ul',undefined,'help-list');for(const line of ['WASD or arrow keys: move relative to the camera. Drag the world to orbit and scroll to zoom.','B: wave. Your character breathes, blinks, turns and swings its limbs as you move.', 'V: switch between third-person 3D and north-up top-down. Quality adjusts resolution and shadows. Minimap dots show nearby players and destinations.','H: enter your home at its mint door, or exit near the interior door. E: open the mirror wardrobe or interact with a mission checkpoint.','M: open the filtered mission board. Start First Delivery, press Ready, walk to each amber checkpoint and press E. The return checkpoint completes automatically.','Night Delivery: invite a character or queue. Both humans press Ready; an NPC fills an empty queue after 30 seconds. Coordinate support/handoff, R revives and P pings.','Operation Blackout: create an 8–20-player lobby and share its run ID. Every player must join and press Ready. Follow your role and squad objectives.','F: friends and parties. Enter: focus chat. Select Zone, Party or Whisper; whisper targets use social IDs.','Esc: close panels. Changing tabs or losing focus stops movement. Two tabs need two distinct accounts.','Buildings are scenery. Use the marked home door, clothing store and mission kiosk. The server decides movement bounds, access, objectives, inventory and rewards.'])list.append(node('li',line));body.append(list,button('Back to world',closePanel,'primary'));
+  const body=openPanel('help','How to play');const list=node('ul',undefined,'help-list');for(const line of ['Phone: drag the left thumbstick to walk, drag the world with another finger to look, and use + / − to zoom. Home uses your door; Use opens nearby doors/outfits or interacts. Use becomes Ready in a mission lobby.','Controller: left stick walks; right stick looks; triggers zoom. A / Cross uses or confirms, B / Circle closes, X / Square uses Home, Y / Triangle opens Missions. D-pad or left stick navigates menus.','Controller: LB / L1 revives, RB / R1 pings, View changes camera, Menu opens help, and clicking the left stick waves. Press a controller button to connect, then release sticks and buttons to neutral.','WASD or arrow keys: move relative to the camera. Drag the world to orbit and scroll to zoom.','B: wave. Your character breathes, blinks, turns and swings its limbs as you move.', 'V: switch between third-person 3D and north-up top-down. Low quality caps rendering at 30 FPS with no shadows. Minimap dots show nearby players and destinations.','H: enter your home at its mint door, or exit near the interior door. E: open the mirror wardrobe or interact with a mission checkpoint.','M: open the filtered mission board. Start First Delivery, press Ready, walk to each amber checkpoint and press E. The return checkpoint completes automatically.','Night Delivery: invite a character or queue. Both humans press Ready; an NPC fills an empty queue after 30 seconds. Coordinate support/handoff, R revives and P pings.','Operation Blackout: create an 8–20-player lobby and share its run ID. Every player must join and press Ready. Follow your role and squad objectives.','F: friends and parties. Enter: focus chat. Select Zone, Party or Whisper; whisper targets use social IDs.','Esc: close panels. Changing tabs or losing focus stops movement. Return controller sticks to neutral before resuming. Two tabs need separate accounts or separate guest sessions.','Buildings are scenery. Use the marked home door, clothing store and mission kiosk. The server decides movement bounds, access, objectives, inventory and rewards.'])list.append(node('li',line));body.append(list,button('Back to world',closePanel,'primary'));
 }
 $('missions-button').onclick=()=>guard(()=>missionPanel());$('social-button').onclick=()=>guard(()=>{socialPanel();socialCommand('list');});$('home-button').onclick=()=>guard(homePanel);$('wardrobe-button').onclick=()=>guard(wardrobePanel);$('help-button').onclick=helpPanel;$('close-panel').onclick=closePanel;
 function toggleView() {renderer.topDown=!renderer.topDown;$('view-button').firstChild.textContent=renderer.topDown?'3D view ':'Top-down ';}
 $('view-button').onclick=()=>{if(renderer)toggleView();};
 $('quality').onchange=()=>renderer?.setQuality($('quality').value);
+function useAction(){
+  if(model.mission){if(model.mission.lifecycle==='lobby')$('ready').click();else if(model.mission.lifecycle==='running')missionInteract();return;}
+  if(wardrobeAllowed())wardrobePanel();
+  else if(insideHome&&inCircle(model.position,insideHome.layout.exit)||home&&inCircle(model.position,home.layout.door))homeAction();
+  else if(content.hub.board&&distance(model.position,content.hub.board)<=2)missionPanel();
+  else notice('Walk to a marked door, mirror, store or mission checkpoint.');
+}
+$('touch-action').onclick=()=>guard(useAction);$('touch-home').onclick=()=>guard(homeAction);$('touch-wave').onclick=()=>renderer?.wave(performance.now());
+$('zoom-in').onclick=()=>renderer?.zoom(-2);$('zoom-out').onclick=()=>renderer?.zoom(2);
+function menuRoot(){return !$('result').hidden?$('result'):panelKind?$('panel'):!$('accounts').hidden?$('accounts'):!$('characters').hidden?$('characters'):null;}
+function focusMenu(step){
+  const root=menuRoot();if(!root)return;
+  const items=[...root.querySelectorAll('button,input,select,a[href]')].filter(n=>!n.disabled&&n.getClientRects().length);
+  if(!items.length)return;const index=items.indexOf(document.activeElement);
+  items[index<0?(step<0?items.length-1:0):(index+step+items.length)%items.length].focus();
+}
+function controllerFrame(now){
+  const seconds=Math.min(.05,Math.max(0,(now-controlAt)/1000));controlAt=now;
+  const pad=controls.poll(!document.hidden&&document.hasFocus()&&!transition,now);
+  $('controller-status').hidden=!pad.connected;$('controller-status').textContent='Controller · A / ✕ Use · Y / △ Missions';
+  const menu=menuRoot(),typing=['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName);
+  if(menu&&pad.connected&&!menu.contains(document.activeElement))focusMenu(0);
+  if(model&&!menu&&!typing){renderer.orbit(pad.look.x,pad.look.z,seconds);renderer.zoom(pad.zoom*seconds*12);}
+  for(const action of pad.actions){
+    if(action==='back'){if(panelKind)closePanel();else if(typing){document.activeElement.blur();$('world').focus();}continue;}
+    if(menu){
+      if(action==='next'||action==='previous')focusMenu(action==='next'?1:-1);
+      if(action==='confirm'){const active=document.activeElement;if(active?.tagName==='BUTTON'||active?.tagName==='A')active.click();else if(active?.tagName==='INPUT')active.focus();}
+      continue;
+    }
+    if(!model||typing)continue;
+    guard(()=>{
+      if(action==='confirm')useAction();if(action==='home')homeAction();if(action==='missions')missionPanel();if(action==='menu')helpPanel();if(action==='view')toggleView();if(action==='wave')renderer.wave(now);
+      if(action==='revive'&&model.mission)send('mission_revive');if(action==='ping'&&model.mission)send('mission_ping');
+    });
+  }
+}
 const movement=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
 document.addEventListener('keydown',e=>{
   if(!model)return;const key=e.key.toLowerCase();const typing=['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName);
@@ -227,18 +268,20 @@ document.addEventListener('keydown',e=>{
   if(typing)return;
   if(movement.has(key)){e.preventDefault();if(!panelKind&&$('result').hidden)keys.add(key);return;}
   if(e.repeat)return;
-  if(key==='enter'){e.preventDefault();keys.clear();$('chat-text').focus();return;}
+  if(key==='enter'){e.preventDefault();stopMovement();$('chat-text').focus();return;}
   if(key==='b')renderer.wave(performance.now());
   if(key==='m')guard(()=>missionPanel());if(key==='f')guard(()=>{socialPanel();socialCommand('list');});if(key==='h')guard(homeAction);if(key==='v')toggleView();
   if(key==='e')guard(()=>model.mission?missionInteract():wardrobePanel());if(key==='r'&&model.mission)guard(()=>send('mission_revive'));if(key==='p'&&model.mission)guard(()=>send('mission_ping'));
 });
 document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-function stopMovement(){keys.clear();if(model?.canMove()&&socket?.readyState===WebSocket.OPEN){const input=model.input({x:0,z:0});if(input)socket.send(JSON.stringify(input));}}
+function stopMovement(){clearInputs();if(model?.canMove()&&socket?.readyState===WebSocket.OPEN){const input=model.input({x:0,z:0});if(input)socket.send(JSON.stringify(input));}}
 window.addEventListener('blur',stopMovement);document.addEventListener('visibilitychange',stopMovement);$('world').addEventListener('pointerdown',()=>{$('world').focus();});
 setInterval(()=>{
   if(!model||transition||!socket||socket.readyState!==WebSocket.OPEN||socket.bufferedAmount>16384)return;
   const x=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),z=Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));
-  const input=model.input(renderer.movement(document.hidden?0:x,document.hidden?0:z));if(input)socket.send(JSON.stringify(input));
+  const blocked=document.hidden||!document.hasFocus()||panelKind||!$('result').hidden||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName);
+  const move=blocked?{x:0,z:0}:controls.movement(x,z);
+  const input=model.input(renderer.movement(move.x,move.z));if(input)socket.send(JSON.stringify(input));
 },50);
 setInterval(()=>{
   if(!model||!tokens||socket?.readyState!==WebSocket.OPEN)return;
@@ -247,10 +290,12 @@ setInterval(()=>{
   if(panelKind==='missions')guard(loadBoard);
 },5000);
 function frame(now) {
+  controllerFrame(now);
   if(model&&renderer&&!$('game').hidden){
     renderer.draw(insideHome || home,now);wardrobePreview?.draw(now);const clock=model.clock();$('clock').textContent=`Day ${clock.day} · ${clock.label}`;$('sun').style.left=`${clock.fraction*100}%`;
     $('zone-name').textContent=model.mission?'Private mission':insideHome?insideHome.layout.name:'Town';$('population').textContent=`${Math.max(0,model.entities.size-(model.entities.has(model.selfID)?1:0))} nearby · you ${model.position.x.toFixed(1)}, ${model.position.z.toFixed(1)}`;
     const m=model.mission;
+    $('touch-action').textContent=m?.lifecycle==='lobby'?'Ready':wardrobeAllowed()?'Outfit':'Use';
     if(m){const remaining=Math.max(0,m.remaining_ms-(['running','briefing','lobby'].includes(m.lifecycle)?now-missionAt:0));$('mission-timer').textContent=`${Math.floor(remaining/60000)}:${String(Math.floor(remaining/1000)%60).padStart(2,'0')} remaining${m.match_remaining_ms?' · partner '+Math.ceil(Math.max(0,m.match_remaining_ms-(now-missionAt))/1000)+'s':''}${m.downed_remaining_ms?' · REVIVE '+Math.ceil(Math.max(0,m.downed_remaining_ms-(now-missionAt))/1000)+'s':''}`;
       const nearest=m.objectives.filter(o=>o.state==='available'&&o.position&&(!o.roles?.length||o.roles.includes(m.role))).sort((a,b)=>distance(model.position,a.position)-distance(model.position,b.position))[0];$('context').textContent=nearest?`${nearest.title || nearest.id} · ${distance(model.position,nearest.position).toFixed(1)}m${nearest.kind==='interact'?' · E to interact':''}`:'Follow the mission HUD · wait for your team';
     }else $('context').textContent=wardrobeAllowed()?'E · Open wardrobe mirror/store':insideHome?'H · Exit at the mint door':home&&inCircle(model.position,home.layout.door)?'H · Enter your private home · M · Missions':'WASD / arrows · H home · M missions · F friends';
