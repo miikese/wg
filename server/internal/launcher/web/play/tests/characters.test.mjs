@@ -57,3 +57,12 @@ test('binary GLB hook fetches once, shares GPU resources and falls back on missi
     assert.equal(requests,1);assert.equal(a.body.visible,false);assert.equal(triangleCount(a.loaded[0]),1);assert.equal(a.loaded[0].children[0].geometry,b.loaded[0].children[0].geometry);
   }finally{library.dispose();globalThis.fetch=original;}
 });
+
+test("character URL filtering leaves unrelated Three.js loaders untouched",()=>{
+  const url="https://example.test/unrelated.png",before=THREE.DefaultLoadingManager.resolveURL(url);
+  const library=new CharacterLibrary({loadAssets:false});
+  assert.equal(THREE.DefaultLoadingManager.resolveURL(url),before);
+  assert.notEqual(library.loader.manager,THREE.DefaultLoadingManager);
+  assert.ok(library.loader.manager.resolveURL(url).startsWith("data:"));
+  library.dispose();
+});

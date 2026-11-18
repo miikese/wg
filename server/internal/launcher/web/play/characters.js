@@ -28,7 +28,7 @@ function disposeLoaded(root) {const geometries=new Set(),materials=new Set(),tex
 export class CharacterLibrary {
   constructor({loadAssets=true}={}) {
     this.loadAssets=loadAssets;this.geometries=new Map();this.materials=new Map();this.requests=new Map();this.rigs=new Set();this.closed=false;
-    this.outline=new THREE.MeshBasicMaterial({color:'#172039',side:THREE.BackSide});this.loader=new GLTFLoader();this.loader.register(parser=>{parser.textureLoader=new THREE.TextureLoader(parser.options.manager);return {name:'MISSION_EMBEDDED_TEXTURES'};});
+    this.outline=new THREE.MeshBasicMaterial({color:'#172039',side:THREE.BackSide});this.loader=new GLTFLoader(new THREE.LoadingManager());this.loader.register(parser=>{parser.textureLoader=new THREE.TextureLoader(parser.options.manager);return {name:'MISSION_EMBEDDED_TEXTURES'};});
     // External resources inside GLBs are deliberately rejected; assets are self-contained.
     this.loader.manager.setURLModifier(url=>url.startsWith('blob:')||url.startsWith('data:')?url:(url.startsWith(new URL('./assets/characters/',import.meta.url).href)?url:'data:application/octet-stream;base64,'));
   }

@@ -1,6 +1,6 @@
 # Phase 11c acceptance
 
-Six Node rig/GLB cases pass: named chunky parts and back-face outlines, all catalog rarities plus future mythic metadata, speed/turn/hop/blink/wave, safe nested asset URLs, independent mixers/skeleton clones, binary GLB fetch caching and shared geometry. Nine existing movement/clock cases and the added colour parsing case pass via `make browser-test`. App/renderer/character/loader syntax and targeted backend vet pass.
+Seven Node rig/GLB cases pass: named chunky parts and back-face outlines, all catalog rarities plus future mythic metadata, speed/turn/hop/blink/wave, safe nested asset URLs, independent mixers/skeleton clones, binary GLB fetch caching/shared geometry and isolation from unrelated Three.js loading managers. Nine existing movement/clock cases and the added colour parsing case pass via `make browser-test`. App/renderer/character/loader syntax and targeted backend vet pass.
 
 The actual gateway's full two-tab browser gameplay acceptance passes with the new characters: movement, private house/mirror, equip/unequip/presets and public appearance, social/chat, solo objective/reward/reconnect/cleanup and logout. Log: `.devdata/phase11c-full.log`.
 
