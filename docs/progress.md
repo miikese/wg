@@ -22,7 +22,7 @@ Last updated: 2026-11-18
 
 | Phase 11d: City and environment | done | Instanced content-driven buildings, roads/props and exact store/mission/home anchors; clock gradient/fog/sun/moon/stars, night windows and dusk lamps. City tests, live art/clock/full two-tab gameplay and graphics recovery pass. Low defaults to DPR 1/30 FPS cap; docs/phase11d-test.md records budgets and hardware limits. |
 
-| Phase 11 follow-up: Mobile, controller and guest play | in progress | Preserve the completed 3D city; add responsive phone controls, browser gamepad support and password-free guest entry using the existing authoritative account/gameplay APIs. Acceptance pending. |
+| Phase 11 follow-up: Mobile, controller and guest play | done | Responsive phone thumbstick/actions, standard browser gamepad movement/camera/menus and one-click guest entry; spawn avatar and HUD remain visible. All 23 browser unit cases, launcher/bot Go checks, vet and both live phone/mission guest acceptance runs pass. See docs/phase11-mobile-test.md for testing and device limits. |
 
 ## Notes
 
