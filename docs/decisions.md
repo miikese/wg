@@ -263,7 +263,8 @@ A run persists a frozen definition. Success locks the run and player, reads thos
 - Instance opaque props and window/lamp/ring surfaces by shape/material, with per-instance colours. Window grids cap floors/rows/columns. Shared emission makes windows warm at night and lamps bright at dusk without per-prop lights. Low defaults to DPR 1 and a 30 FPS rendering cap with shadows disabled.
 - Use a shader sky gradient, matching horizon fog, sun/moon geometry and 140 seeded star points from server fraction/phase. Hemisphere and directional intensity change continuously with daylight; houses retain their interior lighting. No external art, CDN, postprocessing or content edits are required.
 - Keep existing projected billboard labels and exact E/M/H anchors. Public art fixtures and manual instructions live under web/play/tests and docs, within the requested edit scope.
-# Browser mobile/controller/guest follow-up
+
+## Browser mobile/controller/guest follow-up
 
 - Preserve the completed Phase 11b–11d renderer, content anchors and server
   authority. Follow-up changes stay under browser play assets and documentation.
@@ -274,4 +275,11 @@ A run persists a frozen definition. Success locks the run and player, reads thos
   recoverable guest accounts and cleanup require a separate backend phase.
 - “Console” means standard browser Gamepad API support (Xbox/PlayStation-style
   controls), not native console certification or an installable console build.
+- Phone controls use pointer capture for an independent left thumbstick and
+  camera drag, with responsive safe-area layouts and Low rendering defaults.
+  Standard browser gamepads use radial deadzones, edge-triggered actions and
+  menu focus navigation. Resets require neutral controls before resuming.
+- The home facade sits just behind its interaction anchor, so the following
+  camera sees a player standing at the initial door rather than the back of an
+  opaque door panel. The server door position/radius and visual ring stay exact.
 
