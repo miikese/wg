@@ -1,8 +1,10 @@
 import {WorldModel, inCircle, colorFor, distance} from './model.js';
+import {CharacterPreview} from './characters.js';
 import {Renderer} from './render.js';
 
 const $=id=>document.getElementById(id);
 const keys=new Set();
+let wardrobePreview=null;
 let register=false,tokens=null,expiresAt=0,refreshing=null,refreshTimer=0,socket=null,connectionEpoch=0,sessionEpoch=0,reconnectTimer=0,joinTimer=0,noticeTimer=0;
 let character=null,content=null,model=null,renderer=null,home=null,insideHome=null,wardrobe=null,social=null,panelKind='',boardBusy=false,board=null,missionAt=0,readyRun='',lastMissionRun='',resultSeen='',pollAt=0,transition=false,terminalAt=0,lastError=null;
 const homes=new Map(),graphs=new Map();
@@ -45,8 +47,8 @@ function textInput(placeholder,maxLength=64) {const n=node('input');n.placeholde
 function field(label,input) {const n=node('label',label);n.append(input);return n;}
 function group(...items) {const n=node('div',undefined,'row');n.append(...items);return n;}
 function item(title,description) {const n=node('div',undefined,'item');n.append(node('h3',title));if(description)n.append(node('p',description));return n;}
-function openPanel(kind,title) {keys.clear();panelKind=kind;$('panel-title').textContent=title;$('panel-body').replaceChildren();$('panel').hidden=false;return $('panel-body');}
-function closePanel() {panelKind='';$('panel').hidden=true;keys.clear();$('world').focus();}
+function openPanel(kind,title) {wardrobePreview?.dispose();wardrobePreview=null;keys.clear();panelKind=kind;$('panel-title').textContent=title;$('panel-body').replaceChildren();$('panel').hidden=false;return $('panel-body');}
+function closePanel() {wardrobePreview?.dispose();wardrobePreview=null;panelKind='';$('panel').hidden=true;keys.clear();$('world').focus();}
 
 function accountMode(value){register=value;$('account-title').textContent=register?'Create your account':'Welcome back';$('account-submit').textContent=register?'Create account':'Log in';$('account-toggle').textContent=register?'Already registered? Log in':'New here? Create an account';$('password').autocomplete=register?'new-password':'current-password';}
 $('account-toggle').onclick=()=>accountMode(!register);
@@ -84,7 +86,7 @@ async function reconnect() {
   ws.onerror=()=>{if(epoch===connectionEpoch)connection('Connection failed');};
 }
 function endSession() {
-  renderer?.dispose();
+  wardrobePreview?.dispose();wardrobePreview=null;renderer?.dispose();
   sessionEpoch++;connectionEpoch++;tokens=null;expiresAt=0;clearTimeout(refreshTimer);clearTimeout(reconnectTimer);clearTimeout(joinTimer);socket?.close(1000,'Logout');socket=null;keys.clear();model=null;renderer=null;character=null;home=null;insideHome=null;social=null;wardrobe=null;homes.clear();graphs.clear();board=null;panelKind='';$('panel').hidden=true;$('mission-hud').hidden=true;$('result').hidden=true;$('chat-history').replaceChildren();$('copy-social').dataset.id='';screen('accounts');connection('Offline');
 }
 $('logout').onclick=()=>guard(async()=>{if(refreshing)await refreshing;const token=tokens?.refresh_token;endSession();if(token)await request('/api/v1/auth/logout',{refresh_token:token});});
@@ -102,7 +104,7 @@ function receive(m) {
       if(['exited','kicked','owner_left'].includes(m.action)){insideHome=null;keys.clear();closePanel();}
       if(panelKind==='home')homePanel();break;
     }
-    case 'wardrobe':wardrobe=m.wardrobe;renderer.selfAppearance=Object.fromEntries(wardrobe.items.filter(i=>wardrobe.equipped[i.slot]===i.id).map(i=>[i.slot,i.asset_key]));if(panelKind==='wardrobe')wardrobePanel();break;
+    case 'wardrobe':wardrobe=m.wardrobe;renderer.itemMetadata=wardrobe.items;renderer.selfAppearance=Object.fromEntries(wardrobe.items.filter(i=>wardrobe.equipped[i.slot]===i.id).map(i=>[i.slot,i.asset_key]));if(panelKind==='wardrobe')wardrobePanel();break;
     case 'social':if(m.action!=='chat'){social=m.social;$('copy-social').dataset.id=social.self_id;if(panelKind==='social')socialPanel();}break;
     case 'chat':{const line=node('div',`[${m.chat.channel}] ${m.chat.name}: ${m.chat.text}`,'chat-line');$('chat-history').append(line);while($('chat-history').childElementCount>200)$('chat-history').firstChild.remove();$('chat-history').scrollTop=$('chat-history').scrollHeight;break;}
     case 'mission':{
@@ -170,6 +172,7 @@ function wardrobePanel() {
   if(!wardrobeAllowed())throw new Error('Walk to your home mirror or the clothing store to change outfits.');
   const body=openPanel('wardrobe','Your wardrobe');body.append(node('p','Your confirmed outfit is visible to nearby players.','muted'));
   if(!wardrobe){send('list_inventory');return;}
+  const preview=node('canvas');preview.id='wardrobe-preview';preview.setAttribute('aria-label','Live rotating preview of your confirmed outfit');body.append(preview);wardrobePreview=new CharacterPreview(preview,renderer.characters,renderer.selfAppearance||{},wardrobe.items);
   for(const i of wardrobe.items){const n=item(i.name,`${i.slot} · ${i.rarity}`),swatch=node('span',undefined,'swatch');swatch.style.background=colorFor(i.asset_key);n.firstChild.prepend(swatch);const equipped=wardrobe.equipped[i.slot]===i.id;n.append(button(equipped?'Unequip':'Equip',()=>send(equipped?'unequip':'equip',equipped?{slot:i.slot}:{item_id:i.id}),equipped?'':'primary'));body.append(n);}
   body.append(node('h3','Outfit presets'));
   const preset=node('select');preset.setAttribute('aria-label','Preset slot');for(let i=1;i<=5;i++){const n=node('option',`Slot ${i}${wardrobe.presets.find(p=>p.preset_id===i)?' · '+wardrobe.presets.find(p=>p.preset_id===i).name:''}`);n.value=i;preset.append(n);}
@@ -201,7 +204,7 @@ $('copy-character').onclick=()=>guard(()=>copy(character?.id));$('copy-social').
 $('chat-channel').onchange=()=>{$('whisper-target').hidden=$('chat-channel').value!=='whisper';};
 $('chat-form').onsubmit=e=>{e.preventDefault();guard(()=>{const text=$('chat-text').value.trim();if(!text||[...text].length>500||/[\p{Cc}]/u.test(text))throw new Error('Use 1–500 characters of plain text.');const channel=$('chat-channel').value;const fields={channel,text};if(channel==='whisper')fields.target_id=validID($('whisper-target').value);socialCommand('chat',fields);$('chat-text').value='';$('world').focus();});};
 function helpPanel() {
-  const body=openPanel('help','How to play');const list=node('ul',undefined,'help-list');for(const line of ['WASD or arrow keys: move relative to the camera. Drag the world to orbit and scroll to zoom.','V: switch between third-person 3D and north-up top-down. Quality adjusts resolution, lamp lights and shadows. Minimap dots show nearby players and destinations.','H: enter your home at its mint door, or exit near the interior door. E: open the mirror wardrobe or interact with a mission checkpoint.','M: open the filtered mission board. Start First Delivery, press Ready, walk to each amber checkpoint and press E. The return checkpoint completes automatically.','Night Delivery: invite a character or queue. Both humans press Ready; an NPC fills an empty queue after 30 seconds. Coordinate support/handoff, R revives and P pings.','Operation Blackout: create an 8–20-player lobby and share its run ID. Every player must join and press Ready. Follow your role and squad objectives.','F: friends and parties. Enter: focus chat. Select Zone, Party or Whisper; whisper targets use social IDs.','Esc: close panels. Changing tabs or losing focus stops movement. Two tabs need two distinct accounts.','Buildings are decorative placeholders. The server decides movement bounds, access, objectives, inventory and rewards.'])list.append(node('li',line));body.append(list,button('Back to world',closePanel,'primary'));
+  const body=openPanel('help','How to play');const list=node('ul',undefined,'help-list');for(const line of ['WASD or arrow keys: move relative to the camera. Drag the world to orbit and scroll to zoom.','B: wave. Your character breathes, blinks, turns and swings its limbs as you move.', 'V: switch between third-person 3D and north-up top-down. Quality adjusts resolution, lamp lights and shadows. Minimap dots show nearby players and destinations.','H: enter your home at its mint door, or exit near the interior door. E: open the mirror wardrobe or interact with a mission checkpoint.','M: open the filtered mission board. Start First Delivery, press Ready, walk to each amber checkpoint and press E. The return checkpoint completes automatically.','Night Delivery: invite a character or queue. Both humans press Ready; an NPC fills an empty queue after 30 seconds. Coordinate support/handoff, R revives and P pings.','Operation Blackout: create an 8–20-player lobby and share its run ID. Every player must join and press Ready. Follow your role and squad objectives.','F: friends and parties. Enter: focus chat. Select Zone, Party or Whisper; whisper targets use social IDs.','Esc: close panels. Changing tabs or losing focus stops movement. Two tabs need two distinct accounts.','Buildings are decorative placeholders. The server decides movement bounds, access, objectives, inventory and rewards.'])list.append(node('li',line));body.append(list,button('Back to world',closePanel,'primary'));
 }
 $('missions-button').onclick=()=>guard(()=>missionPanel());$('social-button').onclick=()=>guard(()=>{socialPanel();socialCommand('list');});$('home-button').onclick=()=>guard(homePanel);$('wardrobe-button').onclick=()=>guard(wardrobePanel);$('help-button').onclick=helpPanel;$('close-panel').onclick=closePanel;
 function toggleView() {renderer.topDown=!renderer.topDown;$('view-button').firstChild.textContent=renderer.topDown?'3D view ':'Top-down ';}
@@ -215,6 +218,7 @@ document.addEventListener('keydown',e=>{
   if(movement.has(key)){e.preventDefault();if(!panelKind&&$('result').hidden)keys.add(key);return;}
   if(e.repeat)return;
   if(key==='enter'){e.preventDefault();keys.clear();$('chat-text').focus();return;}
+  if(key==='b')renderer.wave(performance.now());
   if(key==='m')guard(()=>missionPanel());if(key==='f')guard(()=>{socialPanel();socialCommand('list');});if(key==='h')guard(homeAction);if(key==='v')toggleView();
   if(key==='e')guard(()=>model.mission?missionInteract():wardrobePanel());if(key==='r'&&model.mission)guard(()=>send('mission_revive'));if(key==='p'&&model.mission)guard(()=>send('mission_ping'));
 });
@@ -234,7 +238,7 @@ setInterval(()=>{
 },5000);
 function frame(now) {
   if(model&&renderer&&!$('game').hidden){
-    renderer.draw(insideHome || home,now);const clock=model.clock();$('clock').textContent=`Day ${clock.day} · ${clock.label}`;$('sun').style.left=`${clock.fraction*100}%`;
+    renderer.draw(insideHome || home,now);wardrobePreview?.draw(now);const clock=model.clock();$('clock').textContent=`Day ${clock.day} · ${clock.label}`;$('sun').style.left=`${clock.fraction*100}%`;
     $('zone-name').textContent=model.mission?'Private mission':insideHome?insideHome.layout.name:'Town';$('population').textContent=`${Math.max(0,model.entities.size-(model.entities.has(model.selfID)?1:0))} nearby · you ${model.position.x.toFixed(1)}, ${model.position.z.toFixed(1)}`;
     const m=model.mission;
     if(m){const remaining=Math.max(0,m.remaining_ms-(['running','briefing','lobby'].includes(m.lifecycle)?now-missionAt:0));$('mission-timer').textContent=`${Math.floor(remaining/60000)}:${String(Math.floor(remaining/1000)%60).padStart(2,'0')} remaining${m.match_remaining_ms?' · partner '+Math.ceil(Math.max(0,m.match_remaining_ms-(now-missionAt))/1000)+'s':''}${m.downed_remaining_ms?' · REVIVE '+Math.ceil(Math.max(0,m.downed_remaining_ms-(now-missionAt))/1000)+'s':''}`;

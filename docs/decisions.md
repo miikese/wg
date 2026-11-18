@@ -249,3 +249,10 @@ A run persists a frozen definition. Success locks the run and player, reads thos
   the detector on the two-CPU host, exceeding Go's default 10-minute deadline.
   Serial packages avoid competing embedded database fixtures and keep all
   correctness checks enabled; normal-build load tests retain their performance gates.
+
+## Phase 11c — Original procedural characters
+
+- Use shared low-segment primitive geometry, dark back-face shells and per-rig animation state. Named parts and seeded palette/blink timing preserve original silhouettes without downloaded art. Rendering stays under 6,000 triangles including outlines/effects.
+- Copy public slot/rarity/asset-key metadata from content/items.json into web/play/catalog.js because remote appearance messages carry keys without rarity; owned inventory replies override that visual snapshot. Neither copy nor unknown-asset fallback grants inventory. Mythic is future visual metadata only.
+- Locally vendor GLTFLoader and its geometry/skeleton utilities from the existing Three.js 0.160.1 package. Missing or invalid self-contained assets retain procedural art; valid full skins replace the body, with separate skeletons/mixers and shared immutable resources. Wave is local visual state, with no protocol change.
+- A separate bounded WebGL preview shows only the confirmed outfit and is disposed on panel replacement/close/logout. User edit scope excludes README and backend/content changes, so instructions and art contract live in docs/art-spec.md.

@@ -1,0 +1,163 @@
+import * as THREE from './vendor/three.module.js';
+import {clone as cloneRig} from './vendor/SkeletonUtils.js';
+import {GLTFLoader} from './vendor/GLTFLoader.js';
+import {ITEM_STYLES} from './catalog.js';
+import {lerpYaw} from './model.js';
+
+const RANK={common:0,uncommon:0,rare:1,epic:2,legendary:3,mythic:4};
+const RIM={rare:'#38a5ff',epic:'#c354ff',legendary:'#ffc83d',mythic:'#ff334e'};
+const PALETTE=['#ff654a','#248feb','#ffc438','#9359ec','#16ba98','#ef438c'];
+const SLOTS=['head','top','bottom','shoes','accessory','full_skin'];
+export function hashKey(key='') {let n=2166136261;for(const c of key)n=Math.imul(n^c.charCodeAt(0),16777619);return n>>>0;}
+export function styleFor(assetKey,slot,metadata=[]) {
+  const item=metadata.find(i=>i.asset_key===assetKey)||ITEM_STYLES.find(i=>i.asset_key===assetKey);
+  return {slot,asset_key:assetKey||'',rarity:item?.rarity||'common',color:PALETTE[hashKey(assetKey||slot)%PALETTE.length]};
+}
+export function outfitStyles(appearance={},metadata=[]) {return Object.fromEntries(SLOTS.map(slot=>[slot,styleFor(appearance[slot],slot,metadata)]));}
+export function mascotFor(key='') {
+  if(!key||/town_resident$/.test(key))return key?'bear':null;
+  if(/fox|courier/.test(key))return 'fox';if(/cat|infiltrator|phantom/.test(key))return 'cat';return 'bear';
+}
+export function characterAssetURL(key) {
+  if(!key||!key.split('/').every(part=>/^[a-zA-Z0-9_-]+$/.test(part)))return null;
+  return new URL(`./assets/characters/${key}.glb`,import.meta.url).href;
+}
+export function triangleCount(root) {let count=0;root.traverseVisible(o=>{if(o.isMesh&&!o.userData.ignoreBudget)count+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);});return count;}
+function disposeLoaded(root) {const geometries=new Set(),materials=new Set(),textures=new Set();root.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);}}});for(const t of textures)t.dispose();for(const m of materials)m.dispose();for(const g of geometries)g.dispose();}
+
+export class CharacterLibrary {
+  constructor({loadAssets=true}={}) {
+    this.loadAssets=loadAssets;this.geometries=new Map();this.materials=new Map();this.requests=new Map();this.rigs=new Set();this.closed=false;
+    this.outline=new THREE.MeshBasicMaterial({color:'#172039',side:THREE.BackSide});this.loader=new GLTFLoader();
+    // External resources inside GLBs are deliberately rejected; assets are self-contained.
+    this.loader.manager.setURLModifier(url=>url.startsWith('blob:')||url.startsWith('data:')?url:(url.startsWith(new URL('./assets/characters/',import.meta.url).href)?url:'data:application/octet-stream;base64,'));
+  }
+  geometry(kind) {
+    if(!this.geometries.has(kind))this.geometries.set(kind,kind==='round'?new THREE.SphereGeometry(.5,8,6):kind==='cone'?new THREE.ConeGeometry(.5,1,5):kind==='ring'?new THREE.TorusGeometry(.5,.075,4,12):new THREE.BoxGeometry(1,1,1));
+    return this.geometries.get(kind);
+  }
+  material(color) {if(!this.materials.has(color))this.materials.set(color,new THREE.MeshLambertMaterial({color}));return this.materials.get(color);}
+  part(parent,name,position,size,color,kind='box',outlined=true) {
+    const group=new THREE.Group();group.name=name;group.position.set(...position);parent.add(group);
+    const mesh=new THREE.Mesh(this.geometry(kind),this.material(color));mesh.scale.set(...size);mesh.castShadow=true;group.add(mesh);
+    if(outlined){const edge=new THREE.Mesh(mesh.geometry,this.outline);edge.scale.copy(mesh.scale).multiplyScalar(1.065);group.add(edge);}return group;
+  }
+  create(appearance={},metadata=[],seed='runner') {const rig=new CharacterRig(this,appearance,metadata,seed);this.rigs.add(rig);return rig;}
+  async asset(key) {
+    const url=characterAssetURL(key);if(!url||!this.loadAssets||this.closed)return null;
+    if(!this.requests.has(url))this.requests.set(url,(async()=>{
+      try {
+        const response=await fetch(url,{cache:'no-cache'});if(!response.ok)return null;
+        const bytes=await response.arrayBuffer();if(this.closed)return null;
+        const asset=await this.loader.parseAsync(bytes,new URL('.',url).href);
+        const names=new Set(asset.animations.map(a=>a.name.toLowerCase()));
+        if(triangleCount(asset.scene)>=6000||!['idle','walk','run'].every(name=>names.has(name))){disposeLoaded(asset.scene);return null;}
+        // Bound source designs so optional art cannot explode visual/resource cost.
+        if(this.closed){disposeLoaded(asset.scene);return null;}return asset;
+      }catch{return null;}
+    })());
+    return this.requests.get(url);
+  }
+  dispose() {
+    this.closed=true;for(const rig of [...this.rigs])rig.dispose();
+    for(const promise of this.requests.values())promise.then(asset=>{if(asset)disposeLoaded(asset.scene);});this.requests.clear();
+    for(const g of this.geometries.values())g.dispose();for(const m of this.materials.values())m.dispose();this.outline.dispose();this.geometries.clear();this.materials.clear();
+  }
+}
+
+export class CharacterRig {
+  constructor(library,appearance,metadata,seed) {
+    this.library=library;this.appearance={...appearance};this.styles=outfitStyles(appearance,metadata);this.root=new THREE.Group();this.root.name='character';this.body=new THREE.Group();this.root.add(this.body);
+    this.parts={};this.mounts={};this.seed=hashKey(seed);this.speed=0;this.stride=0;this.hopAge=1;this.moving=false;this.waveUntil=0;this.disposed=false;this.actions=[];this.loaded=[];this.rarity=Object.values(this.styles).reduce((best,s)=>(RANK[s.rarity]||0)>(RANK[best]||0)?s.rarity:best,'common');
+    this.build();this.root.userData.triangles=triangleCount(this.root);this.root.userData.mascot=this.mascot||'human';this.root.userData.rarity=this.rarity;
+    for(const slot of SLOTS)if(appearance[slot])this.attachAsset(slot,appearance[slot]);
+  }
+  build() {
+    const lib=this.library,p=(...args)=>lib.part(...args),styles=this.styles;this.mascot=mascotFor(this.appearance.full_skin);
+    const skin=this.mascot==='fox'?'#f4772e':this.mascot==='cat'?'#9b82dd':this.mascot?'#bf834b':'#ffb68c';
+    const top=this.appearance.full_skin?skin:styles.top.color,bottom=this.appearance.full_skin?skin:styles.bottom.color;
+    this.parts.torso=p(this.body,'torso',[0,1.04,0],[.85,.76,.55],top);
+    this.parts.head=p(this.body,'head',[0,1.94,-.02],[1.15,1.1,1.04],skin,'round');
+    this.parts.arms=[];this.parts.legs=[];this.parts.feet=[];
+    for(const [i,side] of [-1,1].entries()) {
+      const arm=new THREE.Group();arm.name=i?'arm_right':'arm_left';arm.position.set(side*.56,1.35,0);this.body.add(arm);p(arm,'arm',[0,-.24,0],[.3,.54,.32],top,'round');p(arm,'hand',[0,-.47,-.015],[.3,.28,.3],skin,'round');this.parts.arms.push(arm);
+      const leg=new THREE.Group();leg.name=i?'leg_right':'leg_left';leg.position.set(side*.23,.65,0);this.body.add(leg);p(leg,'leg',[0,-.22,0],[.35,.46,.4],bottom);this.parts.legs.push(leg);
+      const foot=p(leg,i?'foot_right':'foot_left',[0,-.51,-.1],[.43,.26,.62],styles.shoes.color);p(foot,'sole',[0,-.13,0],[.44,.08,.64],'#f4f1db');this.parts.feet.push(foot);
+    }
+    this.eyes=[];this.brows=[];
+    for(const side of [-1,1]) {
+      const eye=p(this.parts.head,side<0?'eye_left':'eye_right',[side*.23,.04,-.47],[.2,.25,.11],'#fff9eb','round',false);
+      p(eye,'pupil',[0,-.01,-.06],[.085,.14,.035],'#172039','round',false);this.eyes.push(eye);
+      this.brows.push(p(this.parts.head,side<0?'brow_left':'brow_right',[side*.23,.25,-.48],[.24,.055,.065],'#382b40','box',false));
+    }
+    p(this.parts.head,'nose',[0,-.13,-.51],[.15,.13,.14],this.mascot?'#273048':'#eb866e','round');
+    p(this.parts.head,'smile',[0,-.28,-.46],[.24,.055,.045],'#733e50','box',false);
+    if(this.mascot) {
+      const pointed=this.mascot!=='bear';
+      for(const side of [-1,1])p(this.parts.head,'ear_'+side,[side*.43,.5,.025],[.38,pointed?.55:.37,.29],skin,pointed?'cone':'round');
+      p(this.parts.head,'snout',[0,-.18,-.46],[.5,.35,.26],'#ffe2b3','round');
+      p(this.parts.head,'snout_nose',[0,-.1,-.62],[.16,.12,.1],'#263048','round');
+      this.tail=p(this.body,'tail',[0,.88,.43],[this.mascot==='fox'?.4:.22,this.mascot==='bear'?.25:.8,.32],skin,this.mascot==='bear'?'round':'cone');this.tail.rotation.x=-.6;
+      if(this.mascot==='fox')p(this.tail,'tail_tip',[0,.3,0],[.28,.24,.24],'#fff0d7','round');
+    }
+    for(const slot of SLOTS){const mount=new THREE.Group();mount.name='wardrobe_'+slot;this.mounts[slot]=mount;(slot==='head'?this.parts.head:slot==='shoes'?this.body:this.parts.torso).add(mount);}
+    const hat=this.mounts.head,key=this.appearance.head||'';
+    if(key) {
+      if(/goggles|glasses/.test(key))for(const side of [-1,1]){p(hat,'glasses_frame',[side*.23,.05,-.54],[.38,.3,.08],styles.head.color);p(hat,'glasses_lens',[side*.23,.05,-.595],[.27,.2,.035],'#84dfec','box',false);}
+      else if(/halo/.test(key)){const halo=p(hat,'halo',[0,.68,0],[1.4,1.4,1.4],styles.head.color,'ring');halo.rotation.x=Math.PI/2;}
+      else if(/visor|headband/.test(key))p(hat,'headband',[0,.33,-.015],[1.09,.16,1.04],styles.head.color);
+      else {p(hat,'hat',[0,.46,0],[1.12,.4,1.04],styles.head.color,/beanie/.test(key)?'round':'box');if(/cap/.test(key))p(hat,'cap_brim',[0,.32,-.53],[.88,.09,.4],styles.head.color);}
+    }
+    if(/hoodie/.test(this.appearance.top||''))p(this.mounts.top,'hood',[0,.65,.1],[1.14,1.15,.94],top,'round');
+    if(/jacket|coat|mantle/.test(this.appearance.top||'')) {
+      for(const side of [-1,1])p(this.mounts.top,'lapel',[side*.22,.13,-.3],[.2,.5,.075],'#ffe9a9');p(this.mounts.top,'zip',[0,-.05,-.31],[.05,.68,.045],'#202c48');
+    }
+    const accessory=this.appearance.accessory||'';
+    if(/bag|pack/.test(accessory))p(this.mounts.accessory,'backpack',[0,.05,.4],[.65,.65,.3],styles.accessory.color);
+    else if(/glasses/.test(accessory))for(const side of [-1,1])p(this.parts.head,'glasses',[side*.23,.05,-.55],[.35,.25,.08],styles.accessory.color);
+    else if(accessory)p(this.parts.arms[1],'wristband',[0,-.35,0],[.34,.13,.36],styles.accessory.color);
+    this.effects();
+  }
+  effects() {
+    const color=RIM[this.rarity];if(!color)return;
+    const material=new THREE.ShaderMaterial({uniforms:{tint:{value:new THREE.Color(color)}},transparent:true,depthWrite:false,side:THREE.BackSide,vertexShader:'varying vec3 n; varying vec3 v; void main(){vec4 p=modelViewMatrix*vec4(position,1.0);n=normalize(normalMatrix*normal);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',fragmentShader:'uniform vec3 tint;varying vec3 n;varying vec3 v;void main(){float rim=pow(1.0-abs(dot(normalize(n),normalize(v))),2.0);gl_FragColor=vec4(tint,rim*.75);}'});
+    this.effectMaterial=material;const rim=new THREE.Mesh(this.library.geometry('round'),material);rim.scale.set(1.55,2.7,1.4);rim.position.y=1.3;this.body.add(rim);this.rim=rim;
+    if(this.rarity==='legendary'){this.particles=new THREE.InstancedMesh(this.library.geometry('round'),this.library.material('#ffce3e'),12);this.particles.frustumCulled=false;this.root.add(this.particles);this.matrix=new THREE.Matrix4();}
+  }
+  async attachAsset(slot,key) {
+    const asset=await this.library.asset(key);if(!asset||this.disposed)return;
+    // Each clone keeps immutable geometry/materials; mixers are per character.
+    const object=cloneRig(asset.scene);const replacing=slot==='full_skin';
+    if(triangleCount(object)+(replacing?0:triangleCount(this.root))>=6000)return;
+    if(slot==='full_skin') {this.body.visible=false;if(this.particles)this.particles.visible=false;this.root.add(object);const box=new THREE.Box3().setFromObject(object),size=box.getSize(new THREE.Vector3());object.scale.setScalar(2.6/Math.max(size.y,.001));object.position.y=-box.min.y*object.scale.y;}
+    else {const mount=this.mounts[slot];mount.clear();mount.add(object);}
+    this.loaded.push(object);const mixer=new THREE.AnimationMixer(object);const actions=Object.fromEntries(asset.animations.map(clip=>[clip.name.toLowerCase(),mixer.clipAction(clip)]));actions.idle?.play();this.actions.push({mixer,actions,current:'idle',fullBody:slot==='full_skin',object,arm:object.getObjectByName('arm_right')});this.root.userData.asset=key;this.root.userData.triangles=triangleCount(this.root);
+  }
+  wave(now=performance.now()) {this.waveUntil=now+1800;}
+  update(dt,speed,yaw,now) {
+    dt=Math.min(.1,Math.max(0,dt));this.speed+= (Math.min(12,speed)-this.speed)*(1-Math.exp(-dt*12));
+    const moving=this.speed>.3;if(moving!==this.moving){this.hopAge=0;this.moving=moving;}this.hopAge+=dt;
+    this.stride+=this.speed*dt*(this.speed>4?3:2.3);const swing=Math.sin(this.stride)*(this.speed>4?.7:.45)*Math.min(1,this.speed);
+    this.root.rotation.y=lerpYaw(this.root.rotation.y,yaw,1-Math.exp(-dt*12));
+    this.body.position.y=Math.sin(now*.0025+this.seed%9)*.025+(this.hopAge<.22?Math.sin(this.hopAge/.22*Math.PI)*.13:0);
+    this.parts.head.rotation.z=Math.sin(now*.0014+this.seed%5)*.035;this.parts.torso.scale.y=1+Math.sin(now*.0025)*.02;
+    for(let i=0;i<2;i++){this.parts.legs[i].rotation.x=swing*(i?1:-1);this.parts.arms[i].rotation.x=swing*(i?-1:1);this.parts.arms[i].rotation.z=(i?-1:1)*.08;}
+    const wave=now<this.waveUntil;if(wave){this.parts.arms[1].rotation.z=-2.25+Math.sin(now*.018)*.25;this.parts.arms[1].rotation.x=-.25;}
+    const blink=(now+this.seed%3100)%4300;for(const eye of this.eyes)eye.scale.y=blink<130?Math.max(.08,Math.abs(blink-65)/65):1;
+    for(let i=0;i<2;i++)this.brows[i].rotation.z=(wave?.18:moving?-.13:.07)*(i?1:-1);
+    if(this.tail)this.tail.rotation.z=Math.sin(now*.005)*.18;
+    if(this.rim&&this.rarity==='mythic')this.rim.scale.set(1.6+Math.sin(now*.005)*.08,2.75,1.45);
+    if(this.particles){for(let i=0;i<12;i++){const t=now*.001+i*Math.PI/6;this.matrix.makeScale(.07,.07,.07);this.matrix.setPosition(Math.cos(t)*.75,1.1+Math.sin(t*1.7)*1.05,Math.sin(t)*.75);this.particles.setMatrixAt(i,this.matrix);}this.particles.instanceMatrix.needsUpdate=true;}
+    const gait=this.speed>4?'run':moving?'walk':'idle';for(const entry of this.actions){const name=wave&&entry.actions.wave?'wave':gait;if(entry.fullBody&&!entry.actions.wave){const fallback=wave&&!entry.arm;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm)entry.arm.rotation.z=wave?-2.25+Math.sin(now*.018)*.25:0;}if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.15);entry.actions[name]?.reset().fadeIn(.15).play();entry.current=name;}entry.mixer.update(dt);}
+    this.root.userData.animation=wave?'wave':gait;
+  }
+  dispose() {if(this.disposed)return;this.disposed=true;for(const entry of this.actions){entry.mixer.stopAllAction();entry.mixer.uncacheRoot(entry.mixer.getRoot());}this.effectMaterial?.dispose();this.root.removeFromParent();this.library.rigs.delete(this);}
+}
+
+export class CharacterPreview {
+  constructor(canvas,library,appearance,metadata) {
+    this.canvas=canvas;this.library=library;this.rig=library.create(appearance,metadata,'preview');this.scene=new THREE.Scene();this.scene.background=new THREE.Color('#213154');this.scene.add(this.rig.root,new THREE.HemisphereLight('#ffffff','#384164',2.5));const light=new THREE.DirectionalLight('#fff0d2',2);light.position.set(3,5,4);this.scene.add(light);this.camera=new THREE.PerspectiveCamera(38,1,.1,30);this.camera.position.set(0,1.7,5.8);this.camera.lookAt(0,1.3,0);this.webgl=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'low-power'});this.webgl.outputColorSpace=THREE.SRGBColorSpace;this.last=0;this.yaw=Math.PI;this.closed=false;
+  }
+  draw(now) {if(this.closed||now-this.last<1000/30)return;const dt=Math.min(.1,(now-this.last)/1000);this.last=now;const rect=this.canvas.getBoundingClientRect();if(!rect.width)return;this.webgl.setPixelRatio(Math.min(devicePixelRatio||1,1.5));this.webgl.setSize(rect.width,rect.height,false);this.camera.aspect=rect.width/rect.height;this.camera.updateProjectionMatrix();this.yaw+=dt*.5;this.rig.update(dt,0,this.yaw,now);this.webgl.render(this.scene,this.camera);this.canvas.dataset.previewFrames=String((Number(this.canvas.dataset.previewFrames)||0)+1);this.canvas.dataset.triangles=String(triangleCount(this.rig.root));}
+  dispose(){this.closed=true;this.rig.dispose();this.webgl.dispose();}
+}

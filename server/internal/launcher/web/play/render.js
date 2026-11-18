@@ -1,4 +1,5 @@
 import * as THREE from './vendor/three.module.js';
+import {CharacterLibrary} from './characters.js';
 import {colorFor, cameraDirection} from './model.js';
 
 const QUALITY={low:{ratio:1,shadows:false,lamps:0},medium:{ratio:1.5,shadows:false,lamps:2},high:{ratio:2,shadows:true,lamps:4}};
@@ -7,7 +8,7 @@ export class Renderer {
   constructor(canvas,minimap,model,scene) {
     this.canvas=canvas;this.map=minimap;this.model=model;this.scene=scene;
     this.topDown=false;this.yaw=0;this.pitch=.52;this.distance=17;this.width=0;this.height=0;this.zoneKey='';this.lastAt=0;this.frames=0;this.fpsAt=0;this.renderFrames=0;
-    this.geometries=new Map();this.materials=new Map();this.avatars=new Map();this.markers=new Map();this.lamps=[];
+    this.characters=new CharacterLibrary();this.geometries=new Map();this.materials=new Map();this.avatars=new Map();this.markers=new Map();this.lamps=[];
     this.root=new THREE.Scene();this.root.background=new THREE.Color('#547c91');this.root.fog=new THREE.Fog(this.root.background,45,130);
     this.world=new THREE.Group();this.root.add(this.world);
     this.camera=new THREE.PerspectiveCamera(55,1,.1,180);this.overhead=new THREE.OrthographicCamera(-20,20,20,-20,.1,180);
@@ -38,7 +39,9 @@ export class Renderer {
     if(!this.geometries.has(kind))this.geometries.set(kind,kind==='ring'?new THREE.RingGeometry(.85,1,24):new THREE.BoxGeometry(1,1,1));return this.geometries.get(kind);
   }
   material(color,glow=false) {
-    const key=`${color}:${glow}`;if(!this.materials.has(key))this.materials.set(key,new THREE.MeshStandardMaterial({color,roughness:1,...(glow?{emissive:color,emissiveIntensity:.8}:{})}));return this.materials.get(key);
+    // Three r160 accepts comma-separated HSL; CSS labels also accept spaces.
+    const tint=color.startsWith('hsl(')?color.replace(/\s+/g,','):color;
+    const key=`${tint}:${glow}`;if(!this.materials.has(key))this.materials.set(key,new THREE.MeshStandardMaterial({color:tint,roughness:1,...(glow?{emissive:tint,emissiveIntensity:.8}:{})}));return this.materials.get(key);
   }
   box(parent,x,y,z,w,h,d,color,glow=false) {
     const mesh=new THREE.Mesh(this.geometry('box'),this.material(color,glow));mesh.position.set(x,y,z);mesh.scale.set(w,h,d);mesh.castShadow=!glow;mesh.receiveShadow=true;parent.add(mesh);return mesh;
@@ -50,7 +53,7 @@ export class Renderer {
   rebuild(house) {
     const interior=this.model.zoneID.startsWith('house:'),mission=this.model.mission,key=JSON.stringify([this.model.zoneID,this.model.zone.bounds,house?.home_id]);if(key===this.zoneKey)return;
     this.zoneKey=key;this.drop(this.world);this.world=new THREE.Group();this.root.add(this.world);this.lamps=[];
-    for(const entry of this.avatars.values())this.drop(entry.group);this.avatars.clear();for(const marker of this.markers.values())this.drop(marker);this.markers.clear();
+    for(const entry of this.avatars.values()){entry.rig.dispose();this.drop(entry.group);}this.avatars.clear();for(const marker of this.markers.values())this.drop(marker);this.markers.clear();
     const b=this.model.zone.bounds,w=b.max.x-b.min.x,d=b.max.z-b.min.z,cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2;
     this.box(this.world,cx,-.15,cz,w,.3,d,interior?'#494a61':'#426a5b');
     if(interior){this.box(this.world,cx,1.8,b.min.z,w,3.6,.22,'#686279');this.box(this.world,b.min.x,1.8,cz,.22,3.6,d,'#686279');this.box(this.world,b.max.x,1.8,cz,.22,3.6,d,'#686279');}
@@ -74,23 +77,20 @@ export class Renderer {
     group.userData.seen=true;group.position.set(point.position.x,0,point.position.z);group.children[0].scale.setScalar(point.radius||1);
     for(const child of group.children)child.material=this.material(color);group.userData.label.textContent=title;group.userData.label.style.color=color;
   }
-  avatar(entity,position,dt) {
-    const appearance=entity.appearance||{},key=JSON.stringify(appearance);let entry=this.avatars.get(entity.id);
+  avatar(entity,position,dt,now) {
+    const appearance=entity.appearance||{},key=JSON.stringify([appearance,this.itemMetadata]);let entry=this.avatars.get(entity.id);
     if(!entry||entry.key!==key){
-      if(entry)this.drop(entry.group);const group=new THREE.Group(),parts=[],top=colorFor(appearance.full_skin||appearance.top,'#637eab'),bottom=colorFor(appearance.full_skin||appearance.bottom,'#344967');
-      parts.push(this.box(group,-.18,.4,0,.25,.7,.32,bottom),this.box(group,.18,.4,0,.25,.7,.32,bottom));
-      this.box(group,-.18,.1,-.07,.28,.2,.45,colorFor(appearance.shoes,'#1f2c43'));this.box(group,.18,.1,-.07,.28,.2,.45,colorFor(appearance.shoes,'#1f2c43'));
-      this.box(group,0,1.15,0,.68,.8,.4,top);parts.push(this.box(group,-.47,1.14,0,.22,.75,.3,top),this.box(group,.47,1.14,0,.22,.75,.3,top));
-      this.box(group,0,1.8,0,.43,.43,.43,'#d9bfa1');this.box(group,0,1.82,-.23,.24,.07,.04,'#344967');
-      if(appearance.head)this.box(group,0,2.06,-.03,.6,.18,.54,colorFor(appearance.head));
-      if(appearance.accessory){const halo=new THREE.Mesh(this.geometry('ring'),this.material(colorFor(appearance.accessory),true));halo.rotation.x=-Math.PI/2;halo.scale.setScalar(.4);halo.position.y=2.4;group.add(halo);}
-      if(appearance.full_skin){this.box(group,-.48,1.15,.12,.15,1.1,.6,top);this.box(group,.48,1.15,.12,.15,1.1,.6,top);}
-      this.label(group,entity.name,entity.id===this.model.selfID?'#afffe3':'#edf3ff');this.root.add(group);entry={key,group,parts,last:{...position},stride:0};this.avatars.set(entity.id,entry);
+      if(entry){entry.rig.dispose();this.drop(entry.group);}
+      const rig=this.characters.create(appearance,this.itemMetadata||[],entity.id),group=rig.root;
+      this.label(group,entity.name,entity.id===this.model.selfID?'#afffe3':'#edf3ff');this.root.add(group);
+      entry={key,group,rig,last:{...position}};this.avatars.set(entity.id,entry);
     }
-    const speed=Math.hypot(position.x-entry.last.x,position.z-entry.last.z)/Math.max(.001,dt);entry.stride+=Math.min(speed,10)*dt*2;
-    entry.parts.forEach((part,i)=>{part.rotation.x=speed>.05?Math.sin(entry.stride+(i%2)*Math.PI)*.35:0;});
-    entry.group.position.set(position.x,0,position.z);entry.group.rotation.y=this.model.renderYaw?.(entity)??0;entry.group.userData.label.textContent=`${entity.name}${entity.id===this.model.selfID?' · you':''}`;entry.last={...position};entry.seen=true;
+    const speed=Math.hypot(position.x-entry.last.x,position.z-entry.last.z)/Math.max(.001,dt);
+    entry.group.position.set(position.x,0,position.z);entry.rig.update(dt,speed,this.model.renderYaw?.(entity)??0,now);
+    entry.group.userData.label.textContent=`${entity.name}${entity.id===this.model.selfID?' · you':''}`;
+    entry.last={...position};entry.seen=true;
   }
+  wave(now) {this.avatars.get(this.model.selfID)?.rig.wave(now);}
   updateLabels(camera) {
     for(const group of [...this.avatars.values()].map(e=>e.group).concat([...this.markers.values()])){
       const label=group.userData.label;this.projected.copy(group.position);this.projected.y=2.8;this.projected.project(camera);
@@ -118,10 +118,10 @@ export class Renderer {
     else if(!interior){if(house?.layout.zone_id===this.model.zoneID)this.marker('home',house.layout.door,'Home · H','#91f1ce','door');if(this.scene.board)this.marker('board',{position:this.scene.board,radius:1},'Missions · M','#f8ce85');for(const [i,store] of (this.model.zone.clothing_stores||[]).entries())this.marker(`store:${i}`,store,'Clothing store · E','#cfafff');}
     for(const [key,marker] of this.markers)if(!marker.userData.seen){this.drop(marker);this.markers.delete(key);}
     const entities=[...this.model.entities.values()];if(mission&&!this.model.entities.has(this.model.selfID))entities.push({id:this.model.selfID,name:this.playerName||'You',position:p,appearance:this.selfAppearance||{}});
-    for(const entry of this.avatars.values())entry.seen=false;for(const entity of entities)this.avatar(entity,this.model.renderPosition(entity),dt);
-    for(const [id,entry] of this.avatars)if(!entry.seen){this.drop(entry.group);this.avatars.delete(id);}
+    for(const entry of this.avatars.values())entry.seen=false;for(const entity of entities)this.avatar(entity,this.model.renderPosition(entity),dt,now);
+    for(const [id,entry] of this.avatars)if(!entry.seen){entry.rig.dispose();this.drop(entry.group);this.avatars.delete(id);}
     this.webgl.render(this.root,camera);this.updateLabels(camera);this.drawMap(house,entities);
-    this.canvas.dataset.drawCalls=String(this.webgl.info.render.calls);this.canvas.dataset.avatars=String(this.avatars.size);this.canvas.dataset.renderFrames=String(++this.renderFrames);this.frames++;
+    this.canvas.dataset.drawCalls=String(this.webgl.info.render.calls);this.canvas.dataset.avatars=String(this.avatars.size);this.canvas.dataset.characterTriangles=String(Math.max(0,...[...this.avatars.values()].map(e=>e.rig.root.userData.triangles)));this.canvas.dataset.animation=this.avatars.get(this.model.selfID)?.rig.root.userData.animation||'idle';this.canvas.dataset.renderFrames=String(++this.renderFrames);this.frames++;
     if(now-this.fpsAt>=1000){this.canvas.dataset.fps=String(Math.round(this.frames*1000/(now-this.fpsAt)));this.frames=0;this.fpsAt=now;}
   }
   drawMap(house,entities) {
@@ -135,6 +135,6 @@ export class Renderer {
     for(const e of entities)dot(this.model.renderPosition(e),e.id===this.model.selfID?'#afffe3':'#78a6ec',e.id===this.model.selfID?4:3);c.fillStyle='#829cb9';c.font='9px system-ui';c.fillText(`N ↑ · ±${Math.round(range)}m`,7,12);
   }
   dispose() {
-    this.events.abort();this.labels.remove();this.root.traverse(o=>{if(o.isLight)o.dispose();});for(const geometry of this.geometries.values())geometry.dispose();for(const material of this.materials.values())material.dispose();this.webgl.dispose();this.avatars.clear();this.markers.clear();
+    this.characters.dispose();this.events.abort();this.labels.remove();this.root.traverse(o=>{if(o.isLight)o.dispose();});for(const geometry of this.geometries.values())geometry.dispose();for(const material of this.materials.values())material.dispose();this.webgl.dispose();this.avatars.clear();this.markers.clear();
   }
 }
