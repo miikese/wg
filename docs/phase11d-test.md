@@ -6,6 +6,8 @@ Three Node cases verify instanced budgets, immutable input/anchor positions, win
 
 Live art acceptance passes all four server-clock phase inputs and verifies changing gradient/fog colours, warm window emission at night, lamps at dusk and bounded draw calls/triangles. Day and night screenshots were visually inspected for streets, crossings, facades/windows/roofs, trees, lamps, benches/crates/fences, awning/kiosk/home rings and floating interaction labels. Evidence: `.devdata/phase11d-art.log` and `.devdata/phase11-city/report.json`, with dawn/day/dusk/night PNGs in that directory.
 
+The full gameplay run observed daytime admission; partner/group night acceptance remains the earlier phase's evidence. Browser account setup retries shared authentication quotas within a bounded attempt count, using the server's retry delay. Keyboard acceptance continues to use Chrome's real input dispatch.
+
 Run:
 
 ```sh

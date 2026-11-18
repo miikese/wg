@@ -25,6 +25,17 @@ const pages=[];let control;
 async function fill(page,id,value){await page.evaluate(`document.getElementById(${JSON.stringify(id)}).value=${JSON.stringify(value)}`);}
 async function click(page,text,scope='#panel-body'){await page.evaluate(`(()=>{const button=[...document.querySelectorAll(${JSON.stringify(scope+' button')})].find(b=>b.textContent.trim()===${JSON.stringify(text)});if(!button)throw new Error('Missing button '+${JSON.stringify(text)});if(button.disabled)throw new Error('Button disabled');button.click();})()`);}
 async function submit(page,id){await page.evaluate(`document.getElementById(${JSON.stringify(id)}).requestSubmit()`);}
+async function accountReady(page){
+  for(let attempt=0;attempt<=3;attempt++){
+    const state=await until(()=>page.evaluate(`!document.getElementById('characters').hidden?'ready':(!document.getElementById('notice').hidden&&/Too many authentication requests/.test(document.getElementById('notice').textContent)?document.getElementById('notice').textContent:null)`),'account login/creation',45000);
+    if(state==='ready')return;
+    if(attempt===3)break;
+    const seconds=Number(state.match(/Try again in (\d+) seconds/)?.[1] || 60);
+    console.log('WAIT shared authentication quota: '+seconds+' seconds');
+    await delay(seconds*1000+1000);await submit(page,'account-form');
+  }
+  throw new Error('Authentication quota did not recover');
+}
 async function key(page,key,down=true){await page.call('Input.dispatchKeyEvent',{type:down?'keyDown':'keyUp',key,code:key.length===1?'Key'+key.toUpperCase():key,windowsVirtualKeyCode:key.length===1?key.toUpperCase().charCodeAt(0):0});}
 async function tap(page,k){await page.evaluate(`document.getElementById('world').focus()`);await key(page,k);await key(page,k,false);await delay(180);}
 async function front(page){await page.call('Page.bringToFront');await page.call('Emulation.setFocusEmulationEnabled',{enabled:true});await page.evaluate(`document.getElementById('world')?.focus()`);}
@@ -78,7 +89,7 @@ try{
   for(let i=0;i<2;i++){
     const target=await control.call('Target.createTarget',{url:'about:blank'});const entries=await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();const page=new CDP(entries.find(e=>e.id===target.targetId).webSocketDebuggerUrl);await page.open();pages.push(page);await page.call('Page.enable');await page.call('Runtime.enable');await page.call('Network.enable');await page.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});await page.call('Page.navigate',{url:base+'/play'});
     await until(()=>page.evaluate(`typeof document.getElementById('account-toggle')?.onclick==='function'`),'account screen');await page.evaluate(`document.getElementById('account-toggle').click()`);await fill(page,'email',`${prefix}${i}@example.test`);await fill(page,'password','Browser playtest password');await submit(page,'account-form');
-    await until(()=>page.evaluate(`!document.getElementById('characters').hidden`),'character creation');await fill(page,'character-name',prefix+i);await submit(page,'character-form');await until(()=>page.latest('snapshot'),'world join');await until(()=>page.latest('social')?.social?.self_id,'social identity');
+    await accountReady(page);await fill(page,'character-name',prefix+i);await submit(page,'character-form');await until(()=>page.latest('snapshot'),'world join');await until(()=>page.latest('social')?.social?.self_id,'social identity');
     proof.accounts.push({name:prefix+i,character_id:page.latest('snapshot').self_id,social_id:page.latest('social').social.self_id});await noNotice(page);
   }
   const [a,b]=pages;
@@ -146,7 +157,7 @@ try{
   await front(a);await a.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});const layout=await a.evaluate(`({viewport:innerWidth,scroll:document.documentElement.scrollWidth})`);assert.ok(layout.scroll<=layout.viewport,'Mobile page overflows horizontally: '+JSON.stringify(layout));await screenshot(a,'mobile-layout');checked('responsive 390px layout without horizontal overflow');
   for(const page of pages){await page.evaluate(`document.getElementById('logout').click()`);await until(()=>page.evaluate(`!document.getElementById('accounts').hidden`),'logout');}
   checked('both browser sessions log out');
-  await front(a);await fill(a,'email',prefix+'0@example.test');await fill(a,'password','Browser playtest password');await submit(a,'account-form');await until(()=>a.evaluate(`!document.getElementById('characters').hidden&&document.getElementById('character-list').textContent.includes('Enter town')`),'existing character selection');
+  await front(a);await fill(a,'email',prefix+'0@example.test');await fill(a,'password','Browser playtest password');await submit(a,'account-form');await accountReady(a);await until(()=>a.evaluate(`!document.getElementById('characters').hidden&&document.getElementById('character-list').textContent.includes('Enter town')`),'existing character selection');
   if(mode==='full')assert.ok(await a.evaluate(`document.getElementById('character-list').textContent.includes('100 XP · 25 coins')`),'Committed rewards did not persist on character reload');
   const priorSnapshots=a.messages.filter(m=>m.type==='snapshot').length;await click(a,'Enter town','#character-list');await until(()=>a.messages.filter(m=>m.type==='snapshot').length>priorSnapshots,'existing character enters town');await until(()=>a.evaluate(`document.querySelectorAll('.world-labels').length===1 && Number(document.getElementById('world').dataset.renderFrames)>0 && Number(document.getElementById('world').dataset.drawCalls)>0`),'WebGL renderer after re-entry');await a.evaluate(`document.getElementById('logout').click()`);await until(()=>a.evaluate(`!document.getElementById('accounts').hidden && document.querySelectorAll('.world-labels').length===0`),'final logout');checked('existing account login, owned character selection, graphics re-entry and label cleanup');
   proof.passed=true;await writeFile(join(output,'report-'+mode+'.json'),JSON.stringify(proof,null,2)+'\n');await writeFile(join(output,'report.json'),JSON.stringify(proof,null,2)+'\n');console.log(JSON.stringify(proof,null,2));
