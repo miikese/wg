@@ -5,6 +5,8 @@ export function direction(x, z) { const length = Math.hypot(x, z); return length
 export function cameraDirection(x,z,yaw) {
   return direction(x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw));
 }
+export function facing(move,previous=0) {return Math.hypot(move.x,move.z)>1e-6?Math.atan2(-move.x,-move.z):previous;}
+export function lerpYaw(a,b,t) {return a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;}
 export function advance(p, move, zone) {
   const m = direction(move.x, move.z);
   return {x: Math.max(zone.bounds.min.x, Math.min(zone.bounds.max.x, p.x + m.x * zone.speed * STEP)), z: Math.max(zone.bounds.min.z, Math.min(zone.bounds.max.z, p.z + m.z * zone.speed * STEP))};
@@ -40,7 +42,8 @@ export class WorldModel {
     if (previous && (e.appearance_version || 0) < (previous.appearance_version || 0)) {
       entity.appearance = previous.appearance; entity.appearance_version = previous.appearance_version;
     } else if (e.appearance === undefined) entity.appearance = previous?.appearance || {};
-    entity.samples = [...(previous?.samples || []), {at, position: {...e.position}}].slice(-12);
+    entity.yaw = Number.isFinite(e.yaw)?e.yaw:facing({x:e.position.x-(previous?.position.x??e.position.x),z:e.position.z-(previous?.position.z??e.position.z)},previous?.yaw||0);
+    entity.samples = [...(previous?.samples || []), {at, position: {...e.position},yaw:entity.yaw}].slice(-12);
     this.entities.set(e.id, entity);
   }
   snapshot(m, house) {
@@ -71,7 +74,10 @@ export class WorldModel {
     if (changed) { this.entities.clear(); this.pending = []; this.seq = state.last_seq; }
     this.mission = {...state, objectives:objectiveGraph(state, definition)}; this.zone = state.zone; this.zoneID = `mission:${state.run_id}`;
     this.observeTime(state.time);
+    const active=new Set([this.selfID,...(state.participants||[]).map(p=>p.character_id)]);
+    for(const id of this.entities.keys())if(!active.has(id))this.entities.delete(id);
     for (const p of state.participants || []) this.sample({id:p.character_id,name:p.npc?'NPC partner':p.role,position:p.position,appearance:this.entities.get(p.character_id)?.appearance || {}});
+    if(!(state.participants||[]).some(p=>p.character_id===this.selfID))this.sample({id:this.selfID,name:this.entities.get(this.selfID)?.name||'You',position:state.position,appearance:this.entities.get(this.selfID)?.appearance||{}});
     const movable = state.lifecycle === 'running' && !(state.participants || []).find(p => p.character_id === this.selfID)?.downed && !(state.objectives || []).every(o => o.state === 'complete');
     if (!movable) this.pending = [];
     this.reconcile(state.position, state.last_seq);
@@ -82,7 +88,7 @@ export class WorldModel {
     const input = {version:1,type:'input',move:direction(move.x,move.z),seq:++this.seq};
     this.pending.push(input); this.position = advance(this.position, input.move, this.zone); return input;
   }
-  renderPosition(e, delay = 200) {
+  renderPosition(e, delay = 100) {
     if (e.id === this.selfID) return this.position;
     const samples = e.samples || []; if (!samples.length) return e.position;
     const target = this.now() - delay;
@@ -92,5 +98,14 @@ export class WorldModel {
       if (target <= b.at) { const t=(target-a.at)/Math.max(1,b.at-a.at); return {x:a.position.x+(b.position.x-a.position.x)*t,z:a.position.z+(b.position.z-a.position.z)*t}; }
     }
     return samples.at(-1).position;
+  }
+  renderYaw(e,delay=100) {
+    if(e.id===this.selfID)return this.pending.reduce((yaw,input)=>facing(input.move,yaw),e.yaw||0);
+    const samples=e.samples||[];if(!samples.length)return e.yaw||0;
+    const target=this.now()-delay;if(target<=samples[0].at)return samples[0].yaw;
+    for(let i=1;i<samples.length;i++){
+      const a=samples[i-1],b=samples[i];if(target<=b.at)return lerpYaw(a.yaw,b.yaw,(target-a.at)/Math.max(1,b.at-a.at));
+    }
+    return samples.at(-1).yaw;
   }
 }

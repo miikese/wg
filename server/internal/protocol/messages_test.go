@@ -35,6 +35,7 @@ func TestDecodeClient(t *testing.T) {
 		`{"version":1,"type":"input","move":{"x":0,"z":0},"seq":-1}`,
 		`{"version":1,"type":"input","move":{"x":0,"z":0},"seq":1.5}`,
 		`{"version":1,"type":"input","move":{"x":0,"z":0},"seq":1,"position":{"x":9,"z":9}}`,
+		`{"version":1,"type":"input","move":{"x":0,"z":0},"seq":1,"yaw":3.14}`,
 		`{"version":1,"type":"leave"} {}`,
 		`{"version":1,"type":"list_inventory","player_id":"foreign"}`,
 		`{"version":1,"type":"equip","item_id":"canvas_cap","slot":"top"}`,
@@ -56,6 +57,7 @@ func TestDecodeClient(t *testing.T) {
 func TestEntityEncodingPreservesChangedAuthoritativeState(t *testing.T) {
 	e := Entity{ID: "one", Name: "Runner", Position: Vector{X: 1}}.WithCachedJSON()
 	e.Position.X = 2
+	e.Yaw = 1.25
 	raw, err := json.Marshal(e)
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +66,7 @@ func TestEntityEncodingPreservesChangedAuthoritativeState(t *testing.T) {
 	if err := json.Unmarshal(raw, &decoded); err != nil {
 		t.Fatal(err)
 	}
-	if decoded.ID != e.ID || decoded.Name != e.Name || decoded.Position.X != 2 {
+	if decoded.ID != e.ID || decoded.Name != e.Name || decoded.Position.X != 2 || decoded.Yaw != e.Yaw {
 		t.Fatalf("stale encoded entity: %s", raw)
 	}
 	e = e.WithCachedJSON()
@@ -81,6 +83,14 @@ func TestEntityEncodingPreservesChangedAuthoritativeState(t *testing.T) {
 	}
 	if decoded.Position != e.Position {
 		t.Fatal("cached state mismatch")
+	}
+	e.Yaw = -2
+	raw, err = json.Marshal(e.WithoutAppearance())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &decoded); err != nil || decoded.Yaw != -2 {
+		t.Fatalf("yaw-only change reused stale movement JSON: %s", raw)
 	}
 }
 

@@ -317,6 +317,9 @@ func (w *World) step(now time.Time) {
 					direction.Z /= magnitude
 				}
 				distance := z.cfg.Speed * TickInterval.Seconds()
+				if direction.X != 0 || direction.Z != 0 {
+					p.entity.Yaw = math.Atan2(-direction.X, -direction.Z)
+				}
 				p.entity.Position.X = max(z.cfg.Bounds.Min.X, min(z.cfg.Bounds.Max.X, p.entity.Position.X+direction.X*distance))
 				p.entity.Position.Z = max(z.cfg.Bounds.Min.Z, min(z.cfg.Bounds.Max.Z, p.entity.Position.Z+direction.Z*distance))
 			}
@@ -336,7 +339,7 @@ func (w *World) step(now time.Time) {
 				visible[entity.ID] = entity
 				if old, ok := p.visible[entity.ID]; !ok {
 					msg.Added = append(msg.Added, entity)
-				} else if old.ID != entity.ID || old.Name != entity.Name || old.Position != entity.Position || old.AppearanceVersion != entity.AppearanceVersion {
+				} else if old.ID != entity.ID || old.Name != entity.Name || old.Position != entity.Position || old.Yaw != entity.Yaw || old.AppearanceVersion != entity.AppearanceVersion {
 					if msg.Updated == nil {
 						msg.Updated = make([]protocol.Entity, 0, len(p.visible))
 					}

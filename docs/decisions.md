@@ -8,6 +8,11 @@
 - Use a following perspective camera with drag orbit and scroll zoom. Movement
   rotates keyboard direction into world space before the existing input-only
   protocol; the orthographic top-down view keeps north up.
+- Derive world facing in the simulation from accepted nonzero directions and
+  retain it on stop/expiry. Add server-only yaw to version 1 entities and include
+  it in cached JSON/interest change detection. Interpolate remote position/yaw
+  100 ms behind receipt time, using the shortest angular arc and freezing stale
+  samples. Mission facing uses its existing authoritative position observations.
 - Share geometry/materials and reuse avatars/markers between frames. Dispose
   graphics resources and event listeners on logout/re-entry. Medium caps pixel
   ratio at 1.5 and uses two lamp lights, Low at 1 with no lamps, High at 2 with

@@ -104,6 +104,33 @@ func TestMovementAuthority(t *testing.T) {
 	}
 }
 
+func TestFacingAuthorityPublishesTurnsAtBoundsAndRetainsStop(t *testing.T) {
+	w, now := testWorld(t)
+	s := joinTest(t, w, "self", now)
+	p := w.zones["hub"].players["self"]
+	p.entity.Position = w.zones["hub"].cfg.Bounds.Max
+	for i, move := range []protocol.Vector{{X: 1}, {Z: 1}, {}, {X: -1, Z: -1}} {
+		at := now.Add(time.Duration(i+1) * TickInterval)
+		before := p.entity.Position
+		if r := w.apply(command{ctx: context.Background(), kind: "input", sub: s, move: move, seq: uint64(i + 1)}, at); r.err != nil {
+			t.Fatal(r.err)
+		}
+		w.step(at)
+		want := []float64{-math.Pi / 2, -math.Pi, -math.Pi, math.Pi / 4}[i]
+		if math.Abs(p.entity.Yaw-want) > 1e-9 {
+			t.Fatalf("facing %d: got %v, want %v", i, p.entity.Yaw, want)
+		}
+		m := <-s.messages
+		if i < 2 && (p.entity.Position != before || len(m.Updated) != 1 || m.Updated[0].Yaw != want) {
+			t.Fatalf("stationary turn must be published: %+v", m)
+		}
+	}
+	w.step(now.Add(time.Second))
+	if p.entity.Yaw != math.Pi/4 {
+		t.Fatal("expired input changed facing")
+	}
+}
+
 func TestInterestEnterExitAndLeave(t *testing.T) {
 	w, now := testWorld(t)
 	a := joinTest(t, w, "a", now)

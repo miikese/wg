@@ -32,6 +32,8 @@ To play with two tabs:
    default and only High enables shadows. WebGL must be available.
    A background/unfocused tab stops movement. The minimap shows nearby
    players/destinations, and the sky/clock follows server day/night.
+   Remote characters interpolate position and facing with a 100 ms delay; stale
+   observations freeze until server feedback resumes.
 4. At the mint **Home** door, press **H** to enter. Press **E** near the purple
    mirror, equip/unequip owned items, and save/load one of five presets. Close
    the panel with **Esc**, then press **H** at the exit. The other tab sees your

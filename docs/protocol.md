@@ -258,6 +258,17 @@ All four authentication routes share a Redis-backed limit per direct connection 
 
 All frames are UTF-8 JSON text with `version: 1` and `type`. Send only the fields shown below. Unknown fields, invalid types, trailing JSON, and unsupported versions are rejected. Movement uses horizontal `x`/`z`; entity IDs are character IDs. No client position, speed, identity, progression, or reward is accepted.
 
+Phase 11b adds server-only `yaw` to every world entity in snapshots, additions and
+updates (including cached appearance-free updates). It is radians around the
+vertical axis, with zero facing negative Z, derived from accepted nonzero movement
+as `atan2(-move.x, -move.z)`. Stop and expired inputs retain the last facing;
+turning against a bound still publishes a facing change. Clients cannot send yaw.
+This is additive in version 1; existing native clients ignore the extra field.
+The browser interpolates remote positions and facing 100 ms behind its receive
+clock, taking the shortest angular path and freezing at the latest stale sample.
+Mission messages keep their existing position schema; their facing is derived
+from successive authoritative positions in the browser.
+
 ```json
 {"version":1,"type":"join_zone","zone_id":"hub"}
 {"version":1,"type":"input","move":{"x":1,"z":0},"seq":1}

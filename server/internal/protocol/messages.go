@@ -179,12 +179,13 @@ type Appearance struct {
 	FullSkin  string `json:"full_skin,omitempty"`
 }
 
-// Entity contains server-derived identity, position, and optional appearance.
+// Entity contains server-derived identity, position, facing, and optional appearance.
 type Entity struct {
 	encoding          *entityEncoding
 	ID                string      `json:"id"`
 	Name              string      `json:"name"`
 	Position          Vector      `json:"position"`
+	Yaw               float64     `json:"yaw"`
 	AppearanceVersion uint64      `json:"appearance_version,omitempty"`
 	Appearance        *Appearance `json:"appearance,omitempty"`
 }
@@ -194,6 +195,7 @@ type entityEncoding struct {
 	ID                string
 	Name              string
 	Position          Vector
+	Yaw               float64
 	AppearanceVersion uint64
 	Appearance        *Appearance
 	data              []byte
@@ -201,7 +203,7 @@ type entityEncoding struct {
 }
 
 func (e Entity) encodingMatches() bool {
-	return e.encoding != nil && e.encoding.ID == e.ID && e.encoding.Name == e.Name && e.encoding.Position == e.Position && e.encoding.AppearanceVersion == e.AppearanceVersion && (e.Appearance == nil || e.encoding.Appearance != nil && *e.encoding.Appearance == *e.Appearance)
+	return e.encoding != nil && e.encoding.ID == e.ID && e.encoding.Name == e.Name && e.encoding.Position == e.Position && e.encoding.Yaw == e.Yaw && e.encoding.AppearanceVersion == e.AppearanceVersion && (e.Appearance == nil || e.encoding.Appearance != nil && *e.encoding.Appearance == *e.Appearance)
 }
 
 // WithCachedJSON encodes a changed entity once per publication tick.
@@ -224,7 +226,7 @@ func (e Entity) WithCachedJSON() Entity {
 		value := *e.Appearance
 		appearance = &value
 	}
-	e.encoding = &entityEncoding{ID: e.ID, Name: e.Name, Position: e.Position, AppearanceVersion: e.AppearanceVersion, Appearance: appearance, data: raw, withoutAppearance: withoutAppearance}
+	e.encoding = &entityEncoding{ID: e.ID, Name: e.Name, Position: e.Position, Yaw: e.Yaw, AppearanceVersion: e.AppearanceVersion, Appearance: appearance, data: raw, withoutAppearance: withoutAppearance}
 	return e
 }
 

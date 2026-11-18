@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {WorldModel, advance, clockAt, objectiveGraph, direction, cameraDirection} from '../web/play/model.js';
+import {WorldModel, advance, clockAt, objectiveGraph, direction, cameraDirection, facing, lerpYaw} from '../web/play/model.js';
 
 const world=JSON.parse(await readFile(new URL('../../../../content/world.json',import.meta.url)));
 const mission=JSON.parse(await readFile(new URL('../../../../content/missions/first_delivery.json',import.meta.url)));
@@ -35,7 +35,7 @@ test('acknowledgments correct prediction and stalled feedback bounds pending inp
 test('interpolates remote players, freezes stale samples, retains and clears appearances',()=>{
   let at=1000;const model=new WorldModel(content,()=>at);model.snapshot(snapshot([entity('self'),entity('other',0,{head:'cap'})]));
   at=1200;model.delta({zone_id:'hub',tick:14,last_seq:0,updated:[{id:'other',name:'other',position:{x:2,z:0},appearance_version:1}]});
-  at=1300;assert.equal(model.renderPosition(model.entities.get('other')).x,1);assert.deepEqual(model.entities.get('other').appearance,{head:'cap'});
+  at=1200;assert.equal(model.renderPosition(model.entities.get('other')).x,1);assert.deepEqual(model.entities.get('other').appearance,{head:'cap'});
   at=1600;assert.equal(model.renderPosition(model.entities.get('other')).x,2);
   model.delta({zone_id:'hub',tick:18,last_seq:0,updated:[{...entity('other',2),appearance_version:2,appearance:{}}]});assert.deepEqual(model.entities.get('other').appearance,{});
   model.delta({zone_id:'hub',tick:19,last_seq:0,updated:[entity('other',2,{head:'stale'})]});assert.deepEqual(model.entities.get('other').appearance,{});
@@ -46,6 +46,27 @@ test('house transfer discards old entities and pending direction but continues s
   const house={layout:{min:{x:-8,z:-8},max:{x:8,z:8},speed:4}};
   model.snapshot(snapshot([entity('self')],'house:owned',7),house);assert.equal(model.entities.size,1);assert.equal(model.pending.length,0);assert.equal(model.input({x:0,z:1}).seq,9);assert.equal(model.zone.speed,4);
   model.delta({zone_id:'hub',tick:30,last_seq:8,added:[entity('stranger')]});assert.equal(model.entities.has('stranger'),false);
+});
+test('100ms yaw interpolation takes the shortest arc and freezes stale facing',()=>{
+  let at=1000;const model=new WorldModel(content,()=>at);
+  model.snapshot(snapshot([{...entity('self'),yaw:0},{...entity('other'),yaw:Math.PI-.1}]));
+  at=1200;model.delta({zone_id:'hub',tick:14,last_seq:0,updated:[{...entity('other',2),yaw:-Math.PI+.1}]});
+  assert.ok(Math.abs(model.renderYaw(model.entities.get('other'))-Math.PI)<1e-10);
+  assert.equal(model.renderPosition(model.entities.get('other')).x,1);
+  at=1600;assert.equal(model.renderYaw(model.entities.get('other')),-Math.PI+.1);
+  model.input({x:1,z:0});assert.equal(model.renderYaw(model.entities.get('self')),-Math.PI/2);
+  model.delta({zone_id:'hub',tick:18,last_seq:1,updated:[{...entity('self'),yaw:.75}]});
+  assert.equal(model.renderYaw(model.entities.get('self')),.75);
+  assert.equal(facing({x:0,z:0},.75),.75);
+  assert.ok(Math.abs(lerpYaw(Math.PI-.1,-Math.PI+.1,.5)-Math.PI)<1e-10);
+});
+test('solo mission facing uses authoritative positions and clears departed participants',()=>{
+  let at=1000;const model=new WorldModel(content,()=>at);model.selfID='self';
+  const state={run_id:'run',mission_id:mission.id,lifecycle:'running',last_seq:0,position:{x:0,z:0},zone:mission.zone,objectives:[{id:'collect',state:'available'}]};
+  model.missionState(state,mission);at=1200;model.missionState({...state,position:{x:1,z:0}},mission);
+  assert.equal(model.renderYaw(model.entities.get('self')),-Math.PI/2);
+  model.missionState({...state,participants:[{character_id:'npc',role:'support',npc:true,position:{x:0,z:0}}]},mission);
+  assert.ok(model.entities.has('npc'));model.missionState(state,mission);assert.equal(model.entities.has('npc'),false);
 });
 test('mission reconnect resolves compact group geometry and resumes acknowledged sequence',()=>{
   const model=new WorldModel(content,()=>1000);model.selfID='self';

@@ -20,6 +20,13 @@ Last updated: 2026-11-18
 
 ## Notes
 
+- Phase 11b facing milestone: the authoritative world derives and publishes yaw,
+  including stationary turns at bounds and cached appearance-free updates.
+  Remote position/facing interpolation uses 100 ms and the shortest angular arc;
+  solo/partner/group facing follows mission positions and stale samples freeze.
+  Protocol/world/launcher checks and nine browser model cases pass. Live graphics
+  acceptance is continuing; the first high-resolution screenshot timed out.
+
 - Phase 11b rendering milestone: vendored Three.js is embedded and the world now
   uses a following perspective camera, camera-relative movement, drag/zoom,
   orthographic top-down view, server-clock lighting, reusable slot avatars,
