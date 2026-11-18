@@ -1,5 +1,19 @@
 # Architecture decisions
 
+## Phase 11b — Locally embedded WebGL world
+
+- Replace the world projection with the existing vendored Three.js 0.160.1 module;
+  all requests remain same-origin, with no installation or downloads. The minimap
+  remains Canvas 2D and names use literal DOM labels above the scene.
+- Use a following perspective camera with drag orbit and scroll zoom. Movement
+  rotates keyboard direction into world space before the existing input-only
+  protocol; the orthographic top-down view keeps north up.
+- Share geometry/materials and reuse avatars/markers between frames. Dispose
+  graphics resources and event listeners on logout/re-entry. Medium caps pixel
+  ratio at 1.5 and uses two lamp lights, Low at 1 with no lamps, High at 2 with
+  four lamps and a single 1024px shadow map. Server content defines scenery and
+  gameplay bounds; buildings remain decorative.
+
 ## Phase 11 — Embedded browser playtest and per-tab authentication
 
 - Keep the Godot client and authoritative simulation intact. Serve `/play` as

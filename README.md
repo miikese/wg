@@ -14,7 +14,7 @@ under `server/internal/launcher/web/play/vendor/`, embedded with the browser ass
 Run `GOCACHE="$PWD/.gocache" make dev`, then open
 [http://localhost:8080/play](http://localhost:8080/play), or choose **Play in your
 browser** on the launcher. No client install, CDN, downloaded art or npm packages
-are needed. The Canvas 2D client draws an isometric 3D town with a top-down toggle,
+are needed. The WebGL client draws a low-poly 3D town with a top-down toggle,
 using the real gateway APIs and authoritative world, houses and mission instances.
 
 To play with two tabs:
@@ -26,8 +26,11 @@ To play with two tabs:
    **Enter town**. Each account owns one character; tokens stay in that tab's
    memory, so reloading requires login.
 3. Both characters spawn at the shared town entrance. Click a world's canvas and
-   use **WASD / arrow keys** to move; the other tab sees you nearby. **V** toggles
-   the view. A background/unfocused tab stops movement. The minimap shows nearby
+   use **WASD / arrow keys** to move relative to the camera; the other tab sees you
+   nearby. **Drag** to orbit, **scroll** to zoom, and **V** to toggle the top-down
+   view (north stays up). **Quality** selects Low, Medium or High; Medium is the
+   default and only High enables shadows. WebGL must be available.
+   A background/unfocused tab stops movement. The minimap shows nearby
    players/destinations, and the sky/clock follows server day/night.
 4. At the mint **Home** door, press **H** to enter. Press **E** near the purple
    mirror, equip/unequip owned items, and save/load one of five presets. Close

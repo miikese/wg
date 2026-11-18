@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {WorldModel, advance, clockAt, objectiveGraph, direction} from '../web/play/model.js';
+import {WorldModel, advance, clockAt, objectiveGraph, direction, cameraDirection} from '../web/play/model.js';
 
 const world=JSON.parse(await readFile(new URL('../../../../content/world.json',import.meta.url)));
 const mission=JSON.parse(await readFile(new URL('../../../../content/missions/first_delivery.json',import.meta.url)));
@@ -15,6 +15,15 @@ test('diagonal prediction respects configured speed and bounds',()=>{
   const zone={speed:6,bounds:{min:{x:-1,z:-1},max:{x:1,z:1}}};
   const moved=advance({x:0,z:0},{x:1,z:1},zone);assert.ok(Math.abs(Math.hypot(moved.x,moved.z)-.3)<1e-10);
   assert.deepEqual(advance({x:1,z:1},{x:1,z:1},zone),{x:1,z:1});
+});
+test('camera-relative movement preserves direction, diagonal speed and stop',()=>{
+  for(const yaw of [0,Math.PI/2,-Math.PI/2,Math.PI,7]){
+    const forward=cameraDirection(0,-1,yaw);
+    assert.ok(Math.abs(forward.x+Math.sin(yaw))<1e-10);
+    assert.ok(Math.abs(forward.z+Math.cos(yaw))<1e-10);
+    assert.ok(Math.abs(Math.hypot(...Object.values(cameraDirection(1,-1,yaw)))-1)<1e-10);
+    assert.equal(Math.hypot(...Object.values(cameraDirection(0,0,yaw))),0);
+  }
 });
 test('acknowledgments correct prediction and stalled feedback bounds pending input',()=>{
   let at=1000;const model=new WorldModel(content,()=>at);model.snapshot(snapshot([entity('self')]));

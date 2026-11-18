@@ -63,7 +63,9 @@ $('character-form').onsubmit=e=>{e.preventDefault();guard(async()=>{const epoch=
 async function enter(c) {
   const epoch=sessionEpoch;character=c;content=await api('/api/v1/play/content');if(epoch!==sessionEpoch)return;
   for(const d of content.missions)graphs.set(d.id,d);
-  model=new WorldModel(content);model.selfID=c.id;renderer=new Renderer($('world'),$('minimap'),model,content.hub);renderer.playerName=c.name;
+  renderer?.dispose();model=new WorldModel(content);model.selfID=c.id;
+  try{renderer=new Renderer($('world'),$('minimap'),model,content.hub);}catch{model=null;renderer=null;throw new Error('3D play requires WebGL. Enable graphics acceleration and enter town again.');}
+  renderer.playerName=c.name;renderer.setQuality($('quality').value);
   $('player-name').textContent=c.name;$('copy-character').dataset.id=c.id;screen('game');await reconnect();$('world').focus();
 }
 async function reconnect() {
@@ -82,6 +84,7 @@ async function reconnect() {
   ws.onerror=()=>{if(epoch===connectionEpoch)connection('Connection failed');};
 }
 function endSession() {
+  renderer?.dispose();
   sessionEpoch++;connectionEpoch++;tokens=null;expiresAt=0;clearTimeout(refreshTimer);clearTimeout(reconnectTimer);clearTimeout(joinTimer);socket?.close(1000,'Logout');socket=null;keys.clear();model=null;renderer=null;character=null;home=null;insideHome=null;social=null;wardrobe=null;homes.clear();graphs.clear();board=null;panelKind='';$('panel').hidden=true;$('mission-hud').hidden=true;$('result').hidden=true;$('chat-history').replaceChildren();$('copy-social').dataset.id='';screen('accounts');connection('Offline');
 }
 $('logout').onclick=()=>guard(async()=>{if(refreshing)await refreshing;const token=tokens?.refresh_token;endSession();if(token)await request('/api/v1/auth/logout',{refresh_token:token});});
@@ -198,11 +201,12 @@ $('copy-character').onclick=()=>guard(()=>copy(character?.id));$('copy-social').
 $('chat-channel').onchange=()=>{$('whisper-target').hidden=$('chat-channel').value!=='whisper';};
 $('chat-form').onsubmit=e=>{e.preventDefault();guard(()=>{const text=$('chat-text').value.trim();if(!text||[...text].length>500||/[\p{Cc}]/u.test(text))throw new Error('Use 1–500 characters of plain text.');const channel=$('chat-channel').value;const fields={channel,text};if(channel==='whisper')fields.target_id=validID($('whisper-target').value);socialCommand('chat',fields);$('chat-text').value='';$('world').focus();});};
 function helpPanel() {
-  const body=openPanel('help','How to play');const list=node('ul',undefined,'help-list');for(const line of ['WASD or arrow keys: move along the world axes shown in the corner. Click the world to focus it.','V: switch between the 3D isometric projection and top-down. Minimap dots show nearby players and destinations.','H: enter your home at its mint door, or exit near the interior door. E: open the mirror wardrobe or interact with a mission checkpoint.','M: open the filtered mission board. Start First Delivery, press Ready, walk to each amber checkpoint and press E. The return checkpoint completes automatically.','Night Delivery: invite a character or queue. Both humans press Ready; an NPC fills an empty queue after 30 seconds. Coordinate support/handoff, R revives and P pings.','Operation Blackout: create an 8–20-player lobby and share its run ID. Every player must join and press Ready. Follow your role and squad objectives.','F: friends and parties. Enter: focus chat. Select Zone, Party or Whisper; whisper targets use social IDs.','Esc: close panels. Changing tabs or losing focus stops movement. Two tabs need two distinct accounts.','Buildings are decorative placeholders. The server decides movement bounds, access, objectives, inventory and rewards.'])list.append(node('li',line));body.append(list,button('Back to world',closePanel,'primary'));
+  const body=openPanel('help','How to play');const list=node('ul',undefined,'help-list');for(const line of ['WASD or arrow keys: move relative to the camera. Drag the world to orbit and scroll to zoom.','V: switch between third-person 3D and north-up top-down. Quality adjusts resolution, lamp lights and shadows. Minimap dots show nearby players and destinations.','H: enter your home at its mint door, or exit near the interior door. E: open the mirror wardrobe or interact with a mission checkpoint.','M: open the filtered mission board. Start First Delivery, press Ready, walk to each amber checkpoint and press E. The return checkpoint completes automatically.','Night Delivery: invite a character or queue. Both humans press Ready; an NPC fills an empty queue after 30 seconds. Coordinate support/handoff, R revives and P pings.','Operation Blackout: create an 8–20-player lobby and share its run ID. Every player must join and press Ready. Follow your role and squad objectives.','F: friends and parties. Enter: focus chat. Select Zone, Party or Whisper; whisper targets use social IDs.','Esc: close panels. Changing tabs or losing focus stops movement. Two tabs need two distinct accounts.','Buildings are decorative placeholders. The server decides movement bounds, access, objectives, inventory and rewards.'])list.append(node('li',line));body.append(list,button('Back to world',closePanel,'primary'));
 }
 $('missions-button').onclick=()=>guard(()=>missionPanel());$('social-button').onclick=()=>guard(()=>{socialPanel();socialCommand('list');});$('home-button').onclick=()=>guard(homePanel);$('wardrobe-button').onclick=()=>guard(wardrobePanel);$('help-button').onclick=helpPanel;$('close-panel').onclick=closePanel;
 function toggleView() {renderer.topDown=!renderer.topDown;$('view-button').firstChild.textContent=renderer.topDown?'3D view ':'Top-down ';}
 $('view-button').onclick=()=>{if(renderer)toggleView();};
+$('quality').onchange=()=>renderer?.setQuality($('quality').value);
 const movement=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
 document.addEventListener('keydown',e=>{
   if(!model)return;const key=e.key.toLowerCase();const typing=['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName);
@@ -220,7 +224,7 @@ window.addEventListener('blur',stopMovement);document.addEventListener('visibili
 setInterval(()=>{
   if(!model||transition||!socket||socket.readyState!==WebSocket.OPEN||socket.bufferedAmount>16384)return;
   const x=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),z=Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));
-  const input=model.input({x:document.hidden?0:x,z:document.hidden?0:z});if(input)socket.send(JSON.stringify(input));
+  const input=model.input(renderer.movement(document.hidden?0:x,document.hidden?0:z));if(input)socket.send(JSON.stringify(input));
 },50);
 setInterval(()=>{
   if(!model||!tokens||socket?.readyState!==WebSocket.OPEN)return;

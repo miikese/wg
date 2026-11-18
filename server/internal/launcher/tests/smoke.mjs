@@ -6,10 +6,10 @@ import assert from 'node:assert/strict';
 
 const base=process.env.BROWSER_PLAY_URL || 'http://localhost:8080';
 const mode=process.env.BROWSER_TEST_MODE || 'full';
-assert.ok(['full','night','clock','layout'].includes(mode),'Unknown browser test mode');
+assert.ok(['full','night','clock','layout','3d'].includes(mode),'Unknown browser test mode');
 const output=resolve('.devdata/phase11-browser');await mkdir(output,{recursive:true});
 const profile=await mkdtemp(join(output,'chrome-'));
-const browser=spawn(process.env.BROWSER || 'google-chrome',['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-extensions','--disable-component-update','--disable-sync','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{stdio:['ignore','ignore','pipe']});
+const browser=spawn(process.env.BROWSER || 'google-chrome',['--headless','--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-extensions','--disable-component-update','--disable-sync','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{stdio:['ignore','ignore','pipe']});
 let stderr='';browser.stderr.on('data',chunk=>{stderr=(stderr+chunk).slice(-12000);});
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function until(fn,label,timeout=15000){const deadline=Date.now()+timeout;while(Date.now()<deadline){const value=await fn();if(value)return value;await delay(100);}throw new Error(`Timed out: ${label}`);}
@@ -43,9 +43,10 @@ async function moveTo(page,target,radius=.4,timeout=25000){
       if(stopped&&Math.hypot(stopped.x-target.x,stopped.z-target.z)<=radius)return;
       continue;
     }
-    const held=[];
-    if(Math.abs(target.x-p.x)>radius*.5)held.push(target.x>p.x?'d':'a');
-    if(Math.abs(target.z-p.z)>radius*.5)held.push(target.z>p.z?'s':'w');
+    const held=[],yaw=Number(await page.evaluate(`document.getElementById('world').dataset.cameraYaw`))||0,dx=target.x-p.x,dz=target.z-p.z;
+    const x=dx*Math.cos(yaw)-dz*Math.sin(yaw),z=dx*Math.sin(yaw)+dz*Math.cos(yaw);
+    if(Math.abs(x)>radius*.5)held.push(x>0?'d':'a');
+    if(Math.abs(z)>radius*.5)held.push(z>0?'s':'w');
     const sent=page.serial;
     try{for(const k of held)await key(page,k);await until(()=>page.latest('mission')?.mission.lifecycle==='success'||page.events.filter(e=>e.method==='Network.webSocketFrameSent'&&e.serial>sent).some(e=>{try{const m=JSON.parse(e.params.response.payloadData);return m.type==='input'&&(m.move.x!==0||m.move.z!==0);}catch{return false;}}),'keyboard direction frame',3000);}
     finally{for(const k of held)await key(page,k,false);}
@@ -84,9 +85,34 @@ try{
   await until(()=>a.messages.some(m=>(m.added || m.entities || []).some(e=>e.id===proof.accounts[1].character_id)),'two-tab visibility');checked('two distinct browser accounts register/create/join and see each other');
   for(const page of pages){assert.equal(await page.evaluate(`localStorage.length+sessionStorage.length`),0);assert.equal(await page.evaluate(`document.cookie`),'');}
   checked('tab-local in-memory sessions with no auth cookies or browser storage');
+  if(mode==='3d'){
+    await front(a);await until(()=>a.evaluate(`Number(document.getElementById('world').dataset.drawCalls)>0 && Number(document.getElementById('world').dataset.avatars)===2`),'two WebGL avatars');
+    const rect=await a.evaluate(`(()=>{const r=document.getElementById('world').getBoundingClientRect();return {x:r.left+r.width*.5,y:r.top+r.height*.5};})()`);
+    await a.call('Input.dispatchMouseEvent',{type:'mousePressed',x:rect.x,y:rect.y,button:'left',buttons:1,clickCount:1});
+    await a.call('Input.dispatchMouseEvent',{type:'mouseMoved',x:rect.x+130,y:rect.y+20,button:'left',buttons:1});
+    await a.call('Input.dispatchMouseEvent',{type:'mouseReleased',x:rect.x+130,y:rect.y+20,button:'left',buttons:0,clickCount:1});
+    await until(()=>a.evaluate(`Math.abs(Number(document.getElementById('world').dataset.cameraYaw))>.5`),'drag orbit');
+    const yaw=Number(await a.evaluate(`document.getElementById('world').dataset.cameraYaw`)),sent=a.serial;
+    await key(a,'w');await until(()=>a.events.some(e=>{if(e.serial<=sent||e.method!=='Network.webSocketFrameSent')return false;const m=JSON.parse(e.params.response.payloadData);return m.type==='input'&&Math.abs(m.move.x+Math.sin(yaw))<.001&&Math.abs(m.move.z+Math.cos(yaw))<.001;}),'camera-relative forward input');await key(a,'w',false);
+    await screenshot(a,'phase11b-orbit');await tap(a,'v');await until(()=>a.evaluate(`document.getElementById('world').dataset.cameraYaw==='0'`),'north-up top-down');await screenshot(a,'phase11b-top-down');await tap(a,'v');
+    await a.call('Input.dispatchMouseEvent',{type:'mouseWheel',x:rect.x,y:rect.y,deltaX:0,deltaY:200});
+    await a.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:2,mobile:false});
+    for(const quality of ['high','low','medium']){
+      await a.evaluate(`(()=>{const q=document.getElementById('quality');q.value=${JSON.stringify(quality)};q.dispatchEvent(new Event('change'));})()`);
+      await until(()=>a.evaluate(`document.getElementById('world').dataset.quality===${JSON.stringify(quality)}`),'quality '+quality);
+      const ratio=await a.evaluate(`(()=>{const c=document.getElementById('world');return c.width/c.getBoundingClientRect().width;})()`);assert.ok(ratio<={low:1,medium:1.5,high:2}[quality]+.01);
+      await screenshot(a,'phase11b-quality-'+quality);
+    }
+    await a.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+    await a.evaluate(`document.getElementById('world').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()`);
+    await until(()=>a.evaluate(`document.getElementById('world').dataset.context==='lost'`),'context lost');await delay(200);
+    await a.evaluate(`document.getElementById('world').getContext('webgl2').getExtension('WEBGL_lose_context').restoreContext()`);
+    await until(()=>a.evaluate(`document.getElementById('world').dataset.context==='ready' && Number(document.getElementById('world').dataset.drawCalls)>0`),'context restored');
+    checked('WebGL avatars, drag orbit, camera-relative input, north-up top-down, wheel zoom, quality resolution caps and context recovery');
+  }
   if(mode==='full'){
   await front(a);await moveTo(a,{x:4,z:2},1);assert.ok(position(a).x>2);await until(()=>b.messages.some(m=>(m.updated || []).some(e=>e.id===proof.accounts[0].character_id&&e.position.x>2)),'remote movement');await screenshot(a,'town-3d');proof.screenshots.push('town-3d.png');await tap(a,'v');await screenshot(a,'town-top-down');await tap(a,'v');checked('keyboard input acknowledged, remote movement visible, 3D/top-down and minimap render');
-  assert.ok(await a.evaluate(`new Set(document.getElementById('world').getContext('2d').getImageData(0,0,1000,500).data).size>100`),'Canvas has drawn scene colours');
+  assert.ok(await a.evaluate(`Number(document.getElementById('world').dataset.drawCalls)>0 && !!document.getElementById('world').getContext('webgl2')`),'WebGL has drawn the scene');
   await moveTo(a,{x:0,z:0},1.5);await tap(a,'h');await until(()=>a.latest('snapshot')?.zone_id.startsWith('house:'),'private home');await until(()=>b.messages.some(m=>(m.removed || []).includes(proof.accounts[0].character_id)),'house privacy');await tap(a,'e');await until(()=>a.evaluate(`document.getElementById('panel-title').textContent==='Your wardrobe'&&document.querySelectorAll('#panel-body button').length>2`),'mirror wardrobe');
   await a.evaluate(`[...document.querySelectorAll('#panel-body button')].find(b=>b.textContent==='Equip').click()`);await until(()=>a.latest('wardrobe')?.action==='equip','equip confirmation');const appearanceVersion=a.latest('wardrobe').wardrobe.appearance_version;await input(a,'Preset name','Browser outfit');await click(a,'Save current outfit');await until(()=>a.latest('wardrobe')?.action==='save_preset','preset saved');await a.evaluate(`[...document.querySelectorAll('#panel-body button')].find(b=>b.textContent==='Unequip').click()`);await until(()=>a.latest('wardrobe')?.action==='unequip','unequip');await click(a,'Load preset');await until(()=>a.latest('wardrobe')?.action==='load_preset','preset loaded');await screenshot(a,'mirror-wardrobe');await tap(a,'Escape');await tap(a,'h');await until(()=>a.latest('snapshot')?.zone_id==='hub','home exit');await until(()=>b.messages.some(m=>(m.added || m.updated || []).some(e=>e.id===proof.accounts[0].character_id&&e.appearance_version>=appearanceVersion&&Object.keys(e.appearance || {}).length>0)),'public appearance after home');checked('private house entry, mirror equip/unequip/save/load, exit and public outfit visibility');
   await front(a);await tap(a,'f');await input(a,'Friend social ID',proof.accounts[1].social_id);await click(a,'Send friend request');await until(()=>a.latest('social')?.action==='friend_request','friend request');await click(a,'Create party');await until(()=>a.latest('social')?.social?.party,'party creation');await input(a,'Player social ID',proof.accounts[1].social_id);await click(a,'Send party invite');await until(()=>a.latest('social')?.action==='party_invite','party invite');
@@ -110,7 +136,7 @@ try{
   else if(mode==='clock'){
     await front(a);
     const phases=new Set(),colours=new Set();
-    await until(async()=>{const text=await a.evaluate(`document.getElementById('clock').textContent`);for(const phase of ['dawn','day','dusk','night'])if(text.endsWith(phase)&&!phases.has(phase)){phases.add(phase);colours.add(await a.evaluate(`JSON.stringify([...document.getElementById('world').getContext('2d').getImageData(10,10,1,1).data])`));await screenshot(a,'clock-'+phase);}return phases.size===4;},'all four server-clock phases (use WORLD_DAY_LENGTH=20s)',35000);
+    await until(async()=>{const text=await a.evaluate(`document.getElementById('clock').textContent`);for(const phase of ['dawn','day','dusk','night'])if(text.endsWith(phase)&&!phases.has(phase)){phases.add(phase);colours.add(await a.evaluate(`document.getElementById('world').dataset.sky`));await screenshot(a,'clock-'+phase);}return phases.size===4;},'all four server-clock phases (use WORLD_DAY_LENGTH=20s)',35000);
     assert.ok(colours.size>=3,'Ambient canvas tint did not change');
     checked('live dawn/day/dusk/night clock phases and changing ambient canvas colour');
   }

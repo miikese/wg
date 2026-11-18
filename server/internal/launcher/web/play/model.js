@@ -2,6 +2,9 @@ export const STEP = 0.05;
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const inCircle = (p, circle) => !!circle && distance(p, circle.position) <= circle.radius;
 export function direction(x, z) { const length = Math.hypot(x, z); return length > 1 ? {x: x / length, z: z / length} : {x, z}; }
+export function cameraDirection(x,z,yaw) {
+  return direction(x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw));
+}
 export function advance(p, move, zone) {
   const m = direction(move.x, move.z);
   return {x: Math.max(zone.bounds.min.x, Math.min(zone.bounds.max.x, p.x + m.x * zone.speed * STEP)), z: Math.max(zone.bounds.min.z, Math.min(zone.bounds.max.z, p.z + m.z * zone.speed * STEP))};

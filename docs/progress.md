@@ -20,6 +20,12 @@ Last updated: 2026-11-18
 
 ## Notes
 
+- Phase 11b rendering milestone: vendored Three.js is embedded and the world now
+  uses a following perspective camera, camera-relative movement, drag/zoom,
+  orthographic top-down view, server-clock lighting, reusable slot avatars,
+  content-driven town/interior/mission markers, and three quality settings.
+  Local syntax/model checks pass; live WebGL acceptance and yaw remain pending.
+
 - Phase 11 normal verification: the complete uncached sequential `make test GOFLAGS='-p=1 -count=1'` rerun exits zero with all 20 tested backend packages passing (`.devdata/phase11-normal.log`). The earlier invocation was terminated before returning results and is not acceptance evidence. Production `/play`, strict browser credential/Origin boundaries, native header compatibility, socket limits, all bot mission/roaming flows, persistence and eight migration round trips pass. Exact CI Go lint/vet, six strengthened Node model cases, native headless Godot checks and saved gdtoolkit lint pass. The complete two-tab Chrome UI acceptance passes accounts, movement, house/wardrobe privacy and public appearance, friends/party/chat, solo reconnect/rewards/cleanup and logout; focused clock/night/layout checks and the full race/security results remain before marking done. Recovery milestones `2ef1984`, `9fed07c` and `4cac7c1` are preserved in the Phase 11 bundle.
 
 - Phase 11 implementation milestone: embedded `/play` account/character screens, Canvas isometric 3D/top-down world, bounded prediction/interpolation/minimap, server-clock lighting, houses/wardrobe/presets, solo/partner/group board/HUD/results, friends/parties and literal zone/party/whisper chat are implemented. Browser subprotocol authentication preserves native bearer clients; configured access-protected metadata, protocol/decision/README notes and CI model checks are added. Targeted Go asset/authentication/real-socket checks, six Node model tests and exact CI lint pass. Live two-tab acceptance has verified accounts, movement, house privacy/outfit visibility, social/chat and solo progress/reconnect; complete final browser and backend normal/race verification remain before completion.
