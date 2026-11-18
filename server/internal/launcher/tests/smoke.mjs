@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const base=process.env.BROWSER_PLAY_URL || 'http://localhost:8080';
 const mode=process.env.BROWSER_TEST_MODE || 'full';
 assert.ok(['full','night','clock','layout','3d'].includes(mode),'Unknown browser test mode');
-const output=resolve('.devdata/phase11-browser');await mkdir(output,{recursive:true});
+const output=resolve(process.env.BROWSER_TEST_OUTPUT_DIR||'.devdata/phase11-browser');await mkdir(output,{recursive:true});
 const profile=await mkdtemp(join(output,'chrome-'));
 const browser=spawn(process.env.BROWSER || 'google-chrome',['--headless','--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-extensions','--disable-component-update','--disable-sync','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{stdio:['ignore','ignore','pipe']});
 let stderr='';browser.stderr.on('data',chunk=>{stderr=(stderr+chunk).slice(-12000);});
@@ -94,6 +94,7 @@ try{
     await until(()=>a.evaluate(`Math.abs(Number(document.getElementById('world').dataset.cameraYaw))>.5`),'drag orbit');
     const yaw=Number(await a.evaluate(`document.getElementById('world').dataset.cameraYaw`)),sent=a.serial;
     await key(a,'w');await until(()=>a.events.some(e=>{if(e.serial<=sent||e.method!=='Network.webSocketFrameSent')return false;const m=JSON.parse(e.params.response.payloadData);return m.type==='input'&&Math.abs(m.move.x+Math.sin(yaw))<.001&&Math.abs(m.move.z+Math.cos(yaw))<.001;}),'camera-relative forward input');await key(a,'w',false);
+    await until(()=>b.messages.some(m=>(m.updated||[]).some(e=>e.id===proof.accounts[0].character_id&&Math.abs(e.yaw-yaw)<.001)),'authoritative facing on remote socket');
     await screenshot(a,'phase11b-orbit');await tap(a,'v');await until(()=>a.evaluate(`document.getElementById('world').dataset.cameraYaw==='0'`),'north-up top-down');await screenshot(a,'phase11b-top-down');await tap(a,'v');
     await a.call('Input.dispatchMouseEvent',{type:'mouseWheel',x:rect.x,y:rect.y,deltaX:0,deltaY:200});
     await a.call('Emulation.setDeviceMetricsOverride',{width:640,height:540,deviceScaleFactor:2,mobile:false});
@@ -104,10 +105,11 @@ try{
       await screenshot(a,'phase11b-quality-'+quality);
     }
     await a.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
-    await a.evaluate(`document.getElementById('world').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()`);
+    const beforeRestore=Number(await a.evaluate(`document.getElementById('world').dataset.renderFrames`));
+    await a.evaluate(`globalThis.testContextExtension=document.getElementById('world').getContext('webgl2').getExtension('WEBGL_lose_context');testContextExtension.loseContext()`);
     await until(()=>a.evaluate(`document.getElementById('world').dataset.context==='lost'`),'context lost');await delay(200);
-    await a.evaluate(`document.getElementById('world').getContext('webgl2').getExtension('WEBGL_lose_context').restoreContext()`);
-    await until(()=>a.evaluate(`document.getElementById('world').dataset.context==='ready' && Number(document.getElementById('world').dataset.drawCalls)>0`),'context restored');
+    await a.evaluate(`testContextExtension.restoreContext();delete globalThis.testContextExtension`);
+    await until(()=>a.evaluate(`document.getElementById('world').dataset.context==='ready' && Number(document.getElementById('world').dataset.renderFrames)>${beforeRestore}`),'context restored');
     checked('WebGL avatars, drag orbit, camera-relative input, north-up top-down, wheel zoom, quality resolution caps and context recovery');
   }
   if(mode==='full'){
@@ -146,7 +148,7 @@ try{
   checked('both browser sessions log out');
   await front(a);await fill(a,'email',prefix+'0@example.test');await fill(a,'password','Browser playtest password');await submit(a,'account-form');await until(()=>a.evaluate(`!document.getElementById('characters').hidden&&document.getElementById('character-list').textContent.includes('Enter town')`),'existing character selection');
   if(mode==='full')assert.ok(await a.evaluate(`document.getElementById('character-list').textContent.includes('100 XP · 25 coins')`),'Committed rewards did not persist on character reload');
-  const priorSnapshots=a.messages.filter(m=>m.type==='snapshot').length;await click(a,'Enter town','#character-list');await until(()=>a.messages.filter(m=>m.type==='snapshot').length>priorSnapshots,'existing character enters town');await a.evaluate(`document.getElementById('logout').click()`);await until(()=>a.evaluate(`!document.getElementById('accounts').hidden`),'final logout');checked('existing account login and owned character selection');
+  const priorSnapshots=a.messages.filter(m=>m.type==='snapshot').length;await click(a,'Enter town','#character-list');await until(()=>a.messages.filter(m=>m.type==='snapshot').length>priorSnapshots,'existing character enters town');await until(()=>a.evaluate(`document.querySelectorAll('.world-labels').length===1 && Number(document.getElementById('world').dataset.renderFrames)>0 && Number(document.getElementById('world').dataset.drawCalls)>0`),'WebGL renderer after re-entry');await a.evaluate(`document.getElementById('logout').click()`);await until(()=>a.evaluate(`!document.getElementById('accounts').hidden && document.querySelectorAll('.world-labels').length===0`),'final logout');checked('existing account login, owned character selection, graphics re-entry and label cleanup');
   proof.passed=true;await writeFile(join(output,'report-'+mode+'.json'),JSON.stringify(proof,null,2)+'\n');await writeFile(join(output,'report.json'),JSON.stringify(proof,null,2)+'\n');console.log(JSON.stringify(proof,null,2));
 }catch(e){await writeFile(join(output,'failure.txt'),e.stack+'\n');for(let i=0;i<pages.length;i++){try{await screenshot(pages[i],'failure-'+i);const notice=await pages[i].evaluate(`document.getElementById('notice')?.textContent`);console.error('Tab '+i+' notice: '+notice);console.error('Runtime errors: '+JSON.stringify(pages[i].errors));console.error('Focus: '+JSON.stringify(await pages[i].evaluate(`({hidden:document.hidden,focus:document.hasFocus(),active:document.activeElement?.id,connection:document.getElementById('connection')?.textContent})`)));console.error('Inputs: '+JSON.stringify(pages[i].events.filter(e=>e.method==='Network.webSocketFrameSent').slice(-4).map(e=>JSON.parse(e.params.response.payloadData))));}catch{}}throw e;}
 finally{for(const page of pages)page.close();control?.close();browser.kill('SIGTERM');await Promise.race([new Promise(resolve=>browser.once('exit',resolve)),delay(3000)]);if(browser.exitCode===null)browser.kill('SIGKILL');}

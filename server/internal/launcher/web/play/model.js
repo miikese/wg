@@ -15,7 +15,7 @@ export function colorFor(key, fallback = '#7fcab9') {
   if (!key) return fallback;
   let hash = 0;
   for (const c of key) hash = (hash * 31 + c.charCodeAt(0)) | 0;
-  return `hsl(${(hash >>> 0) % 360} 52% 62%)`;
+  return `hsl(${(hash >>> 0) % 360},52%,62%)`;
 }
 export function clockAt(time, sampledAt, now, thresholds) {
   if (!time || !thresholds) return {fraction: 0.5, phase: 'day', day: 0, label: 'Synchronizing…'};

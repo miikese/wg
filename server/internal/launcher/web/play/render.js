@@ -6,7 +6,7 @@ const QUALITY={low:{ratio:1,shadows:false,lamps:0},medium:{ratio:1.5,shadows:fal
 export class Renderer {
   constructor(canvas,minimap,model,scene) {
     this.canvas=canvas;this.map=minimap;this.model=model;this.scene=scene;
-    this.topDown=false;this.yaw=0;this.pitch=.52;this.distance=17;this.width=0;this.height=0;this.zoneKey='';this.lastAt=0;this.frames=0;this.fpsAt=0;
+    this.topDown=false;this.yaw=0;this.pitch=.52;this.distance=17;this.width=0;this.height=0;this.zoneKey='';this.lastAt=0;this.frames=0;this.fpsAt=0;this.renderFrames=0;
     this.geometries=new Map();this.materials=new Map();this.avatars=new Map();this.markers=new Map();this.lamps=[];
     this.root=new THREE.Scene();this.root.background=new THREE.Color('#547c91');this.root.fog=new THREE.Fog(this.root.background,45,130);
     this.world=new THREE.Group();this.root.add(this.world);
@@ -121,7 +121,7 @@ export class Renderer {
     for(const entry of this.avatars.values())entry.seen=false;for(const entity of entities)this.avatar(entity,this.model.renderPosition(entity),dt);
     for(const [id,entry] of this.avatars)if(!entry.seen){this.drop(entry.group);this.avatars.delete(id);}
     this.webgl.render(this.root,camera);this.updateLabels(camera);this.drawMap(house,entities);
-    this.canvas.dataset.drawCalls=String(this.webgl.info.render.calls);this.canvas.dataset.avatars=String(this.avatars.size);this.frames++;
+    this.canvas.dataset.drawCalls=String(this.webgl.info.render.calls);this.canvas.dataset.avatars=String(this.avatars.size);this.canvas.dataset.renderFrames=String(++this.renderFrames);this.frames++;
     if(now-this.fpsAt>=1000){this.canvas.dataset.fps=String(Math.round(this.frames*1000/(now-this.fpsAt)));this.frames=0;this.fpsAt=now;}
   }
   drawMap(house,entities) {
@@ -135,6 +135,6 @@ export class Renderer {
     for(const e of entities)dot(this.model.renderPosition(e),e.id===this.model.selfID?'#afffe3':'#78a6ec',e.id===this.model.selfID?4:3);c.fillStyle='#829cb9';c.font='9px system-ui';c.fillText(`N ↑ · ±${Math.round(range)}m`,7,12);
   }
   dispose() {
-    this.events.abort();this.labels.remove();this.root.traverse(o=>{if(o.isLight)o.dispose();});for(const geometry of this.geometries.values())geometry.dispose();for(const material of this.materials.values())material.dispose();this.webgl.dispose();this.webgl.forceContextLoss();this.avatars.clear();this.markers.clear();
+    this.events.abort();this.labels.remove();this.root.traverse(o=>{if(o.isLight)o.dispose();});for(const geometry of this.geometries.values())geometry.dispose();for(const material of this.materials.values())material.dispose();this.webgl.dispose();this.avatars.clear();this.markers.clear();
   }
 }

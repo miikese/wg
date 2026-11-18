@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {WorldModel, advance, clockAt, objectiveGraph, direction, cameraDirection, facing, lerpYaw} from '../web/play/model.js';
+import {Renderer} from '../web/play/render.js';
 
 const world=JSON.parse(await readFile(new URL('../../../../content/world.json',import.meta.url)));
 const mission=JSON.parse(await readFile(new URL('../../../../content/missions/first_delivery.json',import.meta.url)));
@@ -24,6 +25,15 @@ test('camera-relative movement preserves direction, diagonal speed and stop',()=
     assert.ok(Math.abs(Math.hypot(...Object.values(cameraDirection(1,-1,yaw)))-1)<1e-10);
     assert.equal(Math.hypot(...Object.values(cameraDirection(0,0,yaw))),0);
   }
+});
+test('wardrobe colours remain coloured with both CSS HSL syntaxes',()=>{
+  const renderer={materials:new Map()};
+  const modern=Renderer.prototype.material.call(renderer,'hsl(120 52% 62%)');
+  const legacy=Renderer.prototype.material.call(renderer,'hsl(120,52%,62%)');
+  assert.equal(modern,legacy);assert.ok(modern.color.g>modern.color.r);
+  const glow=Renderer.prototype.material.call(renderer,'hsl(120 52% 62%)',true);
+  assert.ok(glow.emissive.g>glow.emissive.r);
+  for(const material of renderer.materials.values())material.dispose();
 });
 test('acknowledgments correct prediction and stalled feedback bounds pending input',()=>{
   let at=1000;const model=new WorldModel(content,()=>at);model.snapshot(snapshot([entity('self')]));
