@@ -48,7 +48,51 @@ func TestMigrationRoundTrip(t *testing.T) {
 	if err := migrations.Apply(deps.DatabaseURL, true); err != nil {
 		t.Fatal(err)
 	}
+	var social *string
+	if err := conn.QueryRow(ctx, "SELECT to_regclass('families')::text").Scan(&social); err != nil || social != nil {
+		t.Fatalf("social rollback: %v %v", social, err)
+	}
+	if err := migrations.Apply(deps.DatabaseURL, true); err != nil {
+		t.Fatal(err)
+	}
+	var groupColumns int
+	if err := conn.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_name='mission_teams' AND column_name IN ('player_count','contributions')").Scan(&groupColumns); err != nil || groupColumns != 0 {
+		t.Fatalf("group rollback: %d %v", groupColumns, err)
+	}
+	if err := migrations.Apply(deps.DatabaseURL, true); err != nil {
+		t.Fatal(err)
+	}
+	var team *string
+	if err := conn.QueryRow(ctx, "SELECT to_regclass('mission_teams')::text").Scan(&team); err != nil || team != nil {
+		t.Fatalf("partner rollback: %v %v", team, err)
+	}
+	if err := migrations.Apply(deps.DatabaseURL, true); err != nil {
+		t.Fatal(err)
+	}
+	var mission *string
+	if err := conn.QueryRow(ctx, "SELECT to_regclass('mission_runs')::text").Scan(&mission); err != nil || mission != nil {
+		t.Fatalf("mission rollback: %v %v", mission, err)
+	}
+	if err := migrations.Apply(deps.DatabaseURL, true); err != nil {
+		t.Fatal(err)
+	}
+	var home *string
+	if err := conn.QueryRow(ctx, "SELECT to_regclass('houses')::text").Scan(&home); err != nil || home != nil {
+		t.Fatalf("house rollback: %v %v", home, err)
+	}
+	if err := migrations.Apply(deps.DatabaseURL, true); err != nil {
+		t.Fatal(err)
+	}
 	var table *string
+	if err := conn.QueryRow(ctx, "SELECT to_regclass('inventory')::text").Scan(&table); err != nil || table != nil {
+		t.Fatalf("wardrobe rollback: %v %v", table, err)
+	}
+	if err := conn.QueryRow(ctx, "SELECT to_regclass('players')::text").Scan(&table); err != nil || table == nil {
+		t.Fatalf("wardrobe rollback removed accounts: %v %v", table, err)
+	}
+	if err := migrations.Apply(deps.DatabaseURL, true); err != nil {
+		t.Fatal(err)
+	}
 	if err := conn.QueryRow(ctx, "SELECT to_regclass('players')::text").Scan(&table); err != nil || table != nil {
 		t.Fatalf("rollback: %v %v", table, err)
 	}

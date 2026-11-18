@@ -1,11 +1,20 @@
+version: "2"
 run:
   timeout: 5m
-
 linters:
+  settings:
+    # Keep correctness checks from v1; new QuickFix/builtin-name style rules
+    # would rewrite unrelated phase implementations without changing behavior.
+    staticcheck:
+      checks: ["all", "-QF*"]
+    revive:
+      enable-default-rules: true
+      rules:
+        - name: redefines-builtin-id
+          disabled: true
   enable:
     - bodyclose
     - contextcheck
-    - errcheck
     - errorlint
     - exhaustive
     - gocritic
@@ -13,7 +22,31 @@ linters:
     - misspell
     - nilerr
     - revive
-    - staticcheck
-
-issues:
-  exclude-use-default: false
+  exclusions:
+    generated: lax
+    rules:
+      # Published embedded-development credentials are intentionally not secrets.
+      - path: '^server/(cmd/migrate/main|internal/config/config)\.go$'
+        source: '.*postgres://mission:mission@localhost:5432/mission.*'
+        text: 'G101:'
+        linters: [gosec]
+      # The test writes a fixed filename beneath testing.T.TempDir, not user input.
+      - path: '^server/internal/houses/content_test\.go$'
+        text: 'G703:'
+        linters: [gosec]
+      # TCP listener-assigned ephemeral ports are within 1..65535 before conversion.
+      - path: '^server/internal/testutil/dependencies\.go$'
+        source: '.*return uint32\(port\).*'
+        text: 'G115:'
+        linters: [gosec]
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
+formatters:
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$

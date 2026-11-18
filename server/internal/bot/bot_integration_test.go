@@ -15,9 +15,11 @@ import (
 	"github.com/project-mission/project-mission/server/internal/auth"
 	"github.com/project-mission/project-mission/server/internal/bot"
 	"github.com/project-mission/project-mission/server/internal/health"
+	"github.com/project-mission/project-mission/server/internal/houses"
 	"github.com/project-mission/project-mission/server/internal/httpapi"
 	"github.com/project-mission/project-mission/server/internal/realtime"
 	"github.com/project-mission/project-mission/server/internal/testutil"
+	"github.com/project-mission/project-mission/server/internal/wardrobe"
 	"github.com/project-mission/project-mission/server/internal/world"
 	"github.com/project-mission/project-mission/server/migrations"
 	"github.com/redis/go-redis/v9"
@@ -53,13 +55,20 @@ func TestHundredBotsStableAndConsistentClock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, err := world.Start(ctx, content, clock)
+	layouts, err := houses.Load("../../../content/houses")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := wardrobe.SeedItems(ctx, db, "../../../content/items.json"); err != nil {
+		t.Fatal(err)
+	}
+	w, err := world.Start(ctx, content, clock, layouts)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer w.Close()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	rt := realtime.NewHandler(ctx, w, tokens, accounts, logger)
+	rt := realtime.NewHouseHandler(ctx, w, tokens, accounts, logger, wardrobe.NewService(db), houses.NewService(db, layouts))
 	defer func() {
 		if err := rt.Shutdown(context.WithoutCancel(ctx)); err != nil {
 			t.Error(err)
@@ -75,7 +84,11 @@ func TestHundredBotsStableAndConsistentClock(t *testing.T) {
 	if report.Bots != 100 || report.DisconnectedBots != 0 || report.AcknowledgedBots != 100 || report.MaxClockSkewMS > 2 || report.ClockSamples < 200 {
 		t.Fatalf("unstable load: %+v", report)
 	}
-	t.Logf("100-bot load: %+v", report)
+	var homeCount int
+	if err := db.QueryRow(ctx, "SELECT count(*) FROM houses").Scan(&homeCount); err != nil || homeCount != 100 {
+		t.Fatalf("persistent bot homes: %d %v", homeCount, err)
+	}
+	t.Logf("100-bot load with persistent homes: %+v", report)
 	// Run closes every socket. The owned character can rejoin after disconnect cleanup.
 	pair, err := accounts.Login(ctx, "loadtest_000@bots.example.com", "load test password")
 	if err != nil {
@@ -91,7 +104,7 @@ func TestHundredBotsStableAndConsistentClock(t *testing.T) {
 	}
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		sub, joinErr := w.Join(ctx, world.Character{ID: characters[0].ID, Name: characters[0].Name}, "hub")
+		sub, joinErr := w.Join(ctx, world.Character{ID: characters[0].ID, Name: characters[0].Name, HomeID: claims.Subject, HomeLayout: layouts.Starter}, "hub")
 		if joinErr == nil {
 			if err := w.Leave(ctx, sub); err != nil {
 				t.Fatal(err)

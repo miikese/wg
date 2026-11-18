@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -11,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/project-mission/project-mission/server/internal/strictjson"
 )
 
 // Handler exposes the versioned account REST API.
@@ -69,7 +72,20 @@ func decode(w http.ResponseWriter, r *http.Request, value any) bool {
 		return false
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 8192)
-	decoder := json.NewDecoder(r.Body)
+	data, err := io.ReadAll(r.Body)
+	if err == nil {
+		err = strictjson.Validate(data)
+	}
+	if err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeError(w, 413, "body_too_large", "Request body exceeds 8192 bytes.")
+		} else {
+			writeError(w, 400, "invalid_input", "Invalid JSON request.")
+		}
+		return false
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err = decoder.Decode(value); err == nil {
 		err = decoder.Decode(new(any))

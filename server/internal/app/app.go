@@ -15,10 +15,15 @@ import (
 	"github.com/project-mission/project-mission/server/internal/debugworld"
 	"github.com/project-mission/project-mission/server/internal/embeddeddeps"
 	"github.com/project-mission/project-mission/server/internal/health"
+	"github.com/project-mission/project-mission/server/internal/houses"
 	"github.com/project-mission/project-mission/server/internal/httpapi"
+	"github.com/project-mission/project-mission/server/internal/missions"
+	"github.com/project-mission/project-mission/server/internal/observability"
 	"github.com/project-mission/project-mission/server/internal/realtime"
+	"github.com/project-mission/project-mission/server/internal/social"
 	statusapi "github.com/project-mission/project-mission/server/internal/status"
 	"github.com/project-mission/project-mission/server/internal/store"
+	"github.com/project-mission/project-mission/server/internal/wardrobe"
 	"github.com/project-mission/project-mission/server/internal/world"
 	"github.com/project-mission/project-mission/server/migrations"
 )
@@ -66,6 +71,13 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	seedCtx, seedCancel := context.WithTimeout(ctx, 10*time.Second)
+	err = wardrobe.SeedItems(seedCtx, resources.Postgres, cfg.ItemsContentPath)
+	seedCancel()
+	if err != nil {
+		return err
+	}
+	wardrobes := wardrobe.NewService(resources.Postgres)
 	content, err := world.LoadContent(cfg.WorldContentPath)
 	if err != nil {
 		return err
@@ -74,12 +86,35 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	realtimeWorld, err := world.Start(ctx, content, clock)
+	houseContent, err := houses.Load(cfg.HousesContentDir)
+	if err != nil {
+		return err
+	}
+	homes := houses.NewService(resources.Postgres, houseContent)
+	metrics := observability.NewMetrics()
+	metrics.RegisterPool(resources.Postgres)
+	realtimeWorld, err := world.StartObserved(ctx, content, clock, metrics.WorldTick, houseContent)
 	if err != nil {
 		return err
 	}
 	defer realtimeWorld.Close()
-	realtimeHandler := realtime.NewHandler(ctx, realtimeWorld, tokens, accounts, logger)
+	missionContent, err := missions.Load(cfg.MissionsContentDir)
+	if err != nil {
+		return err
+	}
+	missionManager, err := missions.NewManager(ctx, missions.NewService(resources.Postgres), clock, logger, missionContent, cfg.MissionMaxInstances)
+	if err != nil {
+		return err
+	}
+	defer missionManager.Close()
+	socialPolicy, err := social.LoadPolicy(cfg.SocialContentPath)
+	if err != nil {
+		return err
+	}
+	realtimeHandler := realtime.NewMissionHandler(ctx, realtimeWorld, tokens, accounts, logger, wardrobes, homes, missionManager)
+	realtimeHandler.WithLimits(cfg.WSMaxConnections, cfg.WSMaxPerPlayer)
+	realtimeHandler.WithMetrics(metrics)
+	realtimeHandler.WithSocial(social.NewService(resources.Postgres, resources.Redis, socialPolicy, nil))
 	defer func() {
 		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cfg.ShutdownTimeout)
 		defer cancel()
@@ -90,10 +125,15 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	accountHandler := auth.NewHandler(accounts, auth.NewLimiter(resources.Redis, cfg.AuthRateLimit, cfg.AuthRateWindow), logger)
 	healthHandler := health.NewHandler(resources.HealthChecks(), cfg.ReadinessTimeout)
 	statusHandler := statusapi.NewHandler(healthHandler, buildinfo.Version, cfg.Environment, time.Now())
+	metrics.WithDependencies(healthHandler.Dependencies)
+	mux := httpapi.NewMux(healthHandler, statusHandler, accountHandler, realtimeHandler, debugworld.NewHandler(cfg.Environment, realtimeWorld), metrics)
+	secured := httpapi.Security(mux, cfg.TrustedProxyCIDRs, auth.NewLimiter(resources.Redis, cfg.APIRateLimit, cfg.APIRateWindow))
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.NewRouter(logger, healthHandler, statusHandler, accountHandler, realtimeHandler, debugworld.NewHandler(cfg.Environment, realtimeWorld)),
+		Handler:           metrics.HTTP(httpapi.Middleware(logger, secured, mux), mux),
 		ReadHeaderTimeout: 5 * cfg.ReadinessTimeout,
+		ReadTimeout:       15 * time.Second,
+		MaxHeaderBytes:    16 << 10,
 		IdleTimeout:       60 * cfg.ReadinessTimeout,
 	}
 

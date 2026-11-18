@@ -1,0 +1,424 @@
+{
+  "started_utc": "2026-11-17T22:55:23.060325+00:00",
+  "finished_utc": "2026-11-17T23:01:38.444832+00:00",
+  "source_commit": "d59a5b3",
+  "host": "Linux-6.11.0-26-generic-x86_64-with-glibc2.39",
+  "logical_cpus": 2,
+  "gomaxprocs": 2,
+  "compression": true,
+  "api_rate_limit": 10000,
+  "auth_rate_limit": 10000,
+  "gateways": [
+    {
+      "name": "roaming",
+      "started_utc": "2026-11-17T22:59:01.449629+00:00",
+      "day_length": "20s",
+      "world_epoch": "2026-01-01T00:00:00Z",
+      "readiness": {
+        "status": "ready",
+        "checks": {
+          "postgres": "ok",
+          "redis": "ok"
+        }
+      },
+      "final_readiness": {
+        "status": "ready",
+        "checks": {
+          "postgres": "ok",
+          "redis": "ok"
+        }
+      },
+      "exit_code": 0,
+      "closed_ports": {
+        "18090": true,
+        "5432": true,
+        "6379": true
+      },
+      "finished_utc": "2026-11-17T23:00:24.767874+00:00"
+    },
+    {
+      "name": "missions",
+      "started_utc": "2026-11-17T23:00:24.769341+00:00",
+      "day_length": "24m",
+      "world_epoch": "2026-11-17T22:39:24Z",
+      "readiness": {
+        "status": "ready",
+        "checks": {
+          "postgres": "ok",
+          "redis": "ok"
+        }
+      },
+      "final_readiness": {
+        "status": "ready",
+        "checks": {
+          "postgres": "ok",
+          "redis": "ok"
+        }
+      },
+      "exit_code": 0,
+      "closed_ports": {
+        "18090": true,
+        "5432": true,
+        "6379": true
+      },
+      "finished_utc": "2026-11-17T23:01:38.444759+00:00"
+    }
+  ],
+  "passed": true,
+  "go_toolchain": "go1.26.11",
+  "cpu_model": "Intel Celeron N4020",
+  "source_runtime_match_verified": true,
+  "source_annotation_note": "An initial mistyped source label was corrected after verifying runtime files against d59a5b3.",
+  "binary_sha256": {
+    "gateway": "c3a62c99b9a1314ba9455b8ebc591a4fe18c3f5f90f877b1299b402aefa466d4",
+    "bot": "1b529c9b79054817fa577c5e0f82ef9f7ff98bc41c4b66d1e8118e12d9bb7398"
+  },
+  "workloads": [
+    {
+      "name": "roaming-100",
+      "started_utc": "2026-11-17T22:59:01.993528+00:00",
+      "finished_utc": "2026-11-17T23:00:24.582006+00:00",
+      "settings": {
+        "BOT_COUNT": "100",
+        "BOT_DURATION": "60s"
+      },
+      "exit_code": 0,
+      "metrics_samples": 16,
+      "final_readiness": {
+        "status": "ready",
+        "checks": {
+          "postgres": "ok",
+          "redis": "ok"
+        }
+      },
+      "report": {
+        "compression": true,
+        "disconnected_bots": 0,
+        "min_cadence_percent": 92.33333333333333,
+        "snapshot_hz": 5,
+        "bots": 100,
+        "duration_seconds": 60.015323168,
+        "deltas": 27758,
+        "min_deltas_per_bot": 277,
+        "max_deltas_per_bot": 278,
+        "clock_samples": 2858,
+        "max_clock_skew_ms": 0.94580078125,
+        "events": {
+          "dawn": 316,
+          "day": 322,
+          "dusk": 373,
+          "night": 378
+        },
+        "acknowledged_bots": 100
+      },
+      "telemetry": {
+        "sampled_gateway_peak_rss_mib": 312.47265625,
+        "average_gateway_cpu_cores": 0.454542823758055,
+        "http_p95_bucket_upper_seconds": 0.25,
+        "approx_world_hz_over_invocation": 18.937266285498083
+      }
+    },
+    {
+      "name": "solo",
+      "started_utc": "2026-11-17T23:00:25.176913+00:00",
+      "finished_utc": "2026-11-17T23:00:30.189701+00:00",
+      "settings": {
+        "BOT_COUNT": "1",
+        "BOT_DURATION": "120s",
+        "BOT_MISSION": "first_delivery"
+      },
+      "exit_code": 0,
+      "metrics_samples": 1,
+      "final_readiness": {
+        "status": "ready",
+        "checks": {
+          "postgres": "ok",
+          "redis": "ok"
+        }
+      },
+      "report": {
+        "mission_id": "first_delivery",
+        "reconnected": true,
+        "terminal_retries": 3,
+        "rewards": {
+          "xp": 100,
+          "coins": 25,
+          "item_drops": [
+            "solar_halo"
+          ]
+        },
+        "duration_seconds": 3.6268023339999997
+      },
+      "durable_rewards": {
+        "runs": 1,
+        "success": 1,
+        "receipts": 1,
+        "min_xp": 100,
+        "max_xp": 100,
+        "min_coins": 25,
+        "max_coins": 25,
+        "drops": 1
+      },
+      "telemetry": {
+        "sampled_gateway_peak_rss_mib": 63.4921875,
+        "average_gateway_cpu_cores": 0.043887752683736084,
+        "http_p95_bucket_upper_seconds": 0.25,
+        "approx_world_hz_over_invocation": 19.94897849260731
+      }
+    },
+    {
+      "name": "partner",
+      "started_utc": "2026-11-17T23:00:30.284256+00:00",
+      "finished_utc": "2026-11-17T23:00:35.296376+00:00",
+      "settings": {
+        "BOT_COUNT": "2",
+        "BOT_DURATION": "120s",
+        "BOT_MISSION": "night_delivery",
+        "BOT_PARTNER": "queue"
+      },
+      "exit_code": 0,
+      "metrics_samples": 1,
+      "final_readiness": {
+        "status": "ready",
+        "checks": {
+          "postgres": "ok",
+          "redis": "ok"
+        }
+      },
+      "report": {
+        "mode": "queue",
+        "duration_seconds": 3.913774737,
+        "human_count": 2,
+        "observed_humans": {
+          "reconnected": 2,
+          "saw_downed": 2,
+          "saw_ping": 2,
+          "saw_npc": 0,
+          "teamwork_bonus": 2,
+          "saw_power": 0,
+          "saw_breach": 0,
+          "saw_escape": 0
+        }
+      },
+      "durable_rewards": {
+        "runs": 2,
+        "success": 2,
+        "receipts": 2,
+        "min_xp": 250,
+        "max_xp": 250,
+        "min_coins": 70,
+        "max_coins": 70,
+        "drops": 2
+      },
+      "telemetry": {
+        "sampled_gateway_peak_rss_mib": 63.4921875,
+        "average_gateway_cpu_cores": 0.07781138520226968,
+        "http_p95_bucket_upper_seconds": 0.25,
+        "approx_world_hz_over_invocation": 19.951637231351203
+      }
+    },
+    {
+      "name": "partner-invite",
+      "started_utc": "2026-11-17T23:00:35.346947+00:00",
+      "finished_utc": "2026-11-17T23:00:40.359451+00:00",
+      "settings": {
+        "BOT_COUNT": "2",
+        "BOT_DURATION": "120s",
+        "BOT_MISSION": "night_delivery",
+        "BOT_PARTNER": "invite"
+      },
+      "exit_code": 0,
+      "metrics_samples": 1,
+      "final_readiness": {
+        "status": "ready",
+        "checks": {
+          "postgres": "ok",
+          "redis": "ok"
+        }
+      },
+      "report": {
+        "mode": "invite",
+        "duration_seconds": 3.7879666480000003,
+        "human_count": 2,
+        "observed_humans": {
+          "reconnected": 2,
+          "saw_downed": 2,
+          "saw_ping": 2,
+          "saw_npc": 0,
+          "teamwork_bonus": 2,
+          "saw_power": 0,
+          "saw_breach": 0,
+          "saw_escape": 0
+        }
+      },
+      "durable_rewards": {
+        "runs": 2,
+        "success": 2,
+        "receipts": 2,
+        "min_xp": 250,
+        "max_xp": 250,
+        "min_coins": 70,
+        "max_coins": 70,
+        "drops": 2
+      },
+      "telemetry": {
+        "sampled_gateway_peak_rss_mib": 66.703125,
+        "average_gateway_cpu_cores": 0.07780542419517274,
+        "http_p95_bucket_upper_seconds": 0.25,
+        "approx_world_hz_over_invocation": 19.950108767993004
+      }
+    },
+    {
+      "name": "npc",
+      "started_utc": "2026-11-17T23:00:40.409170+00:00",
+      "finished_utc": "2026-11-17T23:01:15.477657+00:00",
+      "settings": {
+        "BOT_COUNT": "1",
+        "BOT_DURATION": "120s",
+        "BOT_MISSION": "night_delivery",
+        "BOT_PARTNER": "npc"
+      },
+      "exit_code": 0,
+      "metrics_samples": 7,
+      "final_readiness": {
+        "status": "ready",
+        "checks": {
+          "postgres": "ok",
+          "redis": "ok"
+        }
+      },
+      "report": {
+        "mode": "npc",
+        "duration_seconds": 33.545368788,
+        "human_count": 1,
+        "observed_humans": {
+          "reconnected": 1,
+          "saw_downed": 1,
+          "saw_ping": 1,
+          "saw_npc": 1,
+          "teamwork_bonus": 1,
+          "saw_power": 0,
+          "saw_breach": 0,
+          "saw_escape": 0
+        }
+      },
+      "durable_rewards": {
+        "runs": 1,
+        "success": 1,
+        "receipts": 1,
+        "min_xp": 250,
+        "max_xp": 250,
+        "min_coins": 70,
+        "max_coins": 70,
+        "drops": 1
+      },
+      "telemetry": {
+        "sampled_gateway_peak_rss_mib": 67.15234375,
+        "average_gateway_cpu_cores": 0.012261720900590892,
+        "http_p95_bucket_upper_seconds": 0.1,
+        "approx_world_hz_over_invocation": 20.01797226096467
+      }
+    },
+    {
+      "name": "group-20",
+      "started_utc": "2026-11-17T23:01:15.520097+00:00",
+      "finished_utc": "2026-11-17T23:01:35.575892+00:00",
+      "settings": {
+        "BOT_COUNT": "20",
+        "BOT_DURATION": "120s",
+        "BOT_MISSION": "operation_blackout",
+        "BOT_GROUP": "true"
+      },
+      "exit_code": 0,
+      "metrics_samples": 4,
+      "final_readiness": {
+        "status": "ready",
+        "checks": {
+          "postgres": "ok",
+          "redis": "ok"
+        }
+      },
+      "report": {
+        "mission_id": "operation_blackout",
+        "duration_seconds": 15.664293527,
+        "simulation_hz": 20.000554874928763,
+        "max_tick_gap_ms": 60.255674,
+        "max_work_ms": 3.81614,
+        "running_ticks": 215,
+        "simulation_seconds": 10.749701763000001,
+        "disconnected_bots": 0,
+        "human_count": 20,
+        "observed_humans": {
+          "reconnected": 0,
+          "saw_downed": 0,
+          "saw_ping": 0,
+          "saw_npc": 0,
+          "teamwork_bonus": 0,
+          "saw_power": 20,
+          "saw_breach": 20,
+          "saw_escape": 20
+        },
+        "contribution_min": 264,
+        "contribution_max": 264,
+        "role_counts": {
+          "hacker": 5,
+          "medic": 5,
+          "scout": 5,
+          "breacher": 5
+        },
+        "squad_counts": {
+          "1": 4,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4
+        }
+      },
+      "durable_rewards": {
+        "runs": 20,
+        "success": 20,
+        "receipts": 20,
+        "min_xp": 700,
+        "max_xp": 700,
+        "min_coins": 350,
+        "max_coins": 350,
+        "drops": 20
+      },
+      "telemetry": {
+        "sampled_gateway_peak_rss_mib": 106.4375,
+        "average_gateway_cpu_cores": 0.2144018723765376,
+        "http_p95_bucket_upper_seconds": 0.25,
+        "approx_world_hz_over_invocation": 19.994221121625944
+      }
+    }
+  ],
+  "backup_restore": {
+    "tables_verified": 22,
+    "archive_sha256": "6c17fa357069eadc22456d55133654746a24356d474509832a4e618606f5d041",
+    "archive_bytes": 234315,
+    "table_rows": {
+      "characters": 545,
+      "equipped_outfit": 7,
+      "families": 0,
+      "family_invites": 0,
+      "family_members": 0,
+      "family_vault_ledger": 0,
+      "friendships": 1,
+      "houses": 244,
+      "inventory": 1313,
+      "items": 30,
+      "mission_reward_receipts": 93,
+      "mission_runs": 95,
+      "mission_teams": 7,
+      "outfit_presets": 5,
+      "parties": 5,
+      "party_invites": 0,
+      "party_members": 6,
+      "player_reports": 0,
+      "players": 545,
+      "refresh_tokens": 559,
+      "schema_migrations": 1,
+      "social_preferences": 0
+    }
+  }
+}

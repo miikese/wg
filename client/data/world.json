@@ -1,0 +1,41 @@
+{
+  "zones": [
+    {
+      "id": "hub",
+      "bounds": {
+        "min": {
+          "x": -500,
+          "z": -500
+        },
+        "max": {
+          "x": 500,
+          "z": 500
+        }
+      },
+      "spawn": {
+        "x": 0,
+        "z": 0
+      },
+      "speed": 6,
+      "cell_size": 32,
+      "interest_radius": 64,
+      "max_players": 256,
+      "snapshot_hz": 5,
+      "clothing_stores": [
+        {
+          "position": {
+            "x": 12,
+            "z": 0
+          },
+          "radius": 2
+        }
+      ]
+    }
+  ],
+  "clock": {
+    "dawn": 0.25,
+    "day": 0.2916666667,
+    "dusk": 0.75,
+    "night": 0.7916666667
+  }
+}

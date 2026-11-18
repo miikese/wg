@@ -1,0 +1,377 @@
+package missions
+
+import (
+	"context"
+	"math"
+	"slices"
+	"time"
+
+	"github.com/project-mission/project-mission/server/internal/protocol"
+)
+
+const tickInterval = 50 * time.Millisecond
+
+// ObjectiveState is a derived graph state visible only to mission participants.
+type ObjectiveState struct {
+	Step
+	State        string `json:"state"`
+	Required     int    `json:"required,omitempty"`
+	Contributors int    `json:"contributors,omitempty"`
+}
+
+// State is an immutable private snapshot, including server positions and reward receipt status.
+type State struct {
+	Group             *GroupProgress     `json:"group,omitempty"`
+	Participants      []Participant      `json:"participants,omitempty"`
+	Pings             []Ping             `json:"pings,omitempty"`
+	MatchRemainingMS  int64              `json:"match_remaining_ms,omitempty"`
+	DownedRemainingMS int64              `json:"downed_remaining_ms,omitempty"`
+	TeamworkBonus     bool               `json:"teamwork_bonus,omitempty"`
+	RunID             string             `json:"run_id"`
+	MissionID         string             `json:"mission_id"`
+	Lifecycle         string             `json:"lifecycle"`
+	Tick              uint64             `json:"tick"`
+	LastSeq           uint64             `json:"last_seq"`
+	Position          protocol.Vector    `json:"position"`
+	Role              string             `json:"role"`
+	Zone              Zone               `json:"zone"`
+	Objectives        []ObjectiveState   `json:"objectives"`
+	RemainingMS       int64              `json:"remaining_ms"`
+	Failure           string             `json:"failure,omitempty"`
+	Rewards           *Rewards           `json:"rewards,omitempty"`
+	Time              protocol.WorldTime `json:"time"`
+}
+
+type command struct {
+	player, character string
+	ctx               context.Context
+	kind              string
+	handle            *Handle
+	move              protocol.Vector
+	seq               uint64
+	step              string
+	reply             chan result
+}
+type result struct {
+	handle *Handle
+	err    error
+}
+
+type instance struct {
+	manager                                                 *Manager
+	player, character, id                                   string
+	definition                                              Definition
+	commands                                                chan command
+	done                                                    chan struct{}
+	attached                                                *Handle
+	state                                                   string
+	failure                                                 string
+	position, move                                          protocol.Vector
+	seq, tick                                               uint64
+	inputAt, phaseAt, startedAt, disconnectedAt, finishedAt time.Time
+	completed                                               map[string]bool
+	completionPending                                       bool
+	rewards                                                 *Rewards
+}
+
+func newInstance(m *Manager, player, character, id string, d Definition) *instance {
+	return &instance{manager: m, player: player, character: character, id: id, definition: d, commands: make(chan command, 64), done: make(chan struct{}), state: "lobby", position: d.Zone.Spawn, phaseAt: time.Now(), completed: map[string]bool{}}
+}
+func (i *instance) request(cmd command) result {
+	cmd.reply = make(chan result, 1)
+	select {
+	case i.commands <- cmd:
+	case <-cmd.ctx.Done():
+		return result{err: cmd.ctx.Err()}
+	case <-i.done:
+		return result{err: ErrNotFound}
+	}
+	// Once admitted, wait for the result so cancellation cannot strand a newly attached lease.
+	select {
+	case r := <-cmd.reply:
+		return r
+	case <-i.done:
+		select {
+		case r := <-cmd.reply:
+			return r
+		default:
+			return result{err: ErrNotFound}
+		}
+	}
+}
+func (i *instance) run() {
+	defer close(i.done)
+	defer func() {
+		if i.attached != nil {
+			close(i.attached.messages)
+			i.attached = nil
+		}
+	}()
+	ticker := time.NewTicker(tickInterval)
+	defer ticker.Stop()
+	i.publish(time.Now())
+	for {
+		select {
+		case <-i.manager.ctx.Done():
+			return
+		case cmd := <-i.commands:
+			now := time.Now()
+			r := i.apply(cmd, now)
+			cmd.reply <- r
+			if i.state == "cleanup" {
+				return
+			}
+		case <-ticker.C:
+			now := time.Now()
+			i.advance(now)
+			if i.state == "cleanup" {
+				i.release()
+				i.publish(now)
+				return
+			}
+			if i.tick%4 == 0 {
+				i.publish(now)
+			}
+		}
+	}
+}
+func (i *instance) apply(cmd command, now time.Time) result {
+	if err := cmd.ctx.Err(); err != nil {
+		return result{err: err}
+	}
+	if cmd.kind == "attach" {
+		if i.attached != nil {
+			return result{err: ErrActive}
+		}
+		if i.state == "cleanup" {
+			return result{err: ErrNotFound}
+		}
+		if !i.disconnectedAt.IsZero() && i.state != "success" && i.state != "fail" && !i.completionPending && now.Sub(i.disconnectedAt) >= time.Duration(i.definition.FailConditions.DisconnectGraceMS)*time.Millisecond {
+			if err := i.markFail(cmd.ctx, "disconnect_timeout", now); err != nil {
+				return result{err: err}
+			}
+		}
+		h := &Handle{instance: i, messages: make(chan State, 32)}
+		i.attached = h
+		i.disconnectedAt = time.Time{}
+		i.publish(now)
+		return result{handle: h}
+	}
+	if cmd.handle == nil || cmd.handle != i.attached {
+		return result{err: ErrNotFound}
+	}
+	switch cmd.kind {
+	case "detach":
+		close(i.attached.messages)
+		i.attached = nil
+		i.move = protocol.Vector{}
+		i.disconnectedAt = now
+	case "leave":
+		if i.completionPending && i.state == "running" {
+			return result{err: ErrState}
+		}
+		if i.state != "success" && i.state != "fail" {
+			if err := i.markFail(cmd.ctx, "abandoned", now); err != nil {
+				return result{err: err}
+			}
+		}
+		i.state = "cleanup"
+		i.release()
+		i.publish(now)
+	case "ready":
+		if i.state != "lobby" {
+			return result{err: ErrState}
+		}
+		if err := i.manager.service.transition(cmd.ctx, i.id, "lobby", "briefing"); err != nil {
+			return result{err: err}
+		}
+		i.state = "briefing"
+		i.phaseAt = now
+		i.publish(now)
+	case "input":
+		if i.state != "running" || i.completionPending {
+			return result{err: ErrState}
+		}
+		if !cmd.move.ValidDirection() || cmd.seq == 0 || cmd.seq <= i.seq {
+			return result{err: ErrSequence}
+		}
+		i.move = cmd.move
+		i.seq = cmd.seq
+		i.inputAt = now
+	case "interact":
+		if i.state != "running" || i.completionPending {
+			return result{err: ErrState}
+		}
+		for _, s := range i.definition.Steps {
+			if s.ID == cmd.step {
+				if i.completed[s.ID] {
+					return result{}
+				} // Repeated intents do not repeat progress or rewards.
+				if s.Kind != "interact" || !i.available(s) || !i.near(s) {
+					return result{err: ErrObjective}
+				}
+				i.completed[s.ID] = true
+				i.checkComplete()
+				i.publish(now)
+				return result{}
+			}
+		}
+		return result{err: ErrObjective}
+	default:
+		return result{err: ErrState}
+	}
+	return result{}
+}
+func (i *instance) available(s Step) bool {
+	if !slices.Contains(s.Roles, i.definition.Roles[0]) {
+		return false
+	}
+	for _, dep := range s.Dependencies {
+		if !i.completed[dep] {
+			return false
+		}
+	}
+	return true
+}
+func (i *instance) near(s Step) bool {
+	return math.Hypot(i.position.X-s.Position.X, i.position.Z-s.Position.Z) <= s.Radius
+}
+func (i *instance) checkComplete() {
+	if len(i.completed) == len(i.definition.Steps) {
+		i.completionPending = true
+		i.move = protocol.Vector{}
+	}
+}
+func (i *instance) advance(now time.Time) {
+	i.tick++
+	if i.state == "success" || i.state == "fail" {
+		if now.Sub(i.finishedAt) >= time.Duration(i.definition.CleanupMS)*time.Millisecond {
+			i.state = "cleanup"
+		}
+		return
+	}
+	opCtx, cancel := context.WithTimeout(i.manager.ctx, 2*time.Second)
+	defer cancel()
+	if i.completionPending {
+		rewards, err := i.manager.service.settle(opCtx, i.id)
+		if err != nil {
+			i.manager.logger.WarnContext(opCtx, "mission reward settlement retry", "run_id", i.id, "error", err)
+			return
+		}
+		i.rewards = &rewards
+		i.state = "success"
+		i.finishedAt = now
+		i.publish(now)
+		return
+	}
+	if !i.disconnectedAt.IsZero() && now.Sub(i.disconnectedAt) >= time.Duration(i.definition.FailConditions.DisconnectGraceMS)*time.Millisecond {
+		if err := i.markFail(opCtx, "disconnect_timeout", now); err != nil {
+			i.manager.logger.WarnContext(opCtx, "mission failure persistence retry", "run_id", i.id, "error", err)
+		}
+		return
+	}
+	switch i.state {
+	case "lobby":
+		if now.Sub(i.phaseAt) >= time.Duration(i.definition.FailConditions.LobbyTimeoutMS)*time.Millisecond {
+			if err := i.markFail(opCtx, "lobby_timeout", now); err != nil {
+				i.manager.logger.WarnContext(opCtx, "mission lobby failure retry", "run_id", i.id, "error", err)
+			}
+		}
+	case "briefing":
+		if now.Sub(i.phaseAt) >= time.Duration(i.definition.BriefingMS)*time.Millisecond {
+			if err := i.manager.service.transition(opCtx, i.id, "briefing", "running"); err != nil {
+				i.manager.logger.WarnContext(opCtx, "mission transition retry", "run_id", i.id, "error", err)
+				return
+			}
+			i.state = "running"
+			i.startedAt = now
+			i.publish(now)
+		}
+	case "running":
+		if now.Sub(i.startedAt) >= time.Duration(i.definition.FailConditions.TimeLimitMS)*time.Millisecond {
+			if err := i.markFail(opCtx, "time_limit", now); err != nil {
+				i.manager.logger.WarnContext(opCtx, "mission timeout persistence retry", "run_id", i.id, "error", err)
+			}
+			return
+		}
+		if i.attached != nil && now.Sub(i.inputAt) <= 250*time.Millisecond {
+			move := i.move
+			length := math.Hypot(move.X, move.Z)
+			if length > 1 {
+				move.X /= length
+				move.Z /= length
+			}
+			distance := i.definition.Zone.Speed * tickInterval.Seconds()
+			b := i.definition.Zone.Bounds
+			i.position.X = max(b.Min.X, min(b.Max.X, i.position.X+move.X*distance))
+			i.position.Z = max(b.Min.Z, min(b.Max.Z, i.position.Z+move.Z*distance))
+		}
+		// Evaluate from the previous tick's completed graph so a chain cannot collapse in one tick.
+		ready := []string{}
+		for _, s := range i.definition.Steps {
+			if !i.completed[s.ID] && s.Kind == "reach" && i.available(s) && i.near(s) {
+				ready = append(ready, s.ID)
+			}
+		}
+		for _, id := range ready {
+			i.completed[id] = true
+		}
+		i.checkComplete()
+	}
+}
+func (i *instance) markFail(ctx context.Context, reason string, now time.Time) error {
+	if err := i.manager.service.fail(ctx, i.id, reason); err != nil {
+		return err
+	}
+	i.state = "fail"
+	i.failure = reason
+	i.finishedAt = now
+	i.move = protocol.Vector{}
+	i.publish(now)
+	return nil
+}
+func (i *instance) snapshot(now time.Time) State {
+	remaining := int64(0)
+	if i.state == "running" {
+		remaining = max(int64(0), int64(i.definition.FailConditions.TimeLimitMS)-now.Sub(i.startedAt).Milliseconds())
+	}
+	s := State{RunID: i.id, MissionID: i.definition.ID, Lifecycle: i.state, Tick: i.tick, LastSeq: i.seq, Position: i.position, Role: i.definition.Roles[0], Zone: i.definition.Zone, Objectives: make([]ObjectiveState, 0, len(i.definition.Steps)), RemainingMS: remaining, Failure: i.failure, Rewards: i.rewards, Time: i.manager.clock.At(now)}
+	for _, step := range i.definition.Steps {
+		step.Dependencies = append([]string{}, step.Dependencies...)
+		step.Roles = append([]string{}, step.Roles...)
+		state := "locked"
+		if i.completed[step.ID] {
+			state = "complete"
+		} else if i.available(step) {
+			state = "available"
+		}
+		s.Objectives = append(s.Objectives, ObjectiveState{Step: step, State: state})
+	}
+	if i.rewards != nil {
+		rewards := *i.rewards
+		rewards.ItemDrops = append([]string{}, rewards.ItemDrops...)
+		s.Rewards = &rewards
+	}
+	return s
+}
+func (i *instance) release() {
+	i.manager.mu.Lock()
+	if i.manager.instances[i.player] == i {
+		delete(i.manager.instances, i.player)
+	}
+	i.manager.mu.Unlock()
+}
+
+func (i *instance) publish(now time.Time) {
+	if i.attached == nil {
+		return
+	}
+	select {
+	case i.attached.messages <- i.snapshot(now):
+	default:
+		close(i.attached.messages)
+		i.attached = nil
+		i.move = protocol.Vector{}
+		i.disconnectedAt = now
+	}
+}

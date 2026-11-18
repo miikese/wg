@@ -11,6 +11,12 @@ import (
 
 // NewRouter creates the gateway HTTP handler.
 func NewRouter(logger *slog.Logger, healthHandler *health.Handler, statusHandler http.Handler, accounts ...interface{ Routes(*http.ServeMux) }) http.Handler {
+	mux := NewMux(healthHandler, statusHandler, accounts...)
+	return Middleware(logger, mux, mux)
+}
+
+// NewMux registers routes for callers that compose admission and telemetry wrappers.
+func NewMux(healthHandler *health.Handler, statusHandler http.Handler, accounts ...interface{ Routes(*http.ServeMux) }) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.Handle("GET /{$}", launcher.Index())
 	mux.Handle("GET /assets/", launcher.Assets())
@@ -21,5 +27,5 @@ func NewRouter(logger *slog.Logger, healthHandler *health.Handler, statusHandler
 		account.Routes(mux)
 	}
 
-	return recoverer(logger, requestLogger(logger, mux))
+	return mux
 }

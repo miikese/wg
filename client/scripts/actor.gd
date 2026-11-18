@@ -1,0 +1,65 @@
+extends Node3D
+## Remote interpolation keeps a short sample history and freezes on stalls.
+const Rig = preload("res://scripts/character_rig.gd")
+
+var samples: Array = []
+var label: Label3D
+var appearance_version := -1
+var geometry
+var _last_position := Vector3.ZERO
+var _walk_time := 0.0
+
+
+func _ready() -> void:
+	geometry = Rig.new()
+	add_child(geometry)
+	label = Label3D.new()
+	label.position.y = 2.1
+	label.font_size = 32
+	label.pixel_size = 0.008
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(label)
+
+
+func receive(entity: Dictionary) -> void:
+	label.text = entity.get("name", "Partner")
+	if entity.has("appearance") and int(entity.get("appearance_version", 0)) != appearance_version:
+		appearance_version = int(entity.get("appearance_version", 0))
+		geometry.apply(entity.appearance)
+	var point := Vector3(float(entity.position.x), 0, float(entity.position.z))
+	var now := Time.get_ticks_msec()
+	if samples.is_empty():
+		position = point
+	samples.append({"time": now, "position": point})
+	while samples.size() > 8:
+		samples.pop_front()
+
+
+func interpolate(now_ms: int, delay_ms: int = 250) -> void:
+	if samples.is_empty():
+		return
+	var target := now_ms - delay_ms
+	while samples.size() > 2 and int(samples[1].time) <= target:
+		samples.pop_front()
+	var first: Dictionary = samples[0]
+	if samples.size() == 1 or target <= int(first.time):
+		position = first.position
+		return
+	var second: Dictionary = samples[1]
+	var weight := clampf(
+		float(target - int(first.time)) / maxf(1, float(second.time - first.time)), 0, 1
+	)
+	position = first.position.lerp(second.position, weight)
+
+
+func _process(delta: float) -> void:
+	var displacement := position - _last_position
+	if displacement.length() > 0.001:
+		rotation.y = lerp_angle(
+			rotation.y, atan2(-displacement.x, -displacement.z), minf(1, delta * 12)
+		)
+		_walk_time += delta * 9
+		geometry.position.y = absf(sin(_walk_time)) * 0.05
+	else:
+		geometry.position.y = lerpf(geometry.position.y, 0, minf(1, delta * 12))
+	_last_position = position

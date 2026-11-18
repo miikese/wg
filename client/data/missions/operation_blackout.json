@@ -1,0 +1,233 @@
+{
+  "id": "operation_blackout",
+  "title": "Operation Blackout",
+  "type": "group",
+  "min_players": 8,
+  "max_players": 20,
+  "min_level": 1,
+  "time_of_day": [
+    "night"
+  ],
+  "roles": [
+    "hacker",
+    "medic",
+    "scout",
+    "breacher"
+  ],
+  "briefing_ms": 500,
+  "cleanup_ms": 30000,
+  "zone": {
+    "bounds": {
+      "min": {
+        "x": -16,
+        "z": -16
+      },
+      "max": {
+        "x": 16,
+        "z": 16
+      }
+    },
+    "spawn": {
+      "x": 0,
+      "z": 0
+    },
+    "speed": 6
+  },
+  "steps": [
+    {
+      "id": "power_1",
+      "title": "Hold district 1",
+      "kind": "hold",
+      "stage": "power",
+      "dependencies": [],
+      "roles": [
+        "hacker",
+        "medic",
+        "scout",
+        "breacher"
+      ],
+      "position": {
+        "x": -6,
+        "z": -6
+      },
+      "radius": 2
+    },
+    {
+      "id": "power_2",
+      "title": "Hold district 2",
+      "kind": "hold",
+      "stage": "power",
+      "dependencies": [],
+      "roles": [
+        "hacker",
+        "medic",
+        "scout",
+        "breacher"
+      ],
+      "position": {
+        "x": 6,
+        "z": -6
+      },
+      "radius": 2
+    },
+    {
+      "id": "power_3",
+      "title": "Hold district 3",
+      "kind": "hold",
+      "stage": "power",
+      "dependencies": [],
+      "roles": [
+        "hacker",
+        "medic",
+        "scout",
+        "breacher"
+      ],
+      "position": {
+        "x": -6,
+        "z": 6
+      },
+      "radius": 2
+    },
+    {
+      "id": "power_4",
+      "title": "Hold district 4",
+      "kind": "hold",
+      "stage": "power",
+      "dependencies": [],
+      "roles": [
+        "hacker",
+        "medic",
+        "scout",
+        "breacher"
+      ],
+      "position": {
+        "x": 6,
+        "z": 6
+      },
+      "radius": 2
+    },
+    {
+      "id": "disable_security",
+      "title": "Disable vault security",
+      "kind": "interact",
+      "stage": "breach",
+      "dependencies": [
+        "power_1",
+        "power_2",
+        "power_3",
+        "power_4"
+      ],
+      "roles": [
+        "hacker"
+      ],
+      "position": {
+        "x": 0,
+        "z": -3
+      },
+      "radius": 2
+    },
+    {
+      "id": "stabilize",
+      "title": "Stabilize the escape route",
+      "kind": "interact",
+      "stage": "breach",
+      "dependencies": [
+        "power_1",
+        "power_2",
+        "power_3",
+        "power_4"
+      ],
+      "roles": [
+        "medic"
+      ],
+      "position": {
+        "x": -3,
+        "z": 0
+      },
+      "radius": 2
+    },
+    {
+      "id": "breach_vault",
+      "title": "Breach the vault",
+      "kind": "interact",
+      "stage": "breach",
+      "dependencies": [
+        "disable_security",
+        "stabilize"
+      ],
+      "roles": [
+        "breacher"
+      ],
+      "position": {
+        "x": 0,
+        "z": 0
+      },
+      "radius": 2
+    },
+    {
+      "id": "mark_escape",
+      "title": "Mark the escape route",
+      "kind": "interact",
+      "stage": "breach",
+      "dependencies": [
+        "breach_vault"
+      ],
+      "roles": [
+        "scout"
+      ],
+      "position": {
+        "x": 3,
+        "z": 0
+      },
+      "radius": 2
+    },
+    {
+      "id": "escape",
+      "title": "Extract every participant",
+      "kind": "reach",
+      "stage": "escape",
+      "dependencies": [
+        "mark_escape"
+      ],
+      "roles": [
+        "hacker",
+        "medic",
+        "scout",
+        "breacher"
+      ],
+      "position": {
+        "x": 0,
+        "z": 10
+      },
+      "radius": 2
+    }
+  ],
+  "rewards": {
+    "xp": 500,
+    "coins": 150,
+    "item_drops": [
+      "solar_halo"
+    ]
+  },
+  "fail_conditions": {
+    "time_limit_ms": 900000,
+    "lobby_timeout_ms": 120000,
+    "disconnect_grace_ms": 15000
+  },
+  "group": {
+    "squad_size": 4,
+    "power_steps": [
+      "power_1",
+      "power_2",
+      "power_3",
+      "power_4"
+    ],
+    "hold_ms": 2000,
+    "hold_ms_per_extra_player": 100,
+    "action_score": 100,
+    "hold_score_per_tick": 1,
+    "score_cap": 200,
+    "xp_per_score": 1,
+    "coins_per_score": 1
+  }
+}

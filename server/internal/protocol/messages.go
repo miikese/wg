@@ -7,6 +7,9 @@ import (
 	"errors"
 	"io"
 	"math"
+
+	"github.com/project-mission/project-mission/server/internal/social"
+	"github.com/project-mission/project-mission/server/internal/strictjson"
 )
 
 // Version identifies the additive version-one HTTP and WebSocket contract.
@@ -25,16 +28,30 @@ func (v Vector) ValidDirection() bool {
 
 // ClientMessage accepts only inputs; identity and positions are never supplied.
 type ClientMessage struct {
-	Version int     `json:"version"`
-	Type    string  `json:"type"`
-	ZoneID  string  `json:"zone_id,omitempty"`
-	Move    *Vector `json:"move,omitempty"`
-	Seq     *uint64 `json:"seq,omitempty"`
+	Social      json.RawMessage `json:"social,omitempty"`
+	RunID       string          `json:"run_id,omitempty"`
+	PlayerCount *int            `json:"player_count,omitempty"`
+	MissionID   string          `json:"mission_id,omitempty"`
+	StepID      string          `json:"step_id,omitempty"`
+	HomeID      string          `json:"home_id,omitempty"`
+	TargetID    string          `json:"target_id,omitempty"`
+	Version     int             `json:"version"`
+	Type        string          `json:"type"`
+	ZoneID      string          `json:"zone_id,omitempty"`
+	Move        *Vector         `json:"move,omitempty"`
+	Seq         *uint64         `json:"seq,omitempty"`
+	ItemID      string          `json:"item_id,omitempty"`
+	Slot        string          `json:"slot,omitempty"`
+	PresetID    *int            `json:"preset_id,omitempty"`
+	Name        string          `json:"name,omitempty"`
 }
 
 // DecodeClient strictly validates the fields allowed for each message.
 func DecodeClient(data []byte) (ClientMessage, error) {
 	var m ClientMessage
+	if err := strictjson.Validate(data); err != nil {
+		return m, err
+	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&m); err != nil {
@@ -53,6 +70,11 @@ func DecodeClient(data []byte) (ClientMessage, error) {
 	}
 	expected := 0
 	switch m.Type {
+	case "social":
+		expected = 3
+		if _, err := social.DecodeCommand(m.Social); err != nil {
+			return m, err
+		}
 	case "join_zone":
 		expected = 3
 		if m.ZoneID == "" || len(m.ZoneID) > 64 {
@@ -70,8 +92,74 @@ func DecodeClient(data []byte) (ClientMessage, error) {
 		if len(components) != 2 || components["x"] == nil || components["z"] == nil || bytes.Equal(components["x"], []byte("null")) || bytes.Equal(components["z"], []byte("null")) {
 			return m, errors.New("missing move components")
 		}
+	case "mission_group_create":
+		expected = 4
+		if m.MissionID == "" || len(m.MissionID) > 64 || m.PlayerCount == nil || *m.PlayerCount < 8 || *m.PlayerCount > 20 {
+			return m, errors.New("invalid group roster")
+		}
+	case "mission_group_join":
+		expected = 3
+		if m.RunID == "" || len(m.RunID) > 64 {
+			return m, errors.New("invalid group lobby")
+		}
+	case "mission_start", "mission_queue":
+		expected = 3
+		if m.MissionID == "" || len(m.MissionID) > 64 {
+			return m, errors.New("invalid mission")
+		}
+	case "mission_invite":
+		expected = 4
+		if m.MissionID == "" || len(m.MissionID) > 64 || m.TargetID == "" || len(m.TargetID) > 64 {
+			return m, errors.New("invalid invitation")
+		}
+	case "mission_accept":
+		expected = 3
+		if m.TargetID == "" || len(m.TargetID) > 64 {
+			return m, errors.New("invalid inviter")
+		}
+	case "mission_interact":
+		expected = 3
+		if m.StepID == "" || len(m.StepID) > 64 {
+			return m, errors.New("invalid objective")
+		}
+	case "mission_ready", "mission_leave", "mission_revive", "mission_ping":
+		expected = 2
+	case "enter_house":
+		expected = 3
+		if m.HomeID == "" || len(m.HomeID) > 64 {
+			return m, errors.New("invalid home")
+		}
+	case "invite_house", "kick_house":
+		expected = 3
+		if m.TargetID == "" || len(m.TargetID) > 64 {
+			return m, errors.New("invalid target")
+		}
+	case "exit_house":
+		expected = 2
 	case "leave":
 		expected = 2
+	case "list_inventory":
+		expected = 2
+	case "equip":
+		expected = 3
+		if m.ItemID == "" || len(m.ItemID) > 128 {
+			return m, errors.New("invalid item")
+		}
+	case "unequip":
+		expected = 3
+		if m.Slot == "" || len(m.Slot) > 32 {
+			return m, errors.New("invalid slot")
+		}
+	case "save_preset":
+		expected = 4
+		if m.PresetID == nil || *m.PresetID < 1 || *m.PresetID > 5 || m.Name == "" || len(m.Name) > 128 {
+			return m, errors.New("invalid preset")
+		}
+	case "load_preset":
+		expected = 3
+		if m.PresetID == nil || *m.PresetID < 1 || *m.PresetID > 5 {
+			return m, errors.New("invalid preset")
+		}
 	default:
 		return m, errors.New("unknown message")
 	}
@@ -81,24 +169,39 @@ func DecodeClient(data []byte) (ClientMessage, error) {
 	return m, nil
 }
 
-// Entity contains only server-derived identity and position.
+// Appearance contains content asset keys for the equipped slots. Empty fields are unequipped.
+type Appearance struct {
+	Head      string `json:"head,omitempty"`
+	Top       string `json:"top,omitempty"`
+	Bottom    string `json:"bottom,omitempty"`
+	Shoes     string `json:"shoes,omitempty"`
+	Accessory string `json:"accessory,omitempty"`
+	FullSkin  string `json:"full_skin,omitempty"`
+}
+
+// Entity contains server-derived identity, position, and optional appearance.
 type Entity struct {
-	encoding *entityEncoding
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Position Vector `json:"position"`
+	encoding          *entityEncoding
+	ID                string      `json:"id"`
+	Name              string      `json:"name"`
+	Position          Vector      `json:"position"`
+	AppearanceVersion uint64      `json:"appearance_version,omitempty"`
+	Appearance        *Appearance `json:"appearance,omitempty"`
 }
 
 // entityEncoding is immutable so queued frames can safely share it across writers.
 type entityEncoding struct {
-	ID       string
-	Name     string
-	Position Vector
-	data     []byte
+	ID                string
+	Name              string
+	Position          Vector
+	AppearanceVersion uint64
+	Appearance        *Appearance
+	data              []byte
+	withoutAppearance []byte
 }
 
 func (e Entity) encodingMatches() bool {
-	return e.encoding != nil && e.encoding.ID == e.ID && e.encoding.Name == e.Name && e.encoding.Position == e.Position
+	return e.encoding != nil && e.encoding.ID == e.ID && e.encoding.Name == e.Name && e.encoding.Position == e.Position && e.encoding.AppearanceVersion == e.AppearanceVersion && (e.Appearance == nil || e.encoding.Appearance != nil && *e.encoding.Appearance == *e.Appearance)
 }
 
 // WithCachedJSON encodes a changed entity once per publication tick.
@@ -110,9 +213,23 @@ func (e Entity) WithCachedJSON() Entity {
 	if err != nil {
 		return e
 	} // MarshalJSON still reports invalid numeric values to the transport.
-	e.encoding = &entityEncoding{ID: e.ID, Name: e.Name, Position: e.Position, data: raw}
+	bare := e
+	bare.Appearance = nil
+	withoutAppearance, err := bare.marshalFields()
+	if err != nil {
+		return e
+	}
+	var appearance *Appearance
+	if e.Appearance != nil {
+		value := *e.Appearance
+		appearance = &value
+	}
+	e.encoding = &entityEncoding{ID: e.ID, Name: e.Name, Position: e.Position, AppearanceVersion: e.AppearanceVersion, Appearance: appearance, data: raw, withoutAppearance: withoutAppearance}
 	return e
 }
+
+// WithoutAppearance shares cached movement JSON while retaining the public version.
+func (e Entity) WithoutAppearance() Entity { e.Appearance = nil; return e }
 
 func (e Entity) marshalFields() ([]byte, error) {
 	type fields Entity
@@ -122,6 +239,9 @@ func (e Entity) marshalFields() ([]byte, error) {
 // MarshalJSON reuses immutable entity JSON while preserving correctness after state changes.
 func (e Entity) MarshalJSON() ([]byte, error) {
 	if e.encodingMatches() {
+		if e.Appearance == nil {
+			return e.encoding.withoutAppearance, nil
+		}
 		return e.encoding.data, nil
 	}
 	return e.marshalFields()
@@ -143,22 +263,38 @@ type Error struct {
 	Message string `json:"message"`
 }
 
+// HouseState exposes layout and instance information without inventory or account details.
+type HouseState struct {
+	HomeID   string          `json:"home_id"`
+	OwnerID  string          `json:"owner_id"`
+	LayoutID string          `json:"layout_id"`
+	Layout   json.RawMessage `json:"layout,omitempty"`
+	Visitors []string        `json:"visitors,omitempty"`
+}
+
 // ServerMessage carries initial snapshots, tick deltas, clock updates, and errors.
 type ServerMessage struct {
-	Version    int        `json:"version"`
-	Type       string     `json:"type"`
-	ZoneID     string     `json:"zone_id,omitempty"`
-	SnapshotHz int        `json:"snapshot_hz,omitempty"`
-	SelfID     string     `json:"self_id,omitempty"`
-	Tick       uint64     `json:"tick"`
-	LastSeq    uint64     `json:"last_seq"`
-	Entities   []Entity   `json:"entities,omitempty"`
-	Added      []Entity   `json:"added,omitempty"`
-	Updated    []Entity   `json:"updated,omitempty"`
-	Removed    []string   `json:"removed,omitempty"`
-	Time       *WorldTime `json:"time,omitempty"`
-	Event      string     `json:"event,omitempty"`
-	Error      *Error     `json:"error,omitempty"`
+	Social     json.RawMessage `json:"social,omitempty"`
+	Chat       json.RawMessage `json:"chat,omitempty"`
+	Mission    json.RawMessage `json:"mission,omitempty"`
+	House      *HouseState     `json:"house,omitempty"`
+	TargetID   string          `json:"target_id,omitempty"`
+	Version    int             `json:"version"`
+	Type       string          `json:"type"`
+	ZoneID     string          `json:"zone_id,omitempty"`
+	SnapshotHz int             `json:"snapshot_hz,omitempty"`
+	SelfID     string          `json:"self_id,omitempty"`
+	Tick       uint64          `json:"tick"`
+	LastSeq    uint64          `json:"last_seq"`
+	Entities   []Entity        `json:"entities,omitempty"`
+	Added      []Entity        `json:"added,omitempty"`
+	Updated    []Entity        `json:"updated,omitempty"`
+	Removed    []string        `json:"removed,omitempty"`
+	Time       *WorldTime      `json:"time,omitempty"`
+	Event      string          `json:"event,omitempty"`
+	Error      *Error          `json:"error,omitempty"`
+	Action     string          `json:"action,omitempty"`
+	Wardrobe   json.RawMessage `json:"wardrobe,omitempty"`
 }
 
 // MarshalJSON assembles frames from immutable entity JSON without reencoding each

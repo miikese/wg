@@ -2,9 +2,43 @@
 
 Project Mission is a server-authoritative, open-world multiplayer mission game with a Go backend and a Godot 4 client. Development follows the phase plan in [`docs/phases.md`](docs/phases.md); resumable status lives in [`docs/progress.md`](docs/progress.md).
 
+Phase 10 adds strict client JSON, shared API quotas, atomic socket caps, and
+explicit trusted proxy handling. See the [security review](docs/security.md) and
+the environment settings in [`.env.example`](.env.example).
+
+## Architecture and launch
+
+```mermaid
+flowchart LR
+    Client[Godot native client] -->|HTTPS accounts / WSS intent| Caddy[Caddy TLS proxy]
+    Caddy --> Gateway[Go gateway: JWT, validation, quotas]
+    Gateway --> World[Authoritative 20 Hz world and homes]
+    Gateway --> Missions[Private solo / partner / group ticks]
+    World -->|nearby snapshots / clock| Gateway
+    Missions -->|progress / rewards| Gateway
+    Gateway --> PG[(PostgreSQL: accounts, inventory, social, receipts)]
+    Gateway --> Redis[(Redis: quotas, presence, private chat)]
+    Content[Validated JSON content] --> World
+    Content --> Missions
+    Monitor[Private Prometheus] -->|local metrics| Gateway
+    PG --> Backup[Encrypted off-host backups]
+```
+
+One gateway owns the world; PostgreSQL preserves durable state and Redis carries
+ephemeral social/limiter state. Inputs are directions/actions and the server assigns
+positions, inventory and rewards. World and mission movement tick at 20 Hz; default
+snapshots publish at 5 Hz. Browser gameplay authentication is currently unsupported.
+
+For launch, follow the [VPS/Caddy/TLS deployment](docs/deployment.md),
+[metrics and JSON logs](docs/operations.md), [backup/restore procedure](docs/backups.md),
+[Android/web export notes](docs/client-exports.md), and
+[full load-test report](docs/phase10-load-test.md). Production keeps dependencies,
+gateway and metrics private and sets real environment-managed secrets. The Compose
+configuration below is for development.
+
 ## Prerequisites
 
-- Go 1.22+
+- Go 1.26.11+
 - Optional: Docker with the Compose plugin
 - Optional: `golangci-lint`
 
@@ -44,9 +78,30 @@ All Go commands use repository-local Go caches through the Makefile. Tests do no
 make fmt
 make lint
 make test
+make security-check
+# Full race checks use isolated embedded fixtures and can take several minutes per package.
+go test -race -p 1 -timeout 30m ./...
 ```
 
-Configuration is environment-driven; see [`.env.example`](.env.example). The gateway handles SIGINT/SIGTERM and drains HTTP requests before closing PostgreSQL and Redis clients.
+CI pins Go 1.26.11, golangci-lint 2.15.0, and govulncheck 1.1.4. Race packages run sequentially with a 30-minute package timeout for the embedded integration fixtures. Patched launch dependencies require Go 1.26; automatic Go toolchain selection downloads the pinned compiler when needed. `make security-check` also builds its scanner with the repository's selected compiler so older system Go installations can scan the current dependencies. Configuration is environment-driven; see [`.env.example`](.env.example). The gateway handles SIGINT/SIGTERM and drains HTTP requests before closing PostgreSQL and Redis clients.
+
+## Social systems (Phase 8)
+
+The authenticated WebSocket supports friendships, Redis presence, parties of four, family ranks/invites, private coin vaults, an XP family leaderboard, block/mute/report, and zone/party/family/whisper chat. Use player UUIDs for social targets; world and mission messages use character UUIDs. Full action fields, responses, permissions, and errors are in [`docs/protocol.md`](docs/protocol.md#social-systems-phase-8-additive-version-1).
+
+After joining a zone, send `{"version":1,"type":"social","social":{"action":"list"}}` to read your public social ID and private state. Poll this action for invitations/presence. To chat, send `{"version":1,"type":"social","social":{"action":"chat","channel":"zone","text":"Hello town!"}}`. House zone chat stays inside that instance; party/family chat works across instances. Chat is live only; offline whispers and replay/history are not stored.
+
+Social limits, lease/heartbeat intervals, family capacity/base placeholder, and profanity vocabulary are data-driven in [`content/social.json`](content/social.json), configured by `SOCIAL_CONTENT_PATH`. The shipped whole-word profanity vocabulary is empty; add operator-selected words or inject the fail-closed `social.Filter` hook. Reports persist private reasons for moderation without automatic penalties. Families expose a base asset placeholder; vaults hold coins. Deposits are available to members; boss/captain withdrawals and UUID retry keys protect transactional balances. Parties/families survive disconnects; presence expires automatically after a crash.
+
+Docker-free unit/integration checks cover every social action, concurrent capacity/withdrawals/retries, rollback/coin conservation, chat privacy/filtering, shared limits, presence leases, private house routing, reconnect, and gateway shutdown:
+
+```sh
+GOFLAGS='-p=1' make test
+GOCACHE="$PWD/.gocache" GOMODCACHE="$PWD/.gomodcache" GOPATH="$PWD/.gopath" \
+  go test -race -p 1 -timeout 30m ./...
+```
+
+Sequential checks avoid competing embedded fixtures and load tests on small machines. The longer race deadline accommodates PostgreSQL archive extraction under instrumentation; gameplay and production load-test thresholds remain unchanged.
 
 ## Accounts and characters (Phase 1)
 
@@ -121,7 +176,17 @@ BOT_COUNT=100 BOT_DURATION=60s make bots
 
 The bot command registers accounts, logs in, creates characters, joins the configured zone, and sends deterministic wandering directions at 20 Hz. Workload duration begins after all bots have joined; early connections keep receiving during provisioning. It checks connection stability, increasing ticks, input acknowledgments, periodic time samples, and cross-client clock agreement within 2 ms, then prints a JSON report. Nonzero exit means a connection, acknowledgment, protocol, or clock failure. Snapshot cadence is a reported metric: below 75% of the declared rate prints a WARNING and does not fail a stable run. Bot accounts remain in the local database; each run uses a fresh prefix. Apply this workload only to a development gateway.
 
-Settings are `BOT_URL` (default `http://localhost:8080`), `BOT_ZONE` (`hub`), `BOT_COUNT` (`100`), `BOT_DURATION` (`60s`, minimum `6s`), optional `BOT_PREFIX` (up to 16 ASCII letters/digits/underscores), optional `BOT_PASSWORD`, and `BOT_COMPRESSION` (`false`; enable when testing a limited network). Unset passwords are generated securely and never logged. Automated integration exercises 100 simultaneous bots for 12 seconds with the default 24-minute clock. The isolated 60-second live acceptance report and machine limitations are recorded in [`docs/progress.md`](docs/progress.md) and [`docs/decisions.md`](docs/decisions.md).
+Settings are `BOT_URL` (default `http://localhost:8080`), `BOT_ZONE` (`hub`), `BOT_COUNT` (`100`), `BOT_DURATION` (`60s`, minimum `6s`), optional `BOT_PREFIX` (up to 16 ASCII letters/digits/underscores), optional `BOT_PASSWORD`, and `BOT_COMPRESSION` (`false`; enable when testing a limited network). Unset passwords are generated securely and never logged. Automated integration exercises 100 simultaneous bots for 12 seconds with the default 24-minute clock and persistent homes enabled. Roaming bots ignore home metadata and invitations. The isolated 60-second live acceptance results are in [`docs/phase2-load-test.md`](docs/phase2-load-test.md); recovery history and machine limitations are in [`docs/progress.md`](docs/progress.md) and [`docs/decisions.md`](docs/decisions.md).
+
+## Wardrobe and skins (Phase 3)
+
+The data-driven [`content/items.json`](content/items.json) catalog contains 30 cosmetics across six slots and five rarities. Five starter clothes are granted to each account on first wardrobe access. Other cosmetics declare mission, shop, or event unlock sources and can only be granted by trusted server code; those gameplay systems arrive in later phases.
+
+Inventory, equipped outfits, and five numbered presets persist in PostgreSQL. Equipping validates ownership and derives the slot from the item. Full skins replace slot clothes; slot clothes remove a full skin. Presets snapshot the current server outfit and validate ownership again on load. Unchanged operations retain the appearance version. Wardrobe unit/integration tests run without Docker with `go test ./server/internal/wardrobe ./server/migrations`.
+
+The gateway validates and seeds the catalog on startup; `ITEMS_CONTENT_PATH` selects a different JSON file. Apply migrations before starting an external-database deployment. The container includes the default catalog.
+
+On the authenticated WebSocket, send `{"version":1,"type":"list_inventory"}` to inspect owned cosmetics. Use a house mirror or clothing-store area, then send `{"version":1,"type":"equip","item_id":"canvas_cap"}` or `{"version":1,"type":"unequip","slot":"head"}`. Save the current outfit with `{"version":1,"type":"save_preset","preset_id":1,"name":"Street clothes"}` and restore it with `{"version":1,"type":"load_preset","preset_id":1}`. Every success returns private `wardrobe` state. Nearby players receive full appearance on spawn/change and retain it during position-only updates. The complete contract is in [`docs/protocol.md`](docs/protocol.md). Phase 4 restricts appearance changes to house mirrors and clothing-store areas.
 
 ## Repository map
 
@@ -134,3 +199,79 @@ content/             data-driven items, houses, and missions
 deploy/              production deployment assets
 docs/                protocol, decisions, roadmap, and progress
 ```
+
+## Houses (Phase 4)
+
+Each player has one persistent private home, provisioned from the starter JSON layout in `content/houses/`. Interior geometry, doors, mirrors, movement bounds, and asset keys are data-driven. House persistence and content checks run without Docker: `go test ./server/internal/houses ./server/migrations`. `HOUSES_CONTENT_DIR` selects a different layout directory; the container includes the defaults.
+
+Join `hub` and read the private `house` message with `action: home`. At the shared apartment door at `(0,0)` within radius 2, send `{"version":1,"type":"enter_house","home_id":"<your home ID>"}`. The server transfers the same socket into a private interior and sends a new snapshot and clock. The starter mirror at `(1,0)` has radius 2; equip/unequip/load-preset are allowed there. Send `{"version":1,"type":"exit_house"}` near the interior exit at `(0,0)` to return to your saved door position. Nearby open-world players then see the current outfit. A clothing-store circle at hub `(12,0)`, radius 2, also permits changes. Listing inventory and saving the current outfit do not require a mirror.
+
+Owners send `invite_house` with an online `target_id` (character ID); the target receives the home ID for entry. Invitations last five minutes and are consumed on entry. Eight visitors plus the owner may occupy a home. `kick_house` with a visiting `target_id` returns that guest outside. Owner leave/disconnect returns all guests; owner exit alone lets guests stay. Friends management arrives in Phase 8; explicit invitations grant access now. House ownership/outfits persist; invitations and interior occupancy reset after disconnect/restart.
+
+The complete message/error contract is in [`docs/protocol.md`](docs/protocol.md). Unit tests cover private instance isolation, door/exit/mirror/store proximity, invitation expiry/capacity, kicks, reserved exit capacity, and disconnect cleanup; gateway integration exercises the real PostgreSQL/WebSocket wardrobe and house flow.
+
+## Mission engine (Phase 5)
+
+Mission graphs in `content/missions/*.json` declare player counts, level/time admission, roles, bounded private geometry, reach/interact objectives, rewards, and failure timers. The first solo mission, **First Delivery**, awards 100 XP, 25 coins, and `solar_halo`. Definitions are validated before startup; mission item drops must exist in the item catalog with a mission unlock source. Partner and group gameplay are described below.
+
+Every run stores its definition in PostgreSQL. Successful settlement atomically updates character XP/coins and owned inventory, records a unique per-run receipt, and marks success. Concurrent retries cannot award twice. An unfinished run fails with `server_restart` after a gateway restart; already committed success and rewards remain durable. Persistence/content/migration checks run without Docker with `go test ./server/internal/missions ./server/migrations`.
+
+The authenticated board is `GET /api/v1/missions`. Join a zone, send `mission_start` with `mission_id: first_delivery`, then `mission_ready`. Mission snapshots contain the objective graph, private server position, acknowledgment, and shared clock. Send ordinary direction `input` plus `mission_interact` with `step_id` at a parcel checkpoint. Reach the return checkpoint to finish. `mission_leave` releases the result; send `join_zone` to roam again. Reconnect automatically resumes the same run during its content grace period. Wardrobe mutations require returning to a house/store. See [`docs/protocol.md`](docs/protocol.md) for the contract.
+
+`MISSIONS_CONTENT_DIR` selects the catalog directory and `MISSION_MAX_INSTANCES` bounds concurrent/retained instances (default 256). Each mission runs a cancellable 20 Hz goroutine, publishes at 5 Hz, and reclaims terminal state after its content cleanup timer. The container includes the default mission content.
+
+Run the complete solo bot against a development gateway:
+
+```sh
+make dev
+# In a second terminal (one bot; duration includes account provisioning):
+BOT_MISSION=first_delivery BOT_DURATION=60s make bots
+```
+
+The mission bot queries the board, follows the server graph using direction and interaction inputs, reconnects after its first completed objective, verifies retained progress, finishes, retries three terminal commands, and cleans up. It prints the committed reward report and exits nonzero on failure. `TestSoloMissionBotRewardsExactlyOnce` runs that public flow with embedded PostgreSQL/Redis and asserts one receipt, exactly 100 XP/25 coins, one cosmetic, and no leaked memberships. Service tests independently race twelve settlement attempts and verify atomic rollback.
+
+## Night Delivery (Phase 6)
+
+`content/missions/night_delivery.json` defines a night-only two-player delivery with driver/infiltrator roles, live distraction support, a joint parcel handoff, and a security trap requiring a nearby revive. Each human earns 200 XP, 60 coins, and `solar_halo`; staying within six units for at least 80% of running ticks earns another 50 XP and 10 coins. Both human receipts and rewards commit atomically. NPC partners receive no persistent rewards. Send `mission_queue` with `mission_id: night_delivery` to auto-match, or `mission_invite` with a known friend's character `target_id`; the recipient sees the invitation on their authenticated mission board and accepts with `mission_accept` naming the inviter's character. Both humans send `mission_ready`. After 30 seconds alone, the server supplies a simple AI infiltrator. Invitations use known character IDs until the Phase 8 friendship graph is implemented. Downed teammates need `mission_revive` within 1.5 units before the shared 15-second deadline; `mission_ping` shares your server position for five seconds. The protocol documents authority, reconnect, and cleanup. Pairing and bot acceptance are tracked in `docs/progress.md`.
+
+Run the public acceptance bot against a gateway during night:
+
+```sh
+BOT_MISSION=night_delivery BOT_PARTNER=queue BOT_DURATION=60s make bots
+BOT_MISSION=night_delivery BOT_PARTNER=invite BOT_DURATION=60s make bots
+BOT_MISSION=night_delivery BOT_PARTNER=npc BOT_DURATION=60s make bots
+```
+
+Queue/invite modes provision two humans; NPC mode provisions one and waits the full 30 seconds. The bot follows role objectives, reconnects with the same team, shares pings, revives the trapped infiltrator, observes committed success on every human socket, and then releases the team. `TestNightDeliveryBotsAndNPCFallback` exercises all three modes with embedded PostgreSQL/Redis and verifies exact rewards, one receipt/cosmetic per human, no durable NPC run, and cleared public/private memberships.
+
+## Operation Blackout (Phase 7)
+
+`content/missions/operation_blackout.json` defines a night-only operation for 8–20 players, with squads of four assigned Hacker, Medic, Scout, and Breacher roles. Its 15-minute graph requires four simultaneous district holds, role contributions to vault security/breach/escape preparation, and extraction by every participant. The final squad may have fewer than four members. Difficulty scales through longer power holds, more occupants per district, and more distinct contributors per vault task.
+
+Group persistence stores the frozen roster size and contribution scores. Each player earns 500 XP, 150 coins, and `solar_halo`, plus one XP/coin per contribution point capped at 200. Completed simultaneous hold ticks award one point each; a unique role task or extraction awards 100. All player receipts, rewards, and scores commit together, and retries cannot duplicate or change rewards. Docker-free content/persistence checks run with `go test -p 1 ./server/internal/missions ./server/migrations`. Join a zone and send `mission_group_create` with `mission_id: operation_blackout` and `player_count: 8..20`. Other players join with `mission_group_join` and the returned `run_id`; everyone sends `mission_ready`. Use ordinary direction inputs and role interactions. Snapshots expose squad, contribution, the shared stage/difficulty, and compact recipient-specific objective progress; clients resolve objective geometry and roles from the board definition. Reconnect resumes the same slot; abandonment or elapsed grace fails the group. See [`docs/protocol.md`](docs/protocol.md).
+
+Run the public bot acceptance during server night:
+
+```sh
+BOT_MISSION=operation_blackout BOT_GROUP=true BOT_COUNT=20 BOT_COMPRESSION=true BOT_DURATION=120s make bots
+```
+
+The bot waits for join acknowledgments, uses a 20 Hz input timer with at most four unacknowledged directions, divides the roster among districts, performs each owned role task, and extracts every player before releasing the group. After every player observes committed success, it drains pending command rejections and requires cleanup on every socket. It fails on disconnects, missing acknowledgments/stages/rewards, measured simulation below 19 Hz, or simulation work exceeding a 50 ms tick budget. The isolated 20-player, two-CPU acceptance measured 19.99997 Hz with no disconnects and 20 durable receipts. Results, limits, and reproduction are in [`docs/phase7-load-test.md`](docs/phase7-load-test.md). `TestOperationBlackoutBots` also covers eight players and a nine-player partial final squad. Progress is tracked in `docs/progress.md`.
+
+## Godot client (Phase 9)
+
+Import `client/project.godot` in Godot 4.3 or newer and run the main scene. Start the gateway with `make dev`, then register/log in and create your character. The native desktop client supplies bearer headers to HTTP and WebSocket requests; tokens stay in memory. Set `PROJECT_MISSION_URL` or edit the address on the login screen. Browser exports require a future header-capable authentication handshake.
+
+Use WASD to roam, hold the right mouse button to orbit, and scroll to zoom. The hub uses placeholder primitives and authoritative content bounds. Validate the client with `python3 client/tools/check.py`; set `GODOT` if the engine is not on PATH. `python3 client/tools/live_check.py` builds and owns a development gateway, tests two native clients, and shuts down its dependencies. It needs free ports 18089, 5432, and 6379. After editing server content, run `python3 client/tools/sync_content.py`.
+
+The sun, procedural sky, ambient light, and emissive windows follow the gateway's shared clock. Try `WORLD_DAY_LENGTH=20s make dev` for an accelerated visual cycle. Clients interpolate server observations with monotonic elapsed time between updates.
+
+Press H at your home door to enter, then E near the mirror to open the wardrobe. Select an owned item for a live 3D preview, equip/unequip it, or save/load one of five presets. H exits near the interior door. Other nearby players see the confirmed outfit. Asset replacement paths and the modular rig are documented in [`client/ASSETS.md`](client/ASSETS.md).
+
+M opens the authenticated mission board: start a solo mission, queue/invite a partner, or create/join a group using its run ID. Press Ready in the mission HUD, follow the displayed checkpoints, use E to interact, R to revive, and P to ping. Reach objectives complete on the server. The HUD shows objectives, timer, partners, squad progress, and committed rewards; Leave mission returns to town.
+
+F opens friends and parties. Copy your social ID for friendships, party invites, and whispers; copy your character ID for house visits and partner invitations. Parties support four members. Enter focuses chat; choose zone, party, family, or whisper and send plain text. Home / visits lists invitations and owner controls. Esc closes panels/releases typing focus; Log out ends the session.
+
+For GDScript lint, install `gdtoolkit==4.3.3` and run `python3 client/tools/lint.py`. Its parser cache stays in `.devdata` on restricted machines.
+
+Client checks are available as `make client-test`, `make client-live-test`, and `make client-lint`. CI pins Godot 4.3 and gdtoolkit 4.3.3, with a virtual display for graphical and two-process acceptance. The completed checks, reproduction commands, limitations, and manual two-window checklist are in [`docs/phase9-client-test.md`](docs/phase9-client-test.md).

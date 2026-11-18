@@ -99,21 +99,40 @@ func TestAuthConfiguration(t *testing.T) {
 }
 
 func TestWorldConfiguration(t *testing.T) {
+	t.Setenv("ITEMS_CONTENT_PATH", "content/items.json")
 	t.Setenv("WORLD_DAY_LENGTH", "24m")
 	t.Setenv("WORLD_EPOCH", "2026-01-01T00:00:00Z")
 	t.Setenv("WORLD_CONTENT_PATH", "content/world.json")
 	cfg, err := Load()
-	if err != nil || cfg.WorldDayLength != 24*time.Minute || cfg.WorldEpoch.Hour() != 0 || cfg.WorldContentPath != "content/world.json" {
+	if err != nil || cfg.WorldDayLength != 24*time.Minute || cfg.WorldEpoch.Hour() != 0 || cfg.WorldContentPath != "content/world.json" || cfg.ItemsContentPath != "content/items.json" {
 		t.Fatalf("world config: %v", err)
 	}
 	for _, tc := range []struct{ key, value string }{
 		{"WORLD_DAY_LENGTH", "19s"}, {"WORLD_DAY_LENGTH", "20.0000001s"}, {"WORLD_DAY_LENGTH", "invalid"}, {"WORLD_DAY_LENGTH", "8761h"},
 		{"WORLD_EPOCH", "yesterday"}, {"WORLD_CONTENT_PATH", ""},
+		{"ITEMS_CONTENT_PATH", ""}, {"HOUSES_CONTENT_DIR", ""},
 	} {
 		t.Run(tc.key+tc.value, func(t *testing.T) {
 			t.Setenv(tc.key, tc.value)
 			if _, err := Load(); err == nil {
 				t.Fatal("invalid world config accepted")
+			}
+		})
+	}
+}
+
+func TestMissionConfiguration(t *testing.T) {
+	t.Setenv("MISSIONS_CONTENT_DIR", "content/missions")
+	t.Setenv("MISSION_MAX_INSTANCES", "256")
+	cfg, err := Load()
+	if err != nil || cfg.MissionsContentDir != "content/missions" || cfg.MissionMaxInstances != 256 {
+		t.Fatal("mission config", err)
+	}
+	for _, tc := range []struct{ key, value string }{{"MISSIONS_CONTENT_DIR", " "}, {"MISSION_MAX_INSTANCES", "0"}, {"MISSION_MAX_INSTANCES", "10001"}, {"MISSION_MAX_INSTANCES", "invalid"}} {
+		t.Run(tc.key+tc.value, func(t *testing.T) {
+			t.Setenv(tc.key, tc.value)
+			if _, err := Load(); err == nil {
+				t.Fatal("invalid mission config accepted")
 			}
 		})
 	}

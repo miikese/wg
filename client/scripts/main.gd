@@ -1,0 +1,374 @@
+extends Node
+const GameState = preload("res://scripts/game_state.gd")
+const WorldView = preload("res://scripts/world_view.gd")
+const WardrobeUI = preload("res://scripts/wardrobe_ui.gd")
+const UI = preload("res://scripts/ui.gd")
+const MissionBoard = preload("res://scripts/mission_board.gd")
+const MissionHUD = preload("res://scripts/mission_hud.gd")
+const SocialUI = preload("res://scripts/social_ui.gd")
+const ChatUI = preload("res://scripts/chat_ui.gd")
+const HomeUI = preload("res://scripts/home_ui.gd")
+
+var canvas: CanvasLayer
+var panel: PanelContainer
+var form: VBoxContainer
+var message: Label
+var email: LineEdit
+var password: LineEdit
+var address: LineEdit
+var busy := false
+var model
+var view
+var hud: Label
+var wardrobe_ui
+var notice := ""
+var modal
+var toolbar: HBoxContainer
+var chat_ui
+var mission_hud
+
+
+func _ready() -> void:
+	canvas = CanvasLayer.new()
+	add_child(canvas)
+	for binding in [
+		["move_forward", KEY_W], ["move_back", KEY_S], ["move_left", KEY_A], ["move_right", KEY_D]
+	]:
+		if not InputMap.has_action(binding[0]):
+			InputMap.add_action(binding[0])
+			var key := InputEventKey.new()
+			key.physical_keycode = binding[1]
+			InputMap.action_add_event(binding[0], key)
+	NetClient.frame_received.connect(_frame)
+	NetClient.problem.connect(_show_message)
+	NetClient.session_ended.connect(_login_screen)
+	NetClient.connection_changed.connect(func(value: String): _show_message("Connection: " + value))
+	_login_screen()
+
+
+func _new_form(title: String) -> void:
+	if is_instance_valid(panel):
+		canvas.remove_child(panel)
+		panel.queue_free()
+	panel = PanelContainer.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	panel.position = Vector2(-220, -230)
+	panel.custom_minimum_size = Vector2(440, 0)
+	canvas.add_child(panel)
+	var margin := MarginContainer.new()
+	for edge in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + edge, 24)
+	panel.add_child(margin)
+	form = VBoxContainer.new()
+	form.add_theme_constant_override("separation", 12)
+	margin.add_child(form)
+	var heading := Label.new()
+	heading.text = title
+	heading.add_theme_font_size_override("font_size", 28)
+	form.add_child(heading)
+	message = Label.new()
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	form.add_child(message)
+
+
+func _field(placeholder: String, secret: bool = false) -> LineEdit:
+	var field := LineEdit.new()
+	field.placeholder_text = placeholder
+	field.secret = secret
+	form.add_child(field)
+	return field
+
+
+func _button(text: String, callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.pressed.connect(callback)
+	form.add_child(button)
+	return button
+
+
+func _login_screen() -> void:
+	_close_modal()
+	_close_wardrobe()
+	for node in [toolbar, chat_ui, mission_hud]:
+		if is_instance_valid(node):
+			node.queue_free()
+	toolbar = null
+	chat_ui = null
+	mission_hud = null
+	if is_instance_valid(view):
+		view.queue_free()
+		view = null
+	model = null
+	if is_instance_valid(hud):
+		hud.queue_free()
+	_new_form("Project Mission")
+	_show_message("Log in or create an account to enter town.")
+	address = _field("Gateway address")
+	address.text = NetClient.base_url
+	email = _field("Email")
+	password = _field("Password (12–128 bytes)", true)
+	_button("Log in", func(): _authenticate(false))
+	_button("Register and log in", func(): _authenticate(true))
+	password.text_submitted.connect(func(_text: String): _authenticate(false))
+
+
+func _authenticate(register: bool) -> void:
+	if busy:
+		return
+	var url := address.text.strip_edges().trim_suffix("/")
+	if (
+		not (url.begins_with("http://") or url.begins_with("https://"))
+		or "?" in url
+		or "#" in url
+		or "@" in url
+	):
+		_show_message("Enter an http:// or https:// gateway address.")
+		return
+	busy = true
+	NetClient.base_url = url
+	_show_message("Connecting…")
+	var result := await NetClient.authenticate(email.text.strip_edges(), password.text, register)
+	password.clear()
+	if result.ok:
+		await _characters()
+	else:
+		_show_message(result.message)
+	busy = false
+
+
+func _characters() -> void:
+	var result := await NetClient.request("/api/v1/characters")
+	if not result.ok:
+		_show_message(result.message)
+		return
+	if result.characters.is_empty():
+		_new_form("Create your character")
+		_show_message("Choose 3–24 letters, digits, underscores or hyphens.")
+		var name_field := _field("Character name")
+		_button("Enter town", func(): _create_character(name_field.text))
+	else:
+		NetClient.character = result.characters[0]
+		_enter_world()
+
+
+func _create_character(name: String) -> void:
+	if busy:
+		return
+	busy = true
+	var result := await NetClient.request(
+		"/api/v1/characters", {"name": name.strip_edges()}, HTTPClient.METHOD_POST
+	)
+	if result.ok:
+		NetClient.character = result
+		_enter_world()
+	else:
+		_show_message(result.message)
+	busy = false
+
+
+func _enter_world(connect: bool = true) -> void:
+	notice = ""
+	panel.hide()
+	model = GameState.new()
+	model.self_id = str(NetClient.character.id)
+	model.self_name = str(NetClient.character.name)
+	view = WorldView.new()
+	view.model = model
+	add_child(view)
+	hud = Label.new()
+	hud.position = Vector2(20, 16)
+	hud.text = "Joining town…"
+	canvas.add_child(hud)
+	toolbar = HBoxContainer.new()
+	toolbar.position = Vector2(20, 130)
+	canvas.add_child(toolbar)
+	UI.button(toolbar, "Missions [M]", func(): _open_modal(MissionBoard))
+	UI.button(toolbar, "Friends / party [F]", func(): _open_modal(SocialUI))
+	UI.button(toolbar, "Home / visits", func(): _open_modal(HomeUI))
+	UI.button(toolbar, "Log out", NetClient.logout)
+	chat_ui = ChatUI.new()
+	chat_ui.net = NetClient
+	chat_ui.model = model
+	canvas.add_child(chat_ui)
+	mission_hud = MissionHUD.new()
+	mission_hud.net = NetClient
+	mission_hud.model = model
+	canvas.add_child(mission_hud)
+	_layout()
+	if connect:
+		NetClient.connect_world()
+
+
+func _frame(frame: Dictionary) -> void:
+	if model == null:
+		return
+	if model.apply(frame):
+		view.sync_entities()
+		if frame.type == "chat":
+			chat_ui.receive(frame.chat)
+		if (
+			frame.type == "social"
+			and is_instance_valid(modal)
+			and modal.has_method("refresh")
+			and modal is SocialUI
+		):
+			modal.refresh()
+		if frame.type == "house" and is_instance_valid(modal) and modal is HomeUI:
+			modal.refresh()
+		if frame.type == "snapshot" and model.social.is_empty():
+			NetClient.social("list")
+		if frame.type == "mission":
+			_close_wardrobe()
+			if is_instance_valid(modal) and (modal is MissionBoard or modal is HomeUI):
+				_close_modal()
+		if frame.type == "house" and frame.action == "home":
+			view._build_stage()
+		if frame.type == "wardrobe" and is_instance_valid(wardrobe_ui):
+			wardrobe_ui.refresh()
+		if frame.type == "snapshot" and not frame.zone_id.begins_with("house:"):
+			_close_wardrobe()
+
+
+func _physics_process(_delta: float) -> void:
+	if model == null or not is_instance_valid(view):
+		return
+	if NetClient.status != "online":
+		model.stop_prediction()
+		return
+	var direction: Vector2 = view.direction()
+	if (
+		get_viewport().gui_get_focus_owner() is LineEdit
+		or get_viewport().gui_get_focus_owner() is TextEdit
+		or is_instance_valid(wardrobe_ui)
+		or is_instance_valid(modal)
+	):
+		direction = Vector2.ZERO
+	var intent: Dictionary = model.predict(direction)
+	if not intent.is_empty():
+		NetClient.send("input", intent)
+
+
+func _process(_delta: float) -> void:
+	_layout()
+	if model != null and is_instance_valid(hud):
+		hud.text = (
+			"%s • %s • %s • %02d:%02d\nWASD move · Hold right mouse to orbit · Scroll to zoom"
+			% [
+				NetClient.character.name,
+				model.zone_id,
+				NetClient.status,
+				int(model.day_fraction() * 24),
+				int(model.day_fraction() * 1440) % 60
+			]
+		)
+		hud.text += (
+			"\nH home · E mirror/interact · M missions · F friends · Enter chat · Esc close\n"
+			+ notice
+		)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if (
+		is_instance_valid(view)
+		and not is_instance_valid(modal)
+		and not is_instance_valid(wardrobe_ui)
+	):
+		view.orbit(event)
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_ESCAPE:
+		_close_wardrobe()
+		_close_modal()
+		var focus := get_viewport().gui_get_focus_owner()
+		if focus != null:
+			focus.release_focus()
+		return
+	if (
+		model == null
+		or get_viewport().gui_get_focus_owner() is LineEdit
+		or get_viewport().gui_get_focus_owner() is TextEdit
+	):
+		return
+	match event.keycode:
+		KEY_M:
+			_open_modal(MissionBoard)
+		KEY_F:
+			_open_modal(SocialUI)
+		KEY_H:
+			if model.zone_id.begins_with("house:"):
+				NetClient.send("exit_house")
+			elif not model.home.is_empty():
+				NetClient.send("enter_house", {"home_id": model.home.home_id})
+		KEY_E:
+			if not model.mission.is_empty():
+				mission_hud.interact_nearby()
+			else:
+				_open_wardrobe()
+		KEY_R:
+			if not model.mission.is_empty():
+				NetClient.send("mission_revive")
+		KEY_P:
+			if not model.mission.is_empty():
+				NetClient.send("mission_ping")
+		KEY_ENTER:
+			chat_ui.input.grab_focus()
+
+
+func _open_modal(scene) -> void:
+	_close_wardrobe()
+	_close_modal()
+	modal = scene.new()
+	modal.net = NetClient
+	modal.model = model
+	modal.closed.connect(_close_modal)
+	canvas.add_child(modal)
+	_layout()
+
+
+func _close_modal() -> void:
+	if is_instance_valid(modal):
+		modal.queue_free()
+		modal = null
+
+
+func _layout() -> void:
+	var size := get_viewport().get_visible_rect().size
+	if is_instance_valid(chat_ui):
+		chat_ui.position = Vector2(20, size.y - maxf(chat_ui.size.y, 230) - 20)
+	if is_instance_valid(mission_hud):
+		mission_hud.position = Vector2(size.x - 415, 20)
+	if is_instance_valid(modal):
+		modal.position = (size - modal.custom_minimum_size) / 2
+	if is_instance_valid(wardrobe_ui):
+		wardrobe_ui.position = (size - wardrobe_ui.custom_minimum_size) / 2
+
+
+func _open_wardrobe() -> void:
+	_close_modal()
+	if is_instance_valid(wardrobe_ui) or model.house.is_empty():
+		return
+	var mirror: Dictionary = model.house.layout.mirror
+	if model.predicted.distance_to(GameState.vector(mirror.position)) > float(mirror.radius):
+		_show_message("Walk closer to the wardrobe mirror.")
+		return
+	wardrobe_ui = WardrobeUI.new()
+	wardrobe_ui.net = NetClient
+	wardrobe_ui.model = model
+	wardrobe_ui.position = Vector2(250, 80)
+	wardrobe_ui.closed.connect(_close_wardrobe)
+	canvas.add_child(wardrobe_ui)
+	_layout()
+	NetClient.send("list_inventory")
+
+
+func _close_wardrobe() -> void:
+	if is_instance_valid(wardrobe_ui):
+		wardrobe_ui.queue_free()
+		wardrobe_ui = null
+
+
+func _show_message(text: String) -> void:
+	notice = text
+	if is_instance_valid(message):
+		message.text = text

@@ -1,1 +1,247 @@
-[]
+[
+  {
+    "id": "canvas_cap",
+    "name": "Canvas Cap",
+    "slot": "head",
+    "rarity": "common",
+    "asset_key": "wardrobe/head/canvas_cap",
+    "unlock_source": "shop",
+    "starter": true
+  },
+  {
+    "id": "street_tee",
+    "name": "Street Tee",
+    "slot": "top",
+    "rarity": "common",
+    "asset_key": "wardrobe/top/street_tee",
+    "unlock_source": "shop",
+    "starter": true
+  },
+  {
+    "id": "cargo_trousers",
+    "name": "Cargo Trousers",
+    "slot": "bottom",
+    "rarity": "common",
+    "asset_key": "wardrobe/bottom/cargo_trousers",
+    "unlock_source": "shop",
+    "starter": true
+  },
+  {
+    "id": "canvas_sneakers",
+    "name": "Canvas Sneakers",
+    "slot": "shoes",
+    "rarity": "common",
+    "asset_key": "wardrobe/shoes/canvas_sneakers",
+    "unlock_source": "shop",
+    "starter": true
+  },
+  {
+    "id": "simple_wristband",
+    "name": "Simple Wristband",
+    "slot": "accessory",
+    "rarity": "common",
+    "asset_key": "wardrobe/accessory/simple_wristband",
+    "unlock_source": "shop",
+    "starter": true
+  },
+  {
+    "id": "town_resident",
+    "name": "Town Resident",
+    "slot": "full_skin",
+    "rarity": "common",
+    "asset_key": "wardrobe/full_skin/town_resident",
+    "unlock_source": "shop"
+  },
+  {
+    "id": "knit_beanie",
+    "name": "Knit Beanie",
+    "slot": "head",
+    "rarity": "uncommon",
+    "asset_key": "wardrobe/head/knit_beanie",
+    "unlock_source": "mission"
+  },
+  {
+    "id": "utility_jacket",
+    "name": "Utility Jacket",
+    "slot": "top",
+    "rarity": "uncommon",
+    "asset_key": "wardrobe/top/utility_jacket",
+    "unlock_source": "event"
+  },
+  {
+    "id": "track_pants",
+    "name": "Track Pants",
+    "slot": "bottom",
+    "rarity": "uncommon",
+    "asset_key": "wardrobe/bottom/track_pants",
+    "unlock_source": "shop"
+  },
+  {
+    "id": "trail_boots",
+    "name": "Trail Boots",
+    "slot": "shoes",
+    "rarity": "uncommon",
+    "asset_key": "wardrobe/shoes/trail_boots",
+    "unlock_source": "mission"
+  },
+  {
+    "id": "messenger_bag",
+    "name": "Messenger Bag",
+    "slot": "accessory",
+    "rarity": "uncommon",
+    "asset_key": "wardrobe/accessory/messenger_bag",
+    "unlock_source": "event"
+  },
+  {
+    "id": "courier",
+    "name": "Courier",
+    "slot": "full_skin",
+    "rarity": "uncommon",
+    "asset_key": "wardrobe/full_skin/courier",
+    "unlock_source": "shop"
+  },
+  {
+    "id": "pilot_goggles",
+    "name": "Pilot Goggles",
+    "slot": "head",
+    "rarity": "rare",
+    "asset_key": "wardrobe/head/pilot_goggles",
+    "unlock_source": "event"
+  },
+  {
+    "id": "night_hoodie",
+    "name": "Night Hoodie",
+    "slot": "top",
+    "rarity": "rare",
+    "asset_key": "wardrobe/top/night_hoodie",
+    "unlock_source": "shop"
+  },
+  {
+    "id": "tactical_trousers",
+    "name": "Tactical Trousers",
+    "slot": "bottom",
+    "rarity": "rare",
+    "asset_key": "wardrobe/bottom/tactical_trousers",
+    "unlock_source": "mission"
+  },
+  {
+    "id": "runner_shoes",
+    "name": "Runner Shoes",
+    "slot": "shoes",
+    "rarity": "rare",
+    "asset_key": "wardrobe/shoes/runner_shoes",
+    "unlock_source": "event"
+  },
+  {
+    "id": "signal_watch",
+    "name": "Signal Watch",
+    "slot": "accessory",
+    "rarity": "rare",
+    "asset_key": "wardrobe/accessory/signal_watch",
+    "unlock_source": "shop"
+  },
+  {
+    "id": "infiltrator",
+    "name": "Infiltrator",
+    "slot": "full_skin",
+    "rarity": "rare",
+    "asset_key": "wardrobe/full_skin/infiltrator",
+    "unlock_source": "mission"
+  },
+  {
+    "id": "crown_visor",
+    "name": "Crown Visor",
+    "slot": "head",
+    "rarity": "epic",
+    "asset_key": "wardrobe/head/crown_visor",
+    "unlock_source": "shop"
+  },
+  {
+    "id": "neon_coat",
+    "name": "Neon Coat",
+    "slot": "top",
+    "rarity": "epic",
+    "asset_key": "wardrobe/top/neon_coat",
+    "unlock_source": "mission"
+  },
+  {
+    "id": "armored_leggings",
+    "name": "Armored Leggings",
+    "slot": "bottom",
+    "rarity": "epic",
+    "asset_key": "wardrobe/bottom/armored_leggings",
+    "unlock_source": "event"
+  },
+  {
+    "id": "magnetic_boots",
+    "name": "Magnetic Boots",
+    "slot": "shoes",
+    "rarity": "epic",
+    "asset_key": "wardrobe/shoes/magnetic_boots",
+    "unlock_source": "shop"
+  },
+  {
+    "id": "hologram_pack",
+    "name": "Hologram Pack",
+    "slot": "accessory",
+    "rarity": "epic",
+    "asset_key": "wardrobe/accessory/hologram_pack",
+    "unlock_source": "mission"
+  },
+  {
+    "id": "neon_phantom",
+    "name": "Neon Phantom",
+    "slot": "full_skin",
+    "rarity": "epic",
+    "asset_key": "wardrobe/full_skin/neon_phantom",
+    "unlock_source": "event"
+  },
+  {
+    "id": "solar_halo",
+    "name": "Solar Halo",
+    "slot": "head",
+    "rarity": "legendary",
+    "asset_key": "wardrobe/head/solar_halo",
+    "unlock_source": "mission"
+  },
+  {
+    "id": "aurora_mantle",
+    "name": "Aurora Mantle",
+    "slot": "top",
+    "rarity": "legendary",
+    "asset_key": "wardrobe/top/aurora_mantle",
+    "unlock_source": "event"
+  },
+  {
+    "id": "starlight_trousers",
+    "name": "Starlight Trousers",
+    "slot": "bottom",
+    "rarity": "legendary",
+    "asset_key": "wardrobe/bottom/starlight_trousers",
+    "unlock_source": "shop"
+  },
+  {
+    "id": "comet_shoes",
+    "name": "Comet Shoes",
+    "slot": "shoes",
+    "rarity": "legendary",
+    "asset_key": "wardrobe/shoes/comet_shoes",
+    "unlock_source": "mission"
+  },
+  {
+    "id": "golden_compass",
+    "name": "Golden Compass",
+    "slot": "accessory",
+    "rarity": "legendary",
+    "asset_key": "wardrobe/accessory/golden_compass",
+    "unlock_source": "event"
+  },
+  {
+    "id": "eclipse_guardian",
+    "name": "Eclipse Guardian",
+    "slot": "full_skin",
+    "rarity": "legendary",
+    "asset_key": "wardrobe/full_skin/eclipse_guardian",
+    "unlock_source": "shop"
+  }
+]

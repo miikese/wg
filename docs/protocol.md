@@ -4,6 +4,115 @@ Protocol version: **1**
 
 This document is the source of truth for all public HTTP and WebSocket messages. Breaking changes increment the protocol version; additive fields remain backwards compatible.
 
+## Social systems (Phase 8, additive version 1)
+
+Social commands use the existing JWT-authenticated `GET /api/v1/ws` connection. Create a character and join a zone within the existing five-second join deadline. Social state belongs to the authenticated **player UUID**, distinct from the character UUID used by world/mission messages. `social.self_id` gives the player's shareable social ID. No request accepts an actor, sender, balance, inventory, reward, or authoritative position.
+
+```json
+{"version":1,"type":"social","social":{"action":"list"}}
+```
+
+The envelope must contain exactly `version`, `type`, and `social`. The nested object must contain exactly `action` and that action's fields below. Unknown/null/extra fields, invalid UUIDs, unknown actions/channels/ranks, and malformed JSON produce `invalid_input` and close the socket under the existing strict-frame policy. Valid requests denied by permissions return an `error` frame and keep the socket open. Every social command consumes the account-wide request budget; chat also consumes a separate chat budget. Redis failure fails admission closed. Limits/vocabulary live in `content/social.json`, selected by `SOCIAL_CONTENT_PATH`.
+
+| Action | Required fields in addition to `action` | Behavior |
+| --- | --- | --- |
+| `list` | none | Read private relationships, preferences, memberships, and active incoming invites. |
+| `friend_request` | `target_id` | Send a directed request to an existing character's player; duplicate or reversed pending requests conflict. |
+| `friend_accept` | `target_id` | Accept a pending request from this player; only its recipient can accept. |
+| `friend_remove` | `target_id` | Remove an accepted friendship or cancel/decline a pending request in either direction; idempotent. |
+| `block`, `unblock` | `target_id` | Set/clear an owned block preference. Blocking removes the friendship and pending invites directly between these players. |
+| `mute`, `unmute` | `target_id` | Set/clear an owned incoming-chat suppression preference independently of blocking. |
+| `report` | `target_id`, `reason` | Persist a private moderation report; reason is 1–1000 Unicode characters. Reports do not automatically penalize a player. |
+| `party_create` | none | Create a party with the actor as leader; only one party per player. |
+| `party_invite` | `target_id` | Leader invites an ungrouped player, subject to blocks and capacity. |
+| `party_accept`, `party_decline` | `group_id` | Accept/decline the actor's incoming invitation to this party. Acceptance rechecks inviter leadership, blocks, expiry, and the four-member cap. |
+| `party_kick` | `target_id` | Leader removes another member. |
+| `party_leave` | none | Leave; leader transfers to the oldest remaining member (UUID breaks ties), or deletes the empty party. |
+| `family_create` | `name` | Create a uniquely named family and become boss; name is 3–32 Unicode characters, case-insensitively unique. |
+| `family_invite` | `target_id` | Boss/captain invites a player without family membership. |
+| `family_accept`, `family_decline` | `group_id` | Accept/decline the actor's incoming invitation. Acceptance rechecks current inviter rank, expiry, blocks against all members, and family capacity. |
+| `family_rank` | `target_id`, `rank` | Boss promotes/demotes another member to `captain` or `member`; clients cannot assign `boss` through this action. |
+| `family_kick` | `target_id` | Boss removes any other member; captains remove members only. |
+| `family_transfer` | `target_id` | Boss transfers leadership to an existing member and becomes captain atomically. |
+| `family_leave` | none | Member/captain leaves; boss must transfer or disband first. |
+| `family_disband` | none | Boss deletes a family with an empty vault. |
+| `vault_deposit` | `amount`, `request_id` | Any family member transfers owned character coins into the shared vault. |
+| `vault_withdraw` | `amount`, `request_id` | Boss/captain transfers family vault coins into the owned character. |
+| `family_leaderboard` | none | Include the top 50 families by current members' total server-owned XP, descending; ties use lowercased name then UUID. |
+| `chat` | `channel`, `text`; also `target_id` for `whisper` | Publish filtered text to the authorized current audience. `target_id` is forbidden for other channels. |
+
+Social UUIDs are accepted case-insensitively and normalized to lowercase before identity, membership, and Redis-key checks. All targets must be other players with a character. Parties and families persist across socket disconnects/reconnects. A player can belong to one of each. Default invites expire after five minutes; acceptance consumes all incoming invites of the same group kind. Default party/family capacities are 4/100. Invitations reserve no slot; admission serializes concurrent accepts. Poll `list` to refresh incoming requests/invites and membership changes; there is no separate invitation push message in this phase. Group invite counts are bounded by group capacity. Blocks prevent requests/invites/acceptance and chat between those players without ejecting current group members. Muting suppresses only incoming chat. Group membership and preferences remain private to the requesting player.
+
+All text is valid UTF-8, excludes control characters, and has no leading/trailing whitespace. `amount` is an integer from 1 through the policy's transfer maximum (default 1,000,000); it is an intent to spend coins, never a claimed balance. `request_id` is a client-generated UUID, unique per player while the family exists. Retrying the same amount/direction/family with the same key does not move coins twice; reuse with different values conflicts. Retry using the original key after an interrupted response. Transfers lock the player and atomically update both balances and an audit ledger. Vault coins and destination character balances are bounded by 9,000,000,000,000,000. Disband deletes that family's ledger and keys after its vault is empty.
+
+Successful non-chat commands return an owner-only snapshot with the requested action:
+
+```json
+{
+  "version": 1,
+  "type": "social",
+  "action": "list",
+  "social": {
+    "self_id": "00000000-0000-0000-0000-000000000001",
+    "presence_available": true,
+    "friends": [],
+    "preferences": [],
+    "party_invites": [],
+    "family_invites": []
+  }
+}
+```
+
+Snapshot fields:
+
+| Field | Shape/meaning |
+| --- | --- |
+| `friends[]` | `{player_id, character_id, name, online, status}`; status is `accepted`, `incoming`, or `outgoing`. Presence is exposed for accepted friends only; pending requests show `online:false`. |
+| `preferences[]` | `{target_id, blocked, muted}` for the actor's active preferences only. |
+| `party`, `family` | Optional `{id, leader_id, members, vault_coins}`; family additionally has `name` and the content-defined `base_key`. Parties expose `vault_coins:0` and have no vault operations. |
+| `members[]` | `{player_id, character_id, name, rank, online}`; party ranks `leader/member`, family ranks `boss/captain/member`. |
+| `party_invites[]`, `family_invites[]` | `{group_id, inviter, expires_at}`; inviter is a player UUID, expiry is an RFC3339 timestamp. Expired invites are excluded. |
+| `leaderboard[]` | Only for `family_leaderboard`: `{id, name, xp, members}`; no private balance, roster, or preferences. |
+
+Presence is an advisory Redis lease per authenticated socket, renewed every 20 seconds and expiring after 60 seconds by default. Disconnect removes only that socket's lease; overlapping sockets and process crashes cannot erase another socket's presence or leave permanent online flags. `online` is a snapshot; poll `list` for updates. `presence_available:false` signals a Redis lookup failure after a committed mutation; clients must not retry that mutation to refresh presence. Family `base_key` currently identifies a placeholder asset and grants no access to an implemented world base.
+
+Chat channels:
+
+| Channel | Audience |
+| --- | --- |
+| `zone` | Current members of the sender's authoritative zone. Houses are separate zones; the simulation supplies recipients. Zone chat requires an active world membership and is unavailable inside a mission. |
+| `party` | Current members of the sender's party, across world zones/houses/missions. |
+| `family` | Current members of the sender's family, across world zones/houses/missions. |
+| `whisper` | Sender and the online target player's active sockets, subject to blocks/mutes. Offline targets return `social_not_found`; no offline history is stored. |
+
+```json
+{"version":1,"type":"social","social":{"action":"chat","channel":"zone","text":"Meet at the mission board."}}
+```
+
+Admission responds `{"version":1,"type":"social","action":"chat","social":{"sent":true}}`. The sender receives a chat echo through the same audience path; acknowledgement and echoes may arrive in either order. Muted/blocked recipients are silently omitted from group channels. A blocked whisper returns `social_denied`. All active sockets for an authorized player receive their private Redis inbox messages.
+
+```json
+{
+  "version": 1,
+  "type": "chat",
+  "chat": {
+    "sender_id": "00000000-0000-0000-0000-000000000001",
+    "character_id": "00000000-0000-0000-0000-000000000002",
+    "name": "NightRunner",
+    "channel": "zone",
+    "scope_id": "hub",
+    "text": "Meet at the mission board.",
+    "sent_at": "2026-11-17T20:00:00Z"
+  }
+}
+```
+
+`scope_id` is the authoritative zone ID, party/family UUID, or whispered target's player UUID. The server derives sender identity/name/time and never accepts them as chat inputs. It checks blocks/mutes/membership at send and again just before socket delivery. Zone delivery also rechecks the sender and recipient are still in that same authoritative zone. Pub/Sub delivery is best effort: disconnected, transferred, newly blocked/muted, removed, or slow recipients may miss messages. The per-socket inbox is bounded at 32; an overflow drops chat after a 100ms queue wait. No chat history/replay or guaranteed recipient receipt is promised by `sent:true`.
+
+Defaults: text length at most 500 Unicode characters, 10 chat attempts per 10 seconds, and 60 total social commands per minute. Both budgets are shared per player across sockets/gateways. The default profanity hook masks complete case-insensitive words from `blocked_words`; the shipped vocabulary is empty and operators can configure it. Deployments can inject a `social.Filter` to transform/reject text; hook failures or invalid output fail closed with `chat_filtered` and publish no text. Clients render received text as plain text. Reports are persisted separately and have no public report-list endpoint.
+
+Social error codes: `invalid_input`, `social_denied`, `social_not_found`, `social_conflict`, `social_full`, `insufficient_funds`, `rate_limited`, `chat_filtered`, and `service_unavailable`; zone chat without membership returns `not_joined`. An unavailable Redis presence heartbeat ends the session so it can reconnect later. Dependencies and upgraded sockets are drained during normal gateway shutdown. The current deployment has one world/mission owner; Redis shares presence, limits, and private inbox delivery, not cross-gateway world simulation.
+
 ## HTTP conventions
 
 - JSON is UTF-8 and uses `snake_case` field names.
@@ -182,6 +291,72 @@ The gateway supports negotiated `permessage-deflate` compression with context ta
 
 Transport limits: 4096-byte text frames, 60 messages per second with a bounded burst of 120 frames per connection, five seconds to join after connecting/leaving, two-second write deadlines, and a 64-message bounded output queue. Slow readers are disconnected and removed from the world. Socket errors use the account error shape inside a versioned `type: error` frame. Codes are `invalid_input`, `not_joined`, `already_joined`, `unknown_zone`, `zone_full`, and `invalid_sequence`; `rate_limited` ends the connection. Invalid frame format ends the connection with 1008 (1003 for binary frames, 1009 for oversized frames); expired JWTs use 1008, slow readers use 1013, and shutdown uses 1001. Pre-upgrade failures use HTTP 401 (JWT), 409 (`character_required`), or 503 (database/world unavailable). No in-memory world positions persist across gateway restarts.
 
+## Wardrobe and skins (Phase 3)
+
+These additive version-one operations use the authenticated `/api/v1/ws` connection. Identity comes exclusively from the access JWT. `list_inventory` is available before joining; all other wardrobe operations require the socket's unique active character membership, otherwise `not_joined`. The five-second initial join deadline still applies. Appearance mutations also require the Phase 4 house-mirror/clothing-store location check below.
+
+```json
+{"version":1,"type":"list_inventory"}
+{"version":1,"type":"equip","item_id":"canvas_cap"}
+{"version":1,"type":"unequip","slot":"head"}
+{"version":1,"type":"save_preset","preset_id":1,"name":"Street clothes"}
+{"version":1,"type":"load_preset","preset_id":1}
+```
+
+Each operation accepts exactly the shown fields, subject to the existing 4096-byte frame limit and token-bucket allowance. `equip` takes an owned catalog ID (1–128 bytes); the server derives its slot. Valid slots are `head`, `top`, `bottom`, `shoes`, `accessory`, `full_skin`. Full skins clear all other slots; slot clothing removes the full skin. Empty-slot unequip and repeated equip/load are idempotent. Preset IDs are integers 1–5; saving replaces that number with a snapshot of the current server outfit. Names are trimmed, contain 1–32 Unicode characters, and exclude newline, carriage return, and NUL. Presets cannot contain client-supplied outfits. Loading checks all saved items still belong to the player before making any change.
+
+All successful operations reply privately to their owner with `type: wardrobe`, `action` equal to the request type, and a complete wardrobe state:
+
+```json
+{"version":1,"type":"wardrobe","tick":0,"last_seq":0,"action":"equip","wardrobe":{"items":[{"id":"canvas_cap","name":"Canvas Cap","slot":"head","rarity":"common","asset_key":"wardrobe/head/canvas_cap","unlock_source":"shop","starter":true}],"equipped":{"head":"canvas_cap"},"presets":[{"preset_id":1,"name":"Street clothes","outfit":{"head":"canvas_cap"}}],"appearance_version":2}}
+```
+
+The example abbreviates inventory: new accounts receive five catalog-declared starter clothes on first access; other items require a trusted mission/shop/event grant. There is no public grant message. Inventory contains only owned items and metadata, ordered by slot/ID. Unset slots are omitted from `equipped`; empty state uses `{}` and empty inventory/presets use `[]`. Versions start at 1, persist across reconnect/restart, and increment only for actual equipped-outfit changes. Save/list do not change the version. Rarities are `common`, `uncommon`, `rare`, `epic`, `legendary`; unlock sources are `mission`, `shop`, `event`.
+
+Initial `snapshot.entities` and `delta.added` include `appearance_version` plus an `appearance` object mapping equipped slots to catalog asset keys (empty outfit: `{}`). `delta.updated` always includes the current version, but only includes `appearance` if that observer's last visible version differs. Position-only changes therefore retain the previously received appearance. A changed outfit reaches nearby players on the next publication tick, even if the character is stationary. Interest exit removes cached entity state; re-entry includes the full current outfit.
+
+```json
+{"id":"<character ID>","name":"NightRunner","position":{"x":0,"z":0},"appearance_version":2,"appearance":{"head":"wardrobe/head/canvas_cap"}}
+```
+
+Appearance includes public asset keys only; inventory and presets never appear in another player's entity. Clearing an outfit sends the next version with `appearance:{}`. The development state feed also includes full appearance for its public entities. Realtime `error` frames add `item_not_owned` (unknown or foreign item), `preset_not_found` (no owned preset at this number), and `service_unavailable` (wardrobe dependency failure). Semantic failures leave the socket usable. Invalid fields, preset range, unsupported operations, supplied player IDs/positions/appearance/grants, or malformed frames use existing `invalid_input` handling; invalid frame format closes the socket. After uncertain results or reconnect, list inventory to obtain committed state.
+
+## Houses (Phase 4)
+
+These version-one messages require an active authenticated membership. The server provisions one persistent home per account from `HOUSES_CONTENT_DIR` (default `content/houses`). After the initial public-zone snapshot/clock, it sends `house` with `action: home`. Home IDs are server-issued player UUIDs; invitation/kick targets are online character IDs, never a supplied acting-player identity.
+
+```json
+{"version":1,"type":"enter_house","home_id":"<server-issued home ID>"}
+{"version":1,"type":"exit_house"}
+{"version":1,"type":"invite_house","target_id":"<online character ID>"}
+{"version":1,"type":"kick_house","target_id":"<visiting character ID>"}
+```
+
+Each accepts exactly the shown fields. IDs contain 1–64 bytes. Entry requires the server-owned position to be within the layout's exterior door circle in its public zone. The owner enters freely; a guest requires an invitation from that home's authenticated owner. Invitations expire after five minutes, are consumed on entry, and permit at most eight simultaneous visitors plus the owner. At most eight unexpired pending invitations are retained per home. Owners may invite/kick while joined anywhere. Kicking requires the target to be visiting the acting player's home. Exit requires proximity to the interior exit circle. Nested house entry and direct `join_zone` to any `house:` instance are rejected.
+
+House responses carry `type: house`, `action`, and `house: {home_id, owner_id, layout_id, layout, visitors?}`. `layout` is the content layout object: `id`, `name`, `starter`, `zone_id`, `door: {position,radius}`, `min`, `max`, `spawn`, `exit: {position,radius}`, `mirror: {position,radius}`, `speed`, and `asset_key`. Coordinates are horizontal x/z; radii are inclusive. `visitors` lists current guest character IDs and may be omitted when empty. This contains no inventory, presets, email, or credential data.
+
+```json
+{"version":1,"type":"house","tick":42,"last_seq":0,"action":"entered","house":{"home_id":"<home ID>","owner_id":"<owner character ID>","layout_id":"starter_home","layout":{"id":"starter_home","name":"Town apartment","starter":true,"zone_id":"hub","door":{"position":{"x":0,"z":0},"radius":2},"min":{"x":-8,"z":-8},"max":{"x":8,"z":8},"spawn":{"x":0,"z":0},"exit":{"position":{"x":0,"z":0},"radius":2},"mirror":{"position":{"x":1,"z":0},"radius":2},"speed":4,"asset_key":"houses/starter_home"}}}
+```
+
+Actions are `home` (own home on public join), `invited` (target invitation), `invite_sent` (owner acknowledgment), `entered`, `exited`, `kicked`, `kick_sent` (owner acknowledgment), and `owner_left` (forced guest return after owner leave/disconnect). The two owner acknowledgments include top-level `target_id`. Invitation and acknowledgment messages leave zone state unchanged. A transfer sends the house event, a fresh `snapshot`, then `world_time` on the same socket. Replace the old entity set with that snapshot. Interior `zone_id` is `house:<home ID>`; interest/movement/bounds and the shared clock apply independently in each instance. Sequence numbers continue across transfers, while direction resets to zero. Public return restores the server-saved exterior position and current appearance, including changes made inside. Reserved exterior capacity guarantees exit/kick return slots. Old queued zone frames are discarded; a frame already being written may precede the transfer event.
+
+`equip`, `unequip`, and `load_preset` must be admitted while within a house mirror circle or a `clothing_stores` circle in `content/world.json`. Guest access to a mirror is allowed. The server checks live membership/position and still validates item/preset ownership in PostgreSQL. If location changes after admission, the already authorized mutation may finish. `list_inventory` and `save_preset` do not change appearance; listing remains available before joining, and saving requires membership. A denied mutation leaves persisted outfit and appearance version unchanged.
+
+| Code | Meaning |
+| --- | --- |
+| `not_joined` | Active membership required. |
+| `house_unavailable` | Missing/offline home, nested entry, unavailable target, or exit outside an interior. |
+| `out_of_range` | Too far from the relevant exterior door or interior exit. |
+| `invitation_required` | No unexpired invitation to that home. |
+| `not_house_owner` | Kick target is not visiting the acting player's home. |
+| `house_full` | Eight visitors or pending invitations already present. |
+| `wardrobe_location_required` | Appearance mutation outside a mirror/store circle. |
+| `service_unavailable` | Persistent home/wardrobe lookup failed. |
+
+Semantic failures keep the socket usable; malformed or forged fields follow the existing invalid-frame closure rules. Owner leave/disconnect revokes invitations, returns all guests, and reclaims empty interiors. Guest disconnect frees capacity and invalidates its invitations. The owner may exit while guests stay; later owner leave/disconnect still returns them. Home ownership and outfits persist across restart; invitations, occupancy, and positions are ephemeral. Friendship management belongs to Phase 8; explicit owner invitation grants access in this phase.
+
 ## Development world inspection (Phase 2)
 
 These read-only routes are registered only when `APP_ENV=development`. In production and all other environments both return HTTP 404. They require no account token, expose only public character state, and never join or change the world. Responses use `Cache-Control: no-store`.
@@ -210,3 +385,108 @@ Returns HTTP 200 with a simulation-owned copy of all zones and members (includin
 ```
 
 Empty zones have `"entities":[]`; `player_count` counts memberships across all zones, excluding observers. Clock fields have the same meaning as WebSocket world time. A stopped or unavailable world returns HTTP 503 with `{"error":{"code":"world_unavailable","message":"World inspection temporarily unavailable."}}`. POST and other write methods return HTTP 405; no debug write endpoint exists.
+
+## Missions (Phase 5, additive version 1)
+
+`GET /api/v1/missions` requires the access JWT in `Authorization: Bearer <token>`, an owned character, and no query parameters. It returns `{version:1,time:<WorldTime>,missions:[<Definition>]}` with `Cache-Control: no-store`. Definitions are filtered by the current server clock phase and the database character's level. The board exposes the JSON graph/geometry/rewards needed to render gameplay. Implemented solo, partner, and group missions appear at their required level and phase. Missing/invalid/refresh credentials return 401, a missing character 409, and storage failures 503. Start rechecks admission, so an old board cannot bypass level/time requirements.
+
+On the authenticated WebSocket:
+
+| Client type | Required fields besides version/type | Meaning |
+| --- | --- | --- |
+| `mission_start` | `mission_id` (1–64 bytes) | Start a board mission from a joined zone/house. Releases that membership, including normal house guest cleanup. |
+| `mission_ready` | none | Advance lobby to briefing; the server starts running after the content briefing timer. |
+| `input` | `move`, `seq` | During running, route existing direction intent to the private instance. Sequences increase within this run and survive reconnect. |
+| `mission_interact` | `step_id` (1–64 bytes) | Complete an available interact step if the server position is within its radius and role/dependencies permit it. |
+| `mission_leave` | none | Abandon an unfinished run (no rewards), or release a terminal result. |
+
+Clients cannot send player/character/run identities, positions, rewards, completion flags, or extra/null fields. Mission inputs use the existing frame limiter. Movement runs at 20 Hz, normalizes diagonals, clamps to JSON bounds/speed, and expires after 250 ms without fresh input. Extra frames never add movement. Reach steps complete automatically from the server position; interact steps require an admitted intent. Repeated completed interactions during running are idempotent.
+
+The server sends `{"version":1,"type":"mission","tick":0,"last_seq":0,"mission":<State>}`. The outer tick/sequence fields belong to world messages; mission tick/acknowledgment is inside `mission`. Private `State` contains `run_id`, `mission_id`, `lifecycle`, `tick`, `last_seq`, `position`, `role`, `zone`, `objectives`, `remaining_ms`, `time`, optional `failure`, and optional `rewards`. Each objective includes its content step fields and derived `state: locked|available|complete`. Snapshots publish at 5 Hz and on lifecycle/interaction changes. Success includes the committed reward receipt; clients do not claim rewards.
+
+Lifecycle is `lobby -> briefing -> running -> success|fail -> cleanup`. Lobby timeout, running time limit, and disconnect grace are content-defined milliseconds. Failures are `abandoned`, `lobby_timeout`, `time_limit`, `disconnect_timeout`, or durable `server_restart`. Successful settlement retries database failures before publishing success; the completion decision is frozen while retrying. Cleanup removes goroutines/leases after `cleanup_ms`, retaining durable history and receipts. A cleanup frame permits the client to send `join_zone` within the usual five-second join deadline. Wardrobe mutations and house actions are unavailable during a mission because the socket has no world membership; inventory listing remains permitted.
+
+Reconnect authenticates the same owned character and automatically resumes the retained instance without `join_zone`, including server position, acknowledged sequence, objectives, or a retained terminal result. One connection lease per player is permitted; a concurrent socket receives `mission_active` and closes. Disconnect immediately clears movement; an old lease cannot detach its replacement. Restart cancels unfinished runs; committed rewards remain. Mission instances are owned by one gateway process.
+
+Mission errors are `mission_unavailable` (unknown/unimplemented type, unmet admission, or instance capacity), `mission_active`, `mission_not_found`, `mission_state`, `objective_unavailable`, `invalid_sequence`, and `service_unavailable` for storage failures. Starting without a joined membership returns `not_joined`. Ordinary `leave` applies only to world membership; use `mission_leave` to release a mission.
+
+## Partner missions (Phase 6, additive version 1)
+
+The authenticated board also includes playable partner definitions at their required level/world phase. `night_delivery` is available only at night. All pairing commands require an owned character joined to a zone; successful admission transfers that socket into a private mission.
+
+| Client message | Additional fields | Meaning |
+| --- | --- | --- |
+| `mission_queue` | `mission_id` | Join the oldest available queue entry or wait for a partner. |
+| `mission_invite` | `mission_id`, `target_id` | Invite a known friend's character; only that character may accept. |
+| `mission_accept` | `target_id` | Accept the pending invitation from this inviter character. |
+| `mission_revive` | none | Revive the other participant within the content revive radius. |
+| `mission_ping` | none | Mark the sender's server position for five seconds; one-second cooldown. |
+
+Every frame includes `version: 1` and `type`. Extra fields on partner commands, including positions, roles, run IDs, reward/bonus claims, NPC choices, or revive targets, are invalid. Solo missions continue using `mission_start`. Both humans send `mission_ready`; a ready player waiting alone receives an NPC infiltrator after 30 seconds. The board response adds `invitations: [{mission_id, inviter_id, expires_unix_ms}]`, containing only pending invitations addressed to its authenticated character. Accepted, expired, or canceled invitations disappear. Invites use known character IDs until the Phase 8 friendship system exists. Queue/invitation entries are bounded by active-instance capacity. Failed/left/disconnected entries clean up with the mission, and completed pairing consumes the entry. Night/level admission is rechecked at pairing and briefing. Starting at night does not require finishing before dawn.
+
+Partner `mission` snapshots retain the solo fields. `run_id` identifies the shared team; per-human durable run IDs are internal. `position`, `role`, and `last_seq` belong to the receiving human. Added fields:
+
+- `participants`: `{character_id, role, position, npc, connected, ready, downed}` for each human/NPC. NPC ID is `npc_partner`, scoped to this team.
+- `match_remaining_ms`: remaining wait while alone in the lobby.
+- `downed_remaining_ms`: shared earliest downed deadline; omission means nobody is downed.
+- `pings`: `{character_id, position, expires_unix_ms}`, shared within the team only.
+- `teamwork_bonus`: true after the server confirms the earned proximity bonus. `rewards` is the receiving human's committed total.
+
+Graph steps can include `support_step`, `both`, and `down_on_complete`. Infiltration requires the other live connected role to remain at its support checkpoint. Handoff requires both live connected participants inside the checkpoint radius. A security-trap step downs the completing role once. Downed players cannot move, interact, or revive; nearby live partners can revive. The shared content timer fails all humans if revival is too late. Direction inputs retain the speed/bounds/sequence/staleness rules independently per participant.
+
+A socket reconnect resumes its own position, role, sequence, and downed state; only one current lease is allowed per human. Disconnect stops that human's movement and starts the shared failure grace. Any abandonment fails the unfinished team. `mission_leave` after success/failure releases the whole team and sends `cleanup` to attached humans; each may join a zone again. Shutdown cancels all ticks, and restart fails unfinished durable runs while preserving committed receipts. NPC movement, interactions, and revives use the same authoritative checks and never create database accounts or rewards.
+
+## Group missions (Phase 7, additive version 1)
+
+The authenticated board includes `operation_blackout` at night. Group commands require the same joined owned character and strict frame validation as solo/partner commands.
+
+| Client type | Required fields besides version/type | Behavior |
+| --- | --- | --- |
+| `mission_group_create` | `mission_id`, `player_count` (integer 8–20) | Create a shared lobby with this exact roster size; the initiator occupies the first slot. |
+| `mission_group_join` | `run_id` (server-created group ID, 1–64 bytes) | Join an existing lobby with an open slot. Night and owned level are rechecked. |
+| `mission_ready` | none | Mark this connection's participant ready; briefing waits for the full connected, ready roster. |
+| `input` | `move`, `seq` | Supply direction intent to the participant's independent authoritative movement/acknowledgment. |
+| `mission_interact` | `step_id` | Request an eligible role task within its server-validated radius. |
+| `mission_leave` | none | Abandon the unfinished group or release a terminal group result for everyone. |
+
+Example creation: `{"version":1,"type":"mission_group_create","mission_id":"operation_blackout","player_count":20}`. Share the returned `mission.run_id` with other players, who send `{"version":1,"type":"mission_group_join","run_id":"<group ID>"}`. This ID admits a new owned participant; it does not authorize commands on existing participants. Positions, roles, squads, contribution scores, completions, and reward claims are never client fields. Solo/partner entry commands cannot start a group. There are no NPCs or social-system dependencies.
+
+Group `mission` snapshots retain the existing private fields and add:
+
+- `participants[].squad`: one-based join-order squad, up to four members. Roles cycle through content `hacker`, `medic`, `scout`, `breacher`; the final squad may be partial. `participants[].contribution` exposes server points and may be omitted while zero. Each receiver's `position`, `role`, and `last_seq` remain private to that receiver.
+- `group`: `stage` (`power|breach|escape`), frozen `player_count`, ordered `district_required` (four entries corresponding to `group.power_steps` in content), `hold_required_ms`, `hold_progress_ms`, and `actions_required`. It also declares `simulation_hz:20`, `snapshot_hz:5` and measured `running_ticks`, `simulation_seconds`, `max_tick_gap_ms`, `max_work_ms`. Cadence measures running ticks until extraction completes; work measures movement/objective/publication processing, excluding database settlement.
+- `objectives[]`: compact progress entries containing `id`, `state`, `required`, and optional `contributors`. Resolve immutable titles, geometry, kinds, stages, roles, and dependencies from the mission definition returned by the board; group snapshots do not repeat that graph. Counts represent required distinct role/extraction actions, or district occupancy. Objective state adds `contributed` when this receiver has done its action but teammates are still needed. Dependencies unlock only after the shared objective is `complete`.
+
+All four power circles must simultaneously meet their occupancy requirement continuously for the scaled hold duration. The whole roster is divided as evenly as possible among districts; missing occupancy resets all provisional hold progress/points. Distinct role contributors complete the vault tasks; `floor(player_count/4)` contributions are required per task. Every participant must individually reach extraction. Repeated interactions/reach ticks award no additional points.
+
+A completed simultaneous hold tick awards the JSON point rate, and each unique role/extraction action awards the JSON action score. On success, each human's base XP/coins plus capped contribution increments, item drops, receipt, and frozen group scores commit in one transaction. Success frames contain that receiver's original committed reward receipt. The 15-minute timer uses server elapsed time and is checked before late inputs/interactions. Admission is rechecked at briefing; a night-started operation may finish after dawn.
+
+Each instance simulates at 20 Hz and publishes at 5 Hz, on lifecycle/role completion, and to a new/reconnecting participant. Lobby membership/readiness updates reach existing participants on the periodic cadence. Bounded queues detach only a slow participant; disconnect stops that participant and starts the shared content grace timer. Reconnect resumes the same role/squad/contributions/sequence with one current lease; an outsider cannot attach to that slot. Any abandonment or elapsed disconnect grace fails the entire unfinished group. `mission_leave` after success/failure sends cleanup and releases every membership; connected clients can rejoin the open world. Shutdown cancels ticks; restart fails unfinished durable runs and preserves committed receipts. Errors use the existing mission codes, including `mission_unavailable`, `mission_not_found`, `mission_active`, `mission_state`, `objective_unavailable`, and `invalid_sequence`.
+
+Commands sent before observing success may still be pending when another participant releases the group. Their `mission_state`, `objective_unavailable`, `mission_not_found`, or `not_joined` replies can precede the receiving socket's cleanup frame. Once every participant has observed committed success, the acceptance bot drains those replies and still requires cleanup for the same group. Missing membership during gameplay, unexpected errors, and socket disconnects remain failures.
+# Phase 10 transport hardening (version 1)
+
+Message shapes and version remain unchanged. All client JSON requires unique
+lowercase keys, non-null values, valid UTF-8, one object with no trailing value,
+and at most sixteen nested containers. Unknown or message-inappropriate fields
+remain errors; duplicate fields, including escaped spellings of the same key,
+and differently cased fields are invalid even when their final values would be valid.
+REST returns `400 invalid_input`; invalid WS intent returns `invalid_input` then
+closes with policy violation (1008). Existing byte/frame limits still apply.
+
+All `/api/v1/` requests share a per-IP Redis quota, default 300 per minute, including
+WS upgrade attempts and character/board requests. Authentication retains its
+additional quota. Exhaustion returns HTTP `429 rate_limited` with `Retry-After`;
+unavailable quota storage returns `503 service_unavailable`. For versioned API
+requests, the gateway trusts exactly one proxy client IP only from
+`TRUSTED_PROXY_CIDRS`; invalid/missing headers from a trusted peer return
+`400 invalid_input`. Untrusted forwarding is ignored. Local health/metrics routes
+need neither forwarding headers nor API budget storage.
+
+WebSocket admission additionally caps global sockets at `WS_MAX_CONNECTIONS`
+(default 1024) and simultaneous sockets per authenticated player at
+`WS_MAX_PER_PLAYER` (default 2), before character lookup. Exhaustion returns HTTP
+`429 rate_limited` before upgrading. Disconnect and failed upgrades release slots.
+The existing frame token bucket, join deadline, JWT expiry, and fixed-tick movement
+rules remain in effect. `/metrics` is an operational Prometheus scrape, described
+in `docs/operations.md`; it contains no gameplay protocol messages or client state.

@@ -13,6 +13,10 @@ func TestDecodeRejectsInvalidRequests(t *testing.T) {
 		status            int
 	}{
 		{`{"name":"Hero","coins":999}`, "application/json", 400},
+		{`{"name":"Hero","name":"Other"}`, "application/json", 400},
+		{`{"Name":"Hero"}`, "application/json", 400},
+		{`{"name":null}`, "application/json", 400},
+		{`null`, "application/json", 400},
 		{`{"name":"Hero"} {"name":"Other"}`, "application/json", 400},
 		{`null`, "text/plain", 415}, {`{`, "application/json", 400},
 		{`{"name":"` + strings.Repeat("a", 8192) + `"}`, "application/json", 413},

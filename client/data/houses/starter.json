@@ -1,0 +1,14 @@
+{
+  "id": "starter_home",
+  "name": "Town apartment",
+  "starter": true,
+  "zone_id": "hub",
+  "door": {"position": {"x": 0, "z": 0}, "radius": 2},
+  "min": {"x": -8, "z": -8},
+  "max": {"x": 8, "z": 8},
+  "spawn": {"x": 0, "z": 0},
+  "exit": {"position": {"x": 0, "z": 0}, "radius": 2},
+  "mirror": {"position": {"x": 1, "z": 0}, "radius": 2},
+  "speed": 4,
+  "asset_key": "houses/starter_home"
+}

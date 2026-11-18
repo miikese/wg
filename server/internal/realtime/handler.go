@@ -13,8 +13,14 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/project-mission/project-mission/server/internal/auth"
+	"github.com/project-mission/project-mission/server/internal/houses"
+	"github.com/project-mission/project-mission/server/internal/missions"
+	"github.com/project-mission/project-mission/server/internal/observability"
 	"github.com/project-mission/project-mission/server/internal/protocol"
+	"github.com/project-mission/project-mission/server/internal/social"
+	"github.com/project-mission/project-mission/server/internal/wardrobe"
 	"github.com/project-mission/project-mission/server/internal/world"
+	"github.com/redis/go-redis/v9"
 )
 
 // Accounts supplies the character owned by an authenticated player.
@@ -24,25 +30,76 @@ type Accounts interface {
 
 // Handler owns the lifetime of all upgraded connections.
 type Handler struct {
-	world       *world.World
-	tokens      *auth.Tokens
-	accounts    Accounts
-	logger      *slog.Logger
-	ctx         context.Context
-	cancel      context.CancelFunc
-	mu          sync.Mutex
-	closing     bool
-	connections sync.WaitGroup
+	metrics        *observability.Metrics
+	maxConnections int
+	maxPerPlayer   int
+	activeSockets  int
+	playerSockets  map[string]int
+	social         *social.Service
+	world          *world.World
+	tokens         *auth.Tokens
+	accounts       Accounts
+	logger         *slog.Logger
+	ctx            context.Context
+	cancel         context.CancelFunc
+	mu             sync.Mutex
+	closing        bool
+	connections    sync.WaitGroup
+	missions       *missions.Manager
+	houses         *houses.Service
+	wardrobe       *wardrobe.Service
 }
 
 // NewHandler binds connection lifetime to gateway cancellation.
-func NewHandler(ctx context.Context, w *world.World, tokens *auth.Tokens, accounts Accounts, logger *slog.Logger) *Handler {
+func NewHandler(ctx context.Context, w *world.World, tokens *auth.Tokens, accounts Accounts, logger *slog.Logger, wardrobes ...*wardrobe.Service) *Handler {
 	runCtx, cancel := context.WithCancel(ctx)
-	return &Handler{world: w, tokens: tokens, accounts: accounts, logger: logger, ctx: runCtx, cancel: cancel}
+	h := &Handler{world: w, tokens: tokens, accounts: accounts, logger: logger, ctx: runCtx, cancel: cancel, maxConnections: 1024, maxPerPlayer: 2, playerSockets: make(map[string]int)}
+	if len(wardrobes) > 0 {
+		h.wardrobe = wardrobes[0]
+	}
+	return h
+}
+
+// WithLimits configures validated connection caps before serving requests.
+func (h *Handler) WithLimits(total, perPlayer int) *Handler {
+	h.maxConnections, h.maxPerPlayer = total, perPlayer
+	return h
+}
+
+// WithMetrics binds gateway-owned telemetry before requests are accepted.
+func (h *Handler) WithMetrics(metrics *observability.Metrics) *Handler {
+	h.metrics = metrics
+	return h
+}
+
+func (h *Handler) reserveSocket(player string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.closing || h.ctx.Err() != nil || h.activeSockets >= h.maxConnections || h.playerSockets[player] >= h.maxPerPlayer {
+		return false
+	}
+	h.activeSockets++
+	h.playerSockets[player]++
+	return true
+}
+
+func (h *Handler) releaseSocket(player string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.activeSockets--
+	h.playerSockets[player]--
+	if h.playerSockets[player] == 0 {
+		delete(h.playerSockets, player)
+	}
 }
 
 // Routes registers the authenticated realtime endpoint.
-func (h *Handler) Routes(mux *http.ServeMux) { mux.HandleFunc("GET /api/v1/ws", h.serve) }
+func (h *Handler) Routes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/ws", h.serve)
+	if h.missions != nil {
+		mux.HandleFunc("GET /api/v1/missions", h.missionBoard)
+	}
+}
 
 // Shutdown closes upgraded sockets and waits before account dependencies are released.
 func (h *Handler) Shutdown(ctx context.Context) error {
@@ -87,6 +144,15 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 401, "unauthorized", "Invalid access token.")
 		return
 	}
+	if !h.reserveSocket(claims.Subject) {
+		if h.metrics != nil {
+			h.metrics.Reject("connection_limit")
+		}
+		w.Header().Set("Retry-After", "1")
+		httpError(w, 429, "rate_limited", "Realtime connection limit reached.")
+		return
+	}
+	defer h.releaseSocket(claims.Subject)
 	ctx, cancel := context.WithDeadline(r.Context(), claims.ExpiresAt.Time)
 	stop := context.AfterFunc(h.ctx, cancel) //nolint:contextcheck // Gateway lifetime must also cancel the request-derived JWT deadline.
 	defer stop()
@@ -118,8 +184,12 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = conn.CloseNow() }()
+	if h.metrics != nil {
+		h.metrics.SocketOpened()
+		defer h.metrics.SocketClosed()
+	}
 	conn.SetReadLimit(4096)
-	h.session(ctx, conn, world.Character{ID: characters[0].ID, Name: characters[0].Name})
+	h.session(ctx, conn, claims.Subject, world.Character{ID: characters[0].ID, Name: characters[0].Name})
 }
 
 type incoming struct {
@@ -186,7 +256,19 @@ func worldError(err error) protocol.ServerMessage {
 	return errorMessage(code, err.Error())
 }
 
-func (h *Handler) session(ctx context.Context, conn *websocket.Conn, character world.Character) {
+func (h *Handler) session(ctx context.Context, conn *websocket.Conn, playerID string, character world.Character) {
+	socialSession, err := h.openSocial(ctx, playerID)
+	if err != nil {
+		_ = writeMessage(ctx, conn, socialError(err))
+		return
+	}
+	var socialInbox <-chan *redis.Message
+	var heartbeat <-chan time.Time
+	if socialSession != nil {
+		socialInbox = socialSession.inbox
+		heartbeat = socialSession.ticker.C
+		defer socialSession.close(ctx)
+	}
 	readCtx, readCancel := context.WithCancel(context.WithoutCancel(ctx))
 	incomingMessages := make(chan incoming, 32)
 	readerDone := make(chan struct{})
@@ -200,12 +282,61 @@ func (h *Handler) session(ctx context.Context, conn *websocket.Conn, character w
 	}()
 	joinTimer := time.NewTimer(5 * time.Second)
 	defer joinTimer.Stop()
+	var mission *missions.Handle
+	if h.missions != nil {
+		operationCtx, operationCancel := context.WithTimeout(ctx, 2*time.Second)
+		resumed, err := h.missions.Attach(operationCtx, playerID, character.ID)
+		operationCancel()
+		if err == nil {
+			mission = resumed
+			joinTimer.Stop()
+		} else if !errors.Is(err, missions.ErrNotFound) {
+			_ = writeMessage(readCtx, conn, missionError(err))
+			return
+		}
+	}
+	defer func() {
+		if mission != nil {
+			mission.Detach(context.WithoutCancel(ctx))
+		}
+	}()
 	for {
 		var outgoing <-chan protocol.ServerMessage
 		if sub != nil {
 			outgoing = sub.Messages()
 		}
+		var missionOutgoing <-chan missions.State
+		if mission != nil {
+			missionOutgoing = mission.Messages()
+		}
 		select {
+		case <-heartbeat:
+			operationCtx, operationCancel := context.WithTimeout(ctx, 2*time.Second)
+			err := h.social.TouchPresence(operationCtx, playerID, socialSession.lease)
+			operationCancel()
+			if err != nil {
+				_ = writeMessage(readCtx, conn, socialError(err))
+				return
+			}
+		case message, ok := <-socialInbox:
+			if !ok {
+				return
+			}
+			if err := h.deliverChat(ctx, conn, playerID, sub, message.Payload); err != nil {
+				return
+			}
+		case state, ok := <-missionOutgoing:
+			if !ok {
+				_ = conn.Close(websocket.StatusTryAgainLater, "Mission membership ended.")
+				return
+			}
+			if err := writeMessage(readCtx, conn, missionMessage(state)); err != nil {
+				return
+			}
+			if state.Lifecycle == "cleanup" {
+				mission = nil
+				joinTimer.Reset(5 * time.Second)
+			}
 		case <-ctx.Done():
 			code := websocket.StatusPolicyViolation
 			if h.ctx.Err() != nil {
@@ -217,7 +348,7 @@ func (h *Handler) session(ctx context.Context, conn *websocket.Conn, character w
 			_ = conn.Close(websocket.StatusGoingAway, "World stopped.")
 			return
 		case <-joinTimer.C:
-			if sub == nil {
+			if sub == nil && mission == nil {
 				_ = conn.Close(websocket.StatusPolicyViolation, "Join timeout.")
 				return
 			}
@@ -244,28 +375,111 @@ func (h *Handler) session(ctx context.Context, conn *websocket.Conn, character w
 					if in.err.Error() == "rate limited" {
 						code = "rate_limited"
 					}
+					if h.metrics != nil {
+						h.metrics.Reject(code)
+					}
 					_ = writeMessage(readCtx, conn, errorMessage(code, "Invalid realtime message."))
 					_ = conn.Close(in.code, "Invalid realtime message.")
 				}
 				return
 			}
 			var response *protocol.ServerMessage
+			if h.metrics != nil {
+				h.metrics.Message(in.message.Type)
+			}
 			switch in.message.Type {
+			case "social":
+				m := h.socialRequest(ctx, playerID, sub, in.message.Social)
+				response = &m
 			case "join_zone":
+				if mission != nil || h.missions != nil && h.missions.Has(playerID) {
+					m := missionError(missions.ErrActive)
+					response = &m
+					break
+				}
 				if sub != nil {
 					m := errorMessage("already_joined", "Leave before joining again.")
 					response = &m
 					break
 				}
-				joined, err := h.world.Join(ctx, character, in.message.ZoneID)
-				if err != nil {
-					m := worldError(err)
-					response = &m
+				joined, failure := h.joinZone(ctx, playerID, character, in.message.ZoneID)
+				if failure != nil {
+					response = failure
 				} else {
 					sub = joined
 					joinTimer.Stop()
 				}
+			case "mission_group_create", "mission_group_join", "mission_start", "mission_queue", "mission_invite", "mission_accept", "mission_ready", "mission_interact", "mission_leave", "mission_revive", "mission_ping":
+				operationCtx, operationCancel := context.WithTimeout(ctx, 2*time.Second)
+				var err error
+				switch {
+				case h.missions == nil:
+					err = missions.ErrUnavailable
+				case in.message.Type == "mission_group_create" || in.message.Type == "mission_group_join" || in.message.Type == "mission_start" || in.message.Type == "mission_queue" || in.message.Type == "mission_invite" || in.message.Type == "mission_accept":
+					switch {
+					case mission != nil:
+						err = missions.ErrActive
+					case sub == nil:
+						m := errorMessage("not_joined", "Join a zone first.")
+						response = &m
+					default:
+						switch in.message.Type {
+						case "mission_group_create":
+							mission, err = h.missions.StartGroup(operationCtx, playerID, character.ID, in.message.MissionID, *in.message.PlayerCount)
+						case "mission_group_join":
+							mission, err = h.missions.JoinGroup(operationCtx, playerID, character.ID, in.message.RunID)
+						case "mission_start":
+							mission, err = h.missions.Start(operationCtx, playerID, character.ID, in.message.MissionID)
+						case "mission_queue", "mission_invite":
+							mission, err = h.missions.StartPartner(operationCtx, playerID, character.ID, in.message.MissionID, in.message.TargetID)
+						case "mission_accept":
+							mission, err = h.missions.AcceptPartner(operationCtx, playerID, character.ID, in.message.TargetID)
+						}
+						if err == nil {
+							_ = h.world.Leave(context.WithoutCancel(ctx), sub)
+							sub = nil
+							joinTimer.Stop()
+						}
+					}
+				case mission == nil:
+					err = missions.ErrNotFound
+				case in.message.Type == "mission_ready":
+					err = mission.Ready(operationCtx)
+				case in.message.Type == "mission_interact":
+					err = mission.Interact(operationCtx, in.message.StepID)
+				case in.message.Type == "mission_revive":
+					err = mission.Revive(operationCtx)
+				case in.message.Type == "mission_ping":
+					err = mission.Ping(operationCtx)
+				case in.message.Type == "mission_leave":
+					err = mission.Leave(operationCtx)
+				}
+				operationCancel()
+				if err != nil {
+					m := missionError(err)
+					response = &m
+				}
+			case "enter_house", "exit_house", "invite_house", "kick_house":
+				if sub == nil {
+					m := errorMessage("not_joined", "Join a zone first.")
+					response = &m
+					break
+				}
+				if err := h.world.HouseAction(ctx, sub, in.message.Type, in.message.HomeID, in.message.TargetID); err != nil {
+					m := houseError(err)
+					response = &m
+				}
+			case "list_inventory", "equip", "unequip", "save_preset", "load_preset":
+				m := h.wardrobeRequest(ctx, playerID, sub, in.message)
+				response = &m
 			case "input":
+				if mission != nil {
+					if err := mission.Input(ctx, *in.message.Move, *in.message.Seq); err != nil {
+						m := missionError(err)
+						response = &m
+					}
+					break
+				}
 				if sub == nil {
 					m := errorMessage("not_joined", "Join a zone first.")
 					response = &m
@@ -288,6 +502,9 @@ func (h *Handler) session(ctx context.Context, conn *websocket.Conn, character w
 				response = &m
 			}
 			if response != nil {
+				if response.Error != nil && h.metrics != nil {
+					h.metrics.Reject(response.Error.Code)
+				}
 				if err := writeMessage(readCtx, conn, *response); err != nil {
 					return
 				}

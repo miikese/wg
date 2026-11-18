@@ -20,7 +20,16 @@
       "cell_size": 32,
       "interest_radius": 64,
       "max_players": 256,
-      "snapshot_hz": 5
+      "snapshot_hz": 5,
+      "clothing_stores": [
+        {
+          "position": {
+            "x": 12,
+            "z": 0
+          },
+          "radius": 2
+        }
+      ]
     }
   ],
   "clock": {

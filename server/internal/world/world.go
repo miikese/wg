@@ -5,8 +5,10 @@ import (
 	"errors"
 	"math"
 	"sort"
+	"strings"
 	"time"
 
+	"github.com/project-mission/project-mission/server/internal/houses"
 	"github.com/project-mission/project-mission/server/internal/protocol"
 )
 
@@ -25,13 +27,21 @@ var (
 )
 
 // Character is obtained from trusted account storage, never a client message.
-type Character struct{ ID, Name string }
+type Character struct {
+	HomeID, HomeLayout string
+	ID, Name           string
+	AppearanceVersion  uint64
+	Appearance         protocol.Appearance
+}
 
 // Subscription is one zone membership; the world owns and closes its output queue.
 type Subscription struct {
-	messages  chan protocol.ServerMessage
-	character string
-	zone      string
+	messages       chan protocol.ServerMessage
+	character      string
+	zone           string
+	homeID         string
+	returnZone     string
+	returnPosition protocol.Vector
 }
 
 // Messages delivers ordered world updates. Closure requires disconnecting the client.
@@ -51,23 +61,30 @@ type zone struct {
 	players map[string]*player
 }
 type result struct {
-	sub  *Subscription
-	view *View
-	err  error
+	audience *ChatAudience
+	sub      *Subscription
+	view     *View
+	err      error
 }
 type command struct {
-	ctx       context.Context
-	kind      string
-	character Character
-	zone      string
-	sub       *Subscription
-	move      protocol.Vector
-	seq       uint64
-	reply     chan result
+	ctx               context.Context
+	homeID, targetID  string
+	kind              string
+	character         Character
+	zone              string
+	sub               *Subscription
+	move              protocol.Vector
+	seq               uint64
+	appearance        protocol.Appearance
+	appearanceVersion uint64
+	reply             chan result
 }
 
 // World serializes membership, movement, and interest in a single simulation goroutine.
 type World struct {
+	observeTick         func(time.Duration, int)
+	houses              houses.Content
+	homes               map[string]*homeInstance
 	commands            chan command
 	done                chan struct{}
 	cancel              context.CancelFunc
@@ -79,7 +96,13 @@ type World struct {
 }
 
 // Start validates content and starts the cancellable world loop.
-func Start(ctx context.Context, c Content, clock *Clock) (*World, error) {
+func Start(ctx context.Context, c Content, clock *Clock, houseContent ...houses.Content) (*World, error) {
+	return StartObserved(ctx, c, clock, nil, houseContent...)
+}
+
+// StartObserved observes tick work/population without exposing private entities.
+// The observer is immutable after startup and runs on the simulation owner.
+func StartObserved(ctx context.Context, c Content, clock *Clock, observe func(time.Duration, int), houseContent ...houses.Content) (*World, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
@@ -88,9 +111,17 @@ func Start(ctx context.Context, c Content, clock *Clock) (*World, error) {
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	now := time.Now()
-	w := &World{commands: make(chan command, 256), done: make(chan struct{}), cancel: cancel, zones: make(map[string]*zone), active: make(map[string]*Subscription), clock: clock, lastTick: now, lastClock: now}
+	w := &World{observeTick: observe, commands: make(chan command, 256), done: make(chan struct{}), cancel: cancel, zones: make(map[string]*zone), active: make(map[string]*Subscription), clock: clock, lastTick: now, lastClock: now}
 	for _, cfg := range c.Zones {
 		w.zones[cfg.ID] = &zone{cfg: cfg, players: make(map[string]*player)}
+	}
+	if len(houseContent) > 0 {
+		w.houses = houseContent[0]
+		if err := w.validateHouses(); err != nil {
+			cancel()
+			return nil, err
+		}
+		w.homes = make(map[string]*homeInstance)
 	}
 	go w.run(runCtx)
 	return w, nil
@@ -136,6 +167,11 @@ func (w *World) Leave(ctx context.Context, s *Subscription) error {
 	return w.request(command{ctx: ctx, kind: "leave", sub: s}).err
 }
 
+// SetAppearance publishes a committed, server-validated wardrobe to the active membership.
+func (w *World) SetAppearance(ctx context.Context, s *Subscription, appearance protocol.Appearance, version uint64) error {
+	return w.request(command{ctx: ctx, kind: "appearance", sub: s, appearance: appearance, appearanceVersion: version}).err
+}
+
 func (w *World) run(ctx context.Context) {
 	defer close(w.done)
 	defer func() {
@@ -152,7 +188,11 @@ func (w *World) run(ctx context.Context) {
 		case cmd := <-w.commands:
 			cmd.reply <- w.apply(cmd, time.Now())
 		case <-ticker.C:
+			start := time.Now()
 			w.step(time.Now())
+			if w.observeTick != nil {
+				w.observeTick(time.Since(start), len(w.active))
+			}
 		}
 	}
 }
@@ -162,11 +202,20 @@ func (w *World) apply(cmd command, now time.Time) result {
 		return result{err: err}
 	}
 	switch cmd.kind {
+	case "chat_audience":
+		if cmd.sub == nil || w.active[cmd.sub.character] != cmd.sub {
+			return result{err: ErrClosed}
+		}
+		audience := &ChatAudience{ZoneID: cmd.sub.zone, Characters: []string{}}
+		for id := range w.zones[cmd.sub.zone].players {
+			audience.Characters = append(audience.Characters, id)
+		}
+		return result{audience: audience}
 	case "view":
 		return result{view: w.view(now)}
 	case "join":
 		z, ok := w.zones[cmd.zone]
-		if !ok {
+		if !ok || strings.HasPrefix(cmd.zone, "house:") {
 			return result{err: ErrZone}
 		}
 		if cmd.character.ID == "" || cmd.character.Name == "" {
@@ -175,25 +224,51 @@ func (w *World) apply(cmd command, now time.Time) result {
 		if w.active[cmd.character.ID] != nil {
 			return result{err: ErrJoined}
 		}
-		if len(z.players) >= z.cfg.MaxPlayers {
+		if w.publicOccupancy(cmd.zone) >= z.cfg.MaxPlayers {
 			return result{err: ErrCapacity}
 		}
-		s := &Subscription{messages: make(chan protocol.ServerMessage, 64), character: cmd.character.ID, zone: cmd.zone}
+		if cmd.character.HomeID != "" {
+			if _, ok := w.houses.Layouts[cmd.character.HomeLayout]; !ok || w.homes == nil {
+				return result{err: ErrHouse}
+			}
+			if existing := w.homes[cmd.character.HomeID]; existing != nil {
+				return result{err: ErrJoined}
+			}
+		}
+		s := &Subscription{homeID: cmd.character.HomeID, messages: make(chan protocol.ServerMessage, 64), character: cmd.character.ID, zone: cmd.zone}
 		p := &player{entity: protocol.Entity{ID: cmd.character.ID, Name: cmd.character.Name, Position: z.cfg.Spawn}, sub: s, visible: make(map[string]protocol.Entity), nextVisible: make(map[string]protocol.Entity)}
+		if cmd.character.AppearanceVersion > 0 {
+			appearance := cmd.character.Appearance
+			p.entity.Appearance, p.entity.AppearanceVersion = &appearance, cmd.character.AppearanceVersion
+		}
 		z.players[s.character] = p
 		w.active[s.character] = s
-		g := newGrid(z.cfg.CellSize)
-		for _, other := range z.players {
-			g.add(other)
+		if s.homeID != "" {
+			w.homes[s.homeID] = &homeInstance{owner: s.character, layout: w.houses.Layouts[cmd.character.HomeLayout], invites: make(map[string]time.Time)}
 		}
-		entities := g.nearby(p.entity.Position, z.cfg.InterestRadius)
-		for _, entity := range entities {
-			p.visible[entity.ID] = entity
+		w.snapshot(p, now)
+		if s.homeID != "" {
+			w.houseMessage(s, "home", s.homeID)
 		}
-		s.messages <- protocol.ServerMessage{Version: protocol.Version, Type: "snapshot", ZoneID: s.zone, SelfID: s.character, SnapshotHz: z.cfg.SnapshotHz, Tick: w.tick, Entities: entities}
-		clock := w.clock.At(now)
-		s.messages <- protocol.ServerMessage{Version: protocol.Version, Type: "world_time", Tick: w.tick, Time: &clock}
 		return result{sub: s}
+	case "enter_house", "exit_house", "invite_house", "kick_house", "wardrobe_location":
+		return w.applyHouse(cmd, now)
+	case "appearance":
+		if cmd.sub == nil {
+			return result{err: ErrInput}
+		}
+		active := w.active[cmd.sub.character]
+		if active == nil {
+			return result{}
+		}
+		// A committed update follows its character across a concurrent leave/rejoin.
+		// The subscription supplies trusted identity; the persisted version prevents stale writes.
+		p := w.zones[active.zone].players[active.character]
+		if cmd.appearanceVersion > p.entity.AppearanceVersion {
+			appearance := cmd.appearance
+			p.entity.Appearance, p.entity.AppearanceVersion = &appearance, cmd.appearanceVersion
+		}
+		return result{}
 	case "input":
 		if cmd.sub == nil || w.active[cmd.sub.character] != cmd.sub {
 			return result{err: ErrClosed}
@@ -222,6 +297,8 @@ func (w *World) remove(s *Subscription) {
 	delete(w.zones[s.zone].players, s.character)
 	delete(w.active, s.character)
 	close(s.messages)
+	w.cleanupHome(s)
+	w.reclaimInterior(s.zone)
 }
 
 func (w *World) step(now time.Time) {
@@ -259,9 +336,12 @@ func (w *World) step(now time.Time) {
 				visible[entity.ID] = entity
 				if old, ok := p.visible[entity.ID]; !ok {
 					msg.Added = append(msg.Added, entity)
-				} else if old.ID != entity.ID || old.Name != entity.Name || old.Position != entity.Position {
+				} else if old.ID != entity.ID || old.Name != entity.Name || old.Position != entity.Position || old.AppearanceVersion != entity.AppearanceVersion {
 					if msg.Updated == nil {
 						msg.Updated = make([]protocol.Entity, 0, len(p.visible))
+					}
+					if old.AppearanceVersion == entity.AppearanceVersion {
+						entity = entity.WithoutAppearance()
 					}
 					msg.Updated = append(msg.Updated, entity)
 				}

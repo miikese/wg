@@ -1,0 +1,10 @@
+{$MISSION_DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	@private path /metrics /debug/*
+	respond @private 404
+	reverse_proxy 127.0.0.1:8080 {
+		# Overwrite untrusted input; the gateway accepts exactly one IP.
+		header_up X-Forwarded-For {http.request.remote.host}
+	}
+}

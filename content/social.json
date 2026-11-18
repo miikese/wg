@@ -1,0 +1,15 @@
+{
+  "party_max_members": 4,
+  "family_max_members": 100,
+  "invite_ttl_seconds": 300,
+  "presence_ttl_seconds": 60,
+  "presence_heartbeat_seconds": 20,
+  "chat_max_runes": 500,
+  "chat_rate_limit": 10,
+  "chat_rate_window_seconds": 10,
+  "request_rate_limit": 60,
+  "request_rate_window_seconds": 60,
+  "max_vault_transfer": 1000000,
+  "family_base": "family_base_placeholder",
+  "blocked_words": []
+}

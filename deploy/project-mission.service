@@ -1,0 +1,26 @@
+[Unit]
+Description=Project Mission authoritative gateway
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mission
+Group=mission
+WorkingDirectory=/opt/project-mission/current
+EnvironmentFile=/etc/project-mission/gateway.env
+ExecStart=/opt/project-mission/current/gateway
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictSUIDSGID=true
+UMask=0077
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

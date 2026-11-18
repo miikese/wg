@@ -5,7 +5,7 @@ export GOCACHE
 export GOMODCACHE
 export GOPATH
 
-.PHONY: up down logs dev test vet fmt lint migrate migrate-down run bots
+.PHONY: up down logs dev test vet fmt lint migrate migrate-down run bots client-test client-live-test client-lint security-check launch-test
 
 up:
 	@if command -v docker >/dev/null 2>&1 && \
@@ -51,3 +51,18 @@ run:
 
 bots:
 	go run ./server/cmd/bot
+
+client-test:
+	python3 client/tools/check.py
+
+client-live-test:
+	python3 client/tools/live_check.py
+
+client-lint:
+	python3 client/tools/lint.py
+
+security-check:
+	GOTOOLCHAIN=$$(go env GOVERSION) go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+
+launch-test:
+	python3 deploy/load_test.py

@@ -1,5 +1,25 @@
 # Architecture decisions
 
+## ADR-013: Private homes, invitations, and wardrobe authorization
+
+**Status:** accepted — 2026-11-17
+
+Each authenticated player receives one durable home, lazily provisioned for existing accounts from the starter layout in `content/houses/*.json`. Home identity is the player UUID; character identity is derived from account storage. The single world loop owns interior instances, proximity checks, invitations, occupancy, and transfers. Layouts declare exterior door, interior bounds/spawn/exit, mirror, speed, and asset key. The shared apartment entrance selects the authenticated player’s private instance or an explicitly invited home.
+
+At most eight guests may occupy a home, plus its owner. Invitations target online character IDs, expire after five minutes, and are consumed on entry. Owners can invite/kick from any joined location. Owner disconnect/leave revokes invitations and returns guests to their saved exterior position; guests may remain while the owner exits the interior. Empty interiors are reclaimed. Exterior capacity counts reserved return slots so exits and kicks cannot strand occupants. Transfer preserves the socket and sequence, clears movement and old queued zone frames, and sends a fresh snapshot/clock.
+
+Equip, unequip, and load-preset requests must be admitted by the world at a house mirror or a content-defined clothing-store circle. Inventory listing and saving the current outfit do not change appearance. Admission uses current authoritative position and membership; an admitted operation may finish if a subsequent kick changes location. Ownership validation remains transactional in the wardrobe service. The Phase 8 friend graph is deferred; Phase 4 explicitly grants access by authenticated owner invitation to an online player, without implementing social systems. Invitations and occupancy are ephemeral; ownership and outfits survive restarts.
+
+## ADR-012: Persistent player wardrobe and versioned appearance
+
+**Status:** accepted — 2026-11-17
+
+Wardrobes belong to authenticated players. Inventory references stable catalog IDs, equipment references both owned inventory and the catalog slot, and player row locks serialize transactions. Presets numbered 1–5 snapshot the current server outfit and revalidate ownership on load. A full skin occupies the whole outfit; equipping one clears other slots, while equipping any slot clothing removes the full skin. Repeating an unchanged operation leaves `appearance_version` unchanged.
+
+The gateway validates and upserts `content/items.json` at startup. Item IDs, slots, and asset keys remain stable; existing inventory is preserved. Five content-declared shop starter clothes are granted lazily to existing/new accounts. Remaining items declare mission, shop, or event unlock sources; a server-only idempotent grant hook enforces those sources. No client message grants items. Mission/shop/event mechanics and house/store location restrictions belong to their later phases.
+
+The five wardrobe operations use the existing authenticated WebSocket. Mutations require a joined socket; the unique membership and serialized socket session order its requests. Join holds the player row lock through membership creation so a concurrent outfit commit cannot make the initial snapshot stale. Committed updates follow the trusted character identity across a concurrent leave/rejoin and ignore older versions. If the join transaction fails after creating membership, the handler removes it. Initial/spawn entities include asset keys for the full outfit; movement updates carry the version and resend appearance only when it changes. Saved presets and inventory remain private to their owner.
+
 ## ADR-001: One Go module at the repository root
 
 **Status:** accepted — 2026-11-17
@@ -87,3 +107,90 @@ The fixed one-second WebSocket input window rejected a legitimate bot when the l
 `GET /debug/world` serves a self-contained dark canvas viewer and polls `GET /debug/world/state` twice a second without overlapping requests. The simulation goroutine copies the current tick, server clock, content-defined zone bounds/cadence, and every joined character's public ID, name, and position, bypassing gameplay interest filtering solely for inspection. The HTTP goroutine serializes that copy; it never reads mutable simulation maps directly, creates a membership, accepts inputs, or reveals account emails, credentials, or tokens. The page draws all zones, follows each group's positions, and interpolates the sky marker between server observations. Names are drawn with canvas text, never inserted as HTML.
 
 The gateway registers both routes only for the exact `APP_ENV=development` value; production and other environments return 404. The launcher link appears only in development. Responses are not cached, the page has no external resources, and its content security policy restricts network requests to its own origin and disallows framing. This deliberately simple local development feed has no authentication and belongs on a development gateway; production does not register it.
+
+## ADR-014: Mission authority, frozen graphs, and durable reward receipts
+
+**Status:** accepted — 2026-11-17
+
+Mission JSON declares a validated acyclic graph of reach/interact steps, dependencies and eligible roles, level/time admission, geometry/speed, guaranteed item drops, and bounded lifecycle/failure timers. Phase 5 executes solo missions; partner/group schema cardinalities are validated while admission rejects their unimplemented gameplay. Level is read from the owned database character and time comes from the existing world clock. Each private mission goroutine owns movement, objectives, lifecycle, and its 20 Hz tick. Inputs are directions and interaction intent; clients never declare positions, objective completion, or rewards.
+
+A run persists a frozen definition. Success locks the run and player, reads those frozen rewards, and commits character stats, inventory, a unique receipt, and success in one transaction. Repeated settlement returns the durable receipt. Guaranteed drops are validated against the item catalog's mission source both at startup and at settlement. XP accumulates without changing level because no leveling curve exists in this phase. Run history/receipts remain after ephemeral instance cleanup. Unfinished runs fail on process restart; in-process socket reconnect uses a bounded grace period. One gateway owns this instance manager; cross-process failover is deferred.
+
+## Phase 6 — Partner admission and rewards
+
+- Night Delivery uses two ordered content roles in a shared private 20 Hz instance. Targeted invitations use the friend's known character ID; acceptance checks the authenticated recipient. The persistent friendship graph belongs to Phase 8 and is not introduced here. Invitations and FIFO auto-match entries reserve one active run per player and expire into an NPC fallback after the content's fixed 30-second wait. Night/level admission is rechecked when pairing and entering briefing; a run admitted at night may finish after dawn.
+- Each human keeps the existing per-player run and unique reward receipt, linked by a mission team. Team settlement locks the team and grants all human rewards in one transaction. NPCs have no accounts or receipts. The earned teamwork bonus is persisted with settlement and stays fixed across retries/restarts.
+- Objectives declare live support checkpoints, joint proximity, and security traps that down the completing participant. Revival uses server positions; the shared downed timer fails the whole team. Pings expose the sender's server position for five seconds with one marker per human and a one-second cooldown.
+
+## Phase 7 — Group rosters, power synchronization, and contribution receipts
+
+- Operation Blackout lobbies request an exact roster size from 8 through 20. Join order assigns groups of four and the ordered Hacker, Medic, Scout, Breacher roles; the final squad may be partial. Every participant must connect and become ready. Join and briefing recheck the owned level and server night. A night-admitted operation may finish after dawn. Shared lobby IDs admit players; inputs thereafter use only their authenticated connection lease.
+- Four distinct district circles require the entire roster split as evenly as possible: `floor(players/4)` per district, with the remainder assigned to the first districts. All four must hold continuously and simultaneously; any missing occupant resets hold progress and uncommitted hold scores. Hold duration is `hold_ms + (players-min_players)*hold_ms_per_extra_player`. Each vault interaction requires `floor(players/4)` different players of its content role. All players must individually reach extraction. Geometry, graph, timers, and scoring constants live in JSON.
+- Successful district ticks and unique role/extraction actions earn server contribution points. Per-player XP/coins equal frozen base rewards plus `min(contribution,score_cap)` times the content point rates. Settlement locks the group, then players in stable order, and atomically freezes scores, all inventory/stats, unique receipts, and success. Retries return original receipts even if a new score map differs. Unfinished operations fail on restart; no social systems are introduced.
+- Group wire snapshots send objective IDs/state/counts; the authenticated board supplies immutable graph metadata once. This avoids repeated graph serialization and decoding for every participant while retaining authoritative positions, roles, progress, and rewards. Group bots use the board graph and bound outstanding directions to four on their 20 Hz timer, preventing delayed feedback from accumulating obsolete movement. Earlier solo/partner snapshot formats remain intact.
+- Production performance acceptance uses normal builds on the two-CPU budget. Race-instrumented bot integration retains every gameplay, connection, and durable reward assertion, but records cadence/work without enforcing production timing thresholds; race instrumentation substantially changes CPU cost and scheduling. The CLI and normal bot tests always enforce the original 19 Hz minimum and 50 ms maximum work budget.
+- Group release and pending commands may interleave across participant sockets. After all humans have observed committed success, bots drain expected stale-command rejections until each socket receives the same group's cleanup. During gameplay, missing membership still fails acceptance; cleanup cannot replace success, rewards, or connection checks.
+
+
+## Phase 8 — Durable social authority and live communication
+
+- UUIDs are canonicalized to lowercase before identity checks and Redis keys, preventing self-kick and scope mismatches from differently cased input. Social targets use public player UUIDs; character UUIDs remain world/mission identities. The authenticated socket supplies the actor. Parties persist across disconnects and contain at most four players; a departing leader transfers to the oldest remaining member. Families allow one membership per player and boss/captain/member ranks. Captains invite and remove members; bosses manage captains and transfer leadership. A boss must transfer or disband before leaving. Disband requires an empty vault. Family bases expose a content asset key until a later phase implements gameplay there.
+- Short PostgreSQL social transactions use one advisory graph lock, then the existing player/character lock order for vault changes. This deliberately simple single-world-gateway design serializes capacity, rank, invite, and block changes without cross-group deadlocks. Social requests have bounded Redis limits; larger-scale graph partitioning is future work. Coins move atomically between the owned character and family vault with a ledger; client UUID retry keys are unique per player while the family exists. Changed amounts/families for a live key are rejected. Deposits allow any member; withdrawals require boss/captain. The leaderboard ranks current member XP sums, then family name/ID, and exposes no balances or member identities.
+- Presence uses a Redis sorted set of expiring socket leases, renewed periodically. Closing one socket removes only its lease; crashes age out. Presence is advisory, and a Redis lookup error after a committed mutation must not induce a vault retry. Chat uses private Redis Pub/Sub inboxes and does not persist history or offline whispers. Every send checks channel membership, blocks, and mutes; transport delivery checks them again. The simulation supplies zone recipients, including private house isolation. Profanity filtering is an injectable fail-closed hook; the default whole-word masker reads its vocabulary from JSON (initially empty, so operators supply their vocabulary). Reports store private moderation reasons without automated penalties.
+
+## Phase 9 — Native Godot client
+
+- Target Godot 4.3+ desktop with the compatibility renderer and placeholder primitives. The existing protocol requires bearer upgrade headers, which native WebSocketPeer supports; browser authentication remains outside this phase. No protocol messages change.
+- Keep passwords and tokens in memory. Serialize HTTP requests and refresh rotation, discard an uncertain refresh result, and reconnect with new headers before expiry. On reconnect, wait briefly for the server's automatic mission resume before joining the hub within its five-second deadline.
+
+- Bundle byte-identical world/item/house JSON copies under `client/data` for native exports; `client/tools/sync_content.py --check` prevents drift. Hub decoration is declared separately in `content/client_hub.json`; primitives are visual and movement collision remains the server's current bounds model. Mission geometry comes from authenticated board/state responses.
+- Predict one fixed 50ms normalized direction step per sent input, discard acknowledged intent, and replay at most 32 pending steps over each server position. The protocol acknowledges the latest held direction rather than a discrete displacement, so prediction is approximate under jitter; the server correction always wins. Transfers discard pending steps and preserve world sequences, new memberships/runs reset them, and remote samples interpolate with a 250ms delay and freeze when stale.
+
+- Cache data-driven mission graphs in the client bundle for fresh reconnects after dawn, when the filtered board no longer exposes a running night mission. Authenticated board definitions overwrite the local copy, and all admission/progress/rewards remain server-owned.
+- Render chat using TextEdit, preserve markup as literal text, bound local history to 200 lines, and validate social UUIDs/clean input controls before encoding strict frames. Friends/parties poll while their panel is open, within the shared social budget.
+
+- Keep server tests independent of an installed graphics engine. Add explicit client test/live/lint Make targets and a client CI job with SHA-256-pinned Godot 4.3 plus gdtoolkit 4.3.3. Graphical acceptance uses two independent main-scene processes and public-ID coordination files; no test token files are created. Owned gateway/process cleanup runs even when checks fail.
+- Use a blue ambient night fill so low-poly characters remain readable while the server clock still drives sun, sky, and window emission. Generated client content is checked for obsolete files as well as byte-for-byte matching sources.
+## Phase 10 — Admission boundaries and unambiguous intent
+
+- Preserve the existing fixed-tick authority and version-one message shapes. Reject
+  JSON duplicate/escaped-duplicate keys, null values, differently cased field names,
+  invalid UTF-8 and excessive nesting before ordinary typed decoding. This removes
+  encoding/json's last-field-wins and case-insensitive ambiguities for client intent.
+- All versioned HTTP routes share a Redis per-IP budget, including unauthenticated
+  upgrade attempts and account/board reads, in addition to existing auth/social
+  limits. Bound authenticated socket reservations globally and per player before
+  database work, releasing them on every exit; allow two overlapping sockets for
+  short reconnects while simulation leases still prevent duplicate characters.
+- Production uses one loopback gateway behind Caddy. Trust only explicitly configured
+  direct proxy CIDRs and require Caddy to overwrite a single X-Forwarded-For IP.
+  Chains are rejected; untrusted forwarding is ignored. No arbitrary public proxy
+  lists, client-supplied forwarding chain, or general browser CORS is enabled.
+
+- Current govulncheck found five reachable advisories in the previous pgx, go-redis,
+  x/text and newly added compression versions. Pin pgx 5.9.2, go-redis 9.7.3,
+  x/text 0.41.0 and compress 1.20.2. These patches require a newer Go baseline;
+  use Go 1.26 with supported patch toolchain 1.26.11 in module/build/CI, Alpine
+  3.24 in the runtime image, and checksum-verified golangci-lint 2.15.0 with its
+  migrated version-two config. Preserve enabled quality rules and add the pinned
+  govulncheck 1.1.4 CI check. Prior cached results are not final verification for
+  these dependency/toolchain changes.
+
+- The v2 lint migration preserves default correctness and revive rules. Disable
+  newly introduced QuickFix/builtin-renaming style suggestions, and scope gosec
+  false-positive exclusions to the existing public embedded-development URL, one
+  temporary content fixture, and the listener-assigned test port conversion.
+  No production security check is disabled globally and unrelated phase files
+  are preserved.
+
+- Build the pinned versioned govulncheck command with `GOTOOLCHAIN` taken from
+  the repository's `go env GOVERSION`. Versioned `go run` may otherwise use an
+  older system compiler despite the main module's toolchain selection, causing
+  package-loading failures against current dependencies. This keeps local and CI
+  scanners on the selected project compiler without changing scanner/dependency pins.
+
+- Run CI race packages sequentially with a 30-minute package timeout, matching
+  launch verification. The complete mission package takes 684.592 seconds under
+  the detector on the two-CPU host, exceeding Go's default 10-minute deadline.
+  Serial packages avoid competing embedded database fixtures and keep all
+  correctness checks enabled; normal-build load tests retain their performance gates.

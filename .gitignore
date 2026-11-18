@@ -5,3 +5,17 @@
 .env
 *.log
 
+.gocache/
+.gomodcache/
+.gopath/
+.devdata/
+*.test
+/gateway
+/bot
+.gocache/
+.gomodcache/
+.gopath/
+.devdata/
+*.test
+/gateway
+/bot

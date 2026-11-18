@@ -1,0 +1,13 @@
+{
+ "id":"night_delivery", "title":"Night Delivery", "type":"partner", "min_players":2, "max_players":2, "min_level":1, "time_of_day":["night"], "roles":["driver","infiltrator"], "briefing_ms":200, "cleanup_ms":10000,
+ "zone":{"bounds":{"min":{"x":-10,"z":-10},"max":{"x":10,"z":10}},"spawn":{"x":0,"z":0},"speed":4},
+ "partner":{"match_wait_ms":30000,"revive_radius":1.5,"downed_timeout_ms":15000,"teamwork_radius":6,"teamwork_fraction":0.8,"bonus_xp":50,"bonus_coins":10},
+ "steps":[
+ {"id":"distract","title":"Distract the checkpoint guard","kind":"interact","dependencies":[],"roles":["driver"],"position":{"x":2,"z":0},"radius":1},
+ {"id":"infiltrate","title":"Infiltrate the depot (security trap)","kind":"interact","dependencies":["distract"],"roles":["infiltrator"],"position":{"x":2,"z":4},"radius":1,"support_step":"distract","down_on_complete":true},
+ {"id":"handoff","title":"Meet for the parcel handoff","kind":"interact","dependencies":["infiltrate"],"roles":["driver","infiltrator"],"position":{"x":2,"z":2},"radius":1.2,"both":true},
+ {"id":"deliver","title":"Drive the parcel to the night drop","kind":"reach","dependencies":["handoff"],"roles":["driver"],"position":{"x":6,"z":2},"radius":1}
+ ],
+ "rewards":{"xp":200,"coins":60,"item_drops":["solar_halo"]},
+ "fail_conditions":{"time_limit_ms":120000,"lobby_timeout_ms":60000,"disconnect_grace_ms":15000}
+}

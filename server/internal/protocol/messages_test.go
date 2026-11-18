@@ -11,6 +11,11 @@ func TestDecodeClient(t *testing.T) {
 		`{"version":1,"type":"input","move":{"x":1,"z":-1},"seq":1}`,
 		`{"version":1,"type":"input","move":{"x":0,"z":0},"seq":18446744073709551615}`,
 		`{"version":1,"type":"leave"}`,
+		`{"version":1,"type":"list_inventory"}`,
+		`{"version":1,"type":"equip","item_id":"canvas_cap"}`,
+		`{"version":1,"type":"unequip","slot":"head"}`,
+		`{"version":1,"type":"save_preset","preset_id":5,"name":"Street clothes"}`,
+		`{"version":1,"type":"load_preset","preset_id":1}`,
 	} {
 		if _, err := DecodeClient([]byte(raw)); err != nil {
 			t.Errorf("valid %s: %v", raw, err)
@@ -31,6 +36,16 @@ func TestDecodeClient(t *testing.T) {
 		`{"version":1,"type":"input","move":{"x":0,"z":0},"seq":1.5}`,
 		`{"version":1,"type":"input","move":{"x":0,"z":0},"seq":1,"position":{"x":9,"z":9}}`,
 		`{"version":1,"type":"leave"} {}`,
+		`{"version":1,"type":"list_inventory","player_id":"foreign"}`,
+		`{"version":1,"type":"equip","item_id":"canvas_cap","slot":"top"}`,
+		`{"version":1,"type":"equip","item_id":"canvas_cap","appearance_version":99}`,
+		`{"version":1,"type":"equip","item_id":null}`,
+		`{"version":1,"type":"unequip","slot":"head","item_id":null}`,
+		`{"version":1,"type":"save_preset","preset_id":6,"name":"Six"}`,
+		`{"version":1,"type":"save_preset","preset_id":1,"name":"One","outfit":{}}`,
+		`{"version":1,"type":"load_preset","preset_id":null}`,
+		`{"version":1,"type":"load_preset","preset_id":1.5}`,
+		`{"version":1,"type":"grant","item_id":"solar_halo"}`,
 	} {
 		if _, err := DecodeClient([]byte(raw)); err == nil {
 			t.Errorf("accepted %s", raw)

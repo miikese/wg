@@ -1,0 +1,5 @@
+.godot/
+exports/
+
+__pycache__/
+*.pyc

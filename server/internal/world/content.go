@@ -7,7 +7,9 @@ import (
 	"io"
 	"math"
 	"os"
+	"strings"
 
+	"github.com/project-mission/project-mission/server/internal/houses"
 	"github.com/project-mission/project-mission/server/internal/protocol"
 )
 
@@ -19,6 +21,7 @@ type Bounds struct {
 
 // ZoneConfig defines a zone entirely through content.
 type ZoneConfig struct {
+	ClothingStores []houses.Point  `json:"clothing_stores,omitempty"`
 	ID             string          `json:"id"`
 	Bounds         Bounds          `json:"bounds"`
 	Spawn          protocol.Vector `json:"spawn"`
@@ -74,11 +77,16 @@ func (c Content) Validate() error {
 				return fmt.Errorf("zone %q has invalid numeric content", z.ID)
 			}
 		}
-		if z.ID == "" || len(z.ID) > 64 || seen[z.ID] || z.Bounds.Min.X >= z.Bounds.Max.X || z.Bounds.Min.Z >= z.Bounds.Max.Z || z.Speed <= 0 || z.CellSize <= 0 || z.InterestRadius <= 0 || z.InterestRadius/z.CellSize > 16 || z.MaxPlayers < 1 || z.MaxPlayers > 10000 || !z.contains(z.Spawn) {
+		if strings.HasPrefix(z.ID, "house:") || z.ID == "" || len(z.ID) > 64 || seen[z.ID] || z.Bounds.Min.X >= z.Bounds.Max.X || z.Bounds.Min.Z >= z.Bounds.Max.Z || z.Speed <= 0 || z.CellSize <= 0 || z.InterestRadius <= 0 || z.InterestRadius/z.CellSize > 16 || z.MaxPlayers < 1 || z.MaxPlayers > 10000 || !z.contains(z.Spawn) {
 			return fmt.Errorf("invalid zone %q", z.ID)
 		}
 		if z.SnapshotHz < 1 || z.SnapshotHz > 20 || 20%z.SnapshotHz != 0 {
 			return fmt.Errorf("zone %q snapshot_hz must divide 20", z.ID)
+		}
+		for _, store := range z.ClothingStores {
+			if math.IsNaN(store.Radius) || math.IsInf(store.Radius, 0) || store.Radius <= 0 || store.Radius > 100 || !z.contains(store.Position) {
+				return fmt.Errorf("invalid clothing store in %q", z.ID)
+			}
 		}
 		seen[z.ID] = true
 	}

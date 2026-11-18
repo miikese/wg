@@ -1,0 +1,24 @@
+{
+  "id": "first_delivery",
+  "title": "First Delivery",
+  "type": "solo",
+  "min_players": 1,
+  "max_players": 1,
+  "min_level": 1,
+  "time_of_day": ["dawn", "day", "dusk", "night"],
+  "roles": ["runner"],
+  "briefing_ms": 500,
+  "cleanup_ms": 30000,
+  "zone": {
+    "bounds": {"min": {"x": -10, "z": -10}, "max": {"x": 10, "z": 10}},
+    "spawn": {"x": 0, "z": 0},
+    "speed": 4
+  },
+  "steps": [
+    {"id": "collect", "title": "Collect the parcel", "kind": "interact", "dependencies": [], "roles": ["runner"], "position": {"x": 2, "z": 0}, "radius": 0.75},
+    {"id": "deliver", "title": "Deliver the parcel", "kind": "interact", "dependencies": ["collect"], "roles": ["runner"], "position": {"x": 6, "z": 0}, "radius": 0.75},
+    {"id": "return", "title": "Return to dispatch", "kind": "reach", "dependencies": ["deliver"], "roles": ["runner"], "position": {"x": 0, "z": 0}, "radius": 0.75}
+  ],
+  "rewards": {"xp": 100, "coins": 25, "item_drops": ["solar_halo"]},
+  "fail_conditions": {"time_limit_ms": 120000, "lobby_timeout_ms": 30000, "disconnect_grace_ms": 30000}
+}

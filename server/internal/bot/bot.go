@@ -29,13 +29,16 @@ import (
 
 // Config controls the bot workload. Duration begins after every bot has joined.
 type Config struct {
-	Compression bool
-	URL         string
-	Zone        string
-	Count       int
-	Duration    time.Duration
-	Prefix      string
-	Password    string
+	// SkipGroupPerformanceCheck is for instrumented correctness runs; CLI load
+	// tests always enforce the production cadence and tick-work targets.
+	SkipGroupPerformanceCheck bool
+	Compression               bool
+	URL                       string
+	Zone                      string
+	Count                     int
+	Duration                  time.Duration
+	Prefix                    string
+	Password                  string
 }
 
 // Report records cadence, acknowledgments, and cross-client clock consistency.
@@ -57,6 +60,7 @@ type Report struct {
 }
 
 type client struct {
+	token        string
 	conn         *websocket.Conn
 	self         string
 	tick         uint64
@@ -163,7 +167,7 @@ func provision(ctx context.Context, cfg Config, httpClient *http.Client, index i
 		return nil, err
 	}
 	conn.SetReadLimit(1 << 20)
-	c := &client{conn: conn, self: character.ID}
+	c := &client{conn: conn, self: character.ID, token: pair.AccessToken}
 	successful := false
 	defer func() {
 		if !successful {
@@ -208,6 +212,7 @@ func read(ctx context.Context, conn *websocket.Conn) (protocol.ServerMessage, er
 		return protocol.ServerMessage{}, err
 	}
 	var metadata struct {
+		Mission    json.RawMessage     `json:"mission"`
 		Version    int                 `json:"version"`
 		Type       string              `json:"type"`
 		SnapshotHz int                 `json:"snapshot_hz"`
@@ -224,7 +229,7 @@ func read(ctx context.Context, conn *websocket.Conn) (protocol.ServerMessage, er
 	if err := json.Unmarshal(raw, &metadata); err != nil {
 		return protocol.ServerMessage{}, err
 	}
-	m := protocol.ServerMessage{Version: metadata.Version, Type: metadata.Type, SelfID: metadata.SelfID, SnapshotHz: metadata.SnapshotHz, Tick: metadata.Tick, LastSeq: metadata.LastSeq, Time: metadata.Time, Event: metadata.Event, Error: metadata.Error}
+	m := protocol.ServerMessage{Mission: metadata.Mission, Version: metadata.Version, Type: metadata.Type, SelfID: metadata.SelfID, SnapshotHz: metadata.SnapshotHz, Tick: metadata.Tick, LastSeq: metadata.LastSeq, Time: metadata.Time, Event: metadata.Event, Error: metadata.Error}
 	if m.Version != protocol.Version {
 		return m, fmt.Errorf("unsupported server version")
 	}
@@ -236,7 +241,8 @@ func write(ctx context.Context, conn *websocket.Conn, m protocol.ClientMessage) 
 	if err != nil {
 		return err
 	}
-	writeCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	// A loaded gateway can delay the reader's WebSocket control-frame write lock.
+	writeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	return conn.Write(writeCtx, websocket.MessageText, raw)
 }
@@ -269,6 +275,8 @@ func consume(ctx context.Context, c *client, o *observations, count *atomic.Bool
 					c.acknowledged = true
 				}
 			}
+		case "house":
+			// Home metadata and invitations do not change a roaming bot’s zone or clock.
 		case "world_time", "time_event":
 			if err := o.clock(m); err != nil {
 				return err
@@ -307,30 +315,10 @@ func wander(ctx context.Context, c *client, index int) error {
 
 // Run creates N accounts/characters and verifies a simultaneous wandering workload.
 func Run(ctx context.Context, cfg Config, logger *slog.Logger) (Report, error) {
-	parsed, err := url.Parse(cfg.URL)
-	if err != nil || parsed.Host == "" || !(parsed.Scheme == "http" || parsed.Scheme == "https") || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.User != nil {
-		return Report{}, fmt.Errorf("BOT_URL must be an HTTP(S) gateway URL")
-	}
-	if cfg.Count < 1 || cfg.Count > 10000 || cfg.Duration < 6*time.Second || cfg.Zone == "" {
-		return Report{}, fmt.Errorf("bot count must be 1–10000, duration >=6s, and zone nonempty")
-	}
-	if cfg.Prefix == "" {
-		cfg.Prefix = fmt.Sprintf("bot%x", time.Now().UnixMilli())
-	}
-	if len(cfg.Prefix) > 16 {
-		return Report{}, fmt.Errorf("BOT_PREFIX must be at most 16 ASCII letters/digits/underscores")
-	}
-	for _, r := range cfg.Prefix {
-		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_') {
-			return Report{}, fmt.Errorf("invalid BOT_PREFIX")
-		}
-	}
-	if cfg.Password == "" {
-		secret := make([]byte, 24)
-		if _, err := rand.Read(secret); err != nil {
-			return Report{}, err
-		}
-		cfg.Password = base64.RawURLEncoding.EncodeToString(secret)
+	var err error
+	cfg, err = prepareConfig(cfg)
+	if err != nil {
+		return Report{}, err
 	}
 	clients := make([]*client, cfg.Count)
 	defer func() {
@@ -445,4 +433,33 @@ func (r *Report) assess(duration time.Duration) error {
 		return fmt.Errorf("load failed connection stability, input acknowledgments, or world time consistency")
 	}
 	return nil
+}
+
+func prepareConfig(cfg Config) (Config, error) {
+	parsed, err := url.Parse(cfg.URL)
+	if err != nil || parsed.Host == "" || !(parsed.Scheme == "http" || parsed.Scheme == "https") || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.User != nil {
+		return Config{}, fmt.Errorf("BOT_URL must be an HTTP(S) gateway URL")
+	}
+	if cfg.Count < 1 || cfg.Count > 10000 || cfg.Duration < 6*time.Second || cfg.Zone == "" {
+		return Config{}, fmt.Errorf("bot count must be 1–10000, duration >=6s, and zone nonempty")
+	}
+	if cfg.Prefix == "" {
+		cfg.Prefix = fmt.Sprintf("bot%x", time.Now().UnixMilli())
+	}
+	if len(cfg.Prefix) > 16 {
+		return Config{}, fmt.Errorf("BOT_PREFIX must be at most 16 ASCII letters/digits/underscores")
+	}
+	for _, r := range cfg.Prefix {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_') {
+			return Config{}, fmt.Errorf("invalid BOT_PREFIX")
+		}
+	}
+	if cfg.Password == "" {
+		secret := make([]byte, 24)
+		if _, err := rand.Read(secret); err != nil {
+			return Config{}, err
+		}
+		cfg.Password = base64.RawURLEncoding.EncodeToString(secret)
+	}
+	return cfg, nil
 }

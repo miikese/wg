@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -22,6 +23,16 @@ const (
 
 // Config contains all process configuration. Values are immutable after startup.
 type Config struct {
+	TrustedProxyCIDRs   []netip.Prefix
+	APIRateLimit        int
+	APIRateWindow       time.Duration
+	WSMaxConnections    int
+	WSMaxPerPlayer      int
+	SocialContentPath   string
+	MissionsContentDir  string
+	MissionMaxInstances int
+	HousesContentDir    string
+	ItemsContentPath    string
 	WorldContentPath    string
 	WorldDayLength      time.Duration
 	WorldEpoch          time.Time
@@ -47,19 +58,56 @@ type Config struct {
 // Load reads configuration from the environment and returns a validated value.
 func Load() (Config, error) {
 	cfg := Config{
-		JWTSecret:        os.Getenv("JWT_SECRET"),
-		WorldContentPath: envOrDefault("WORLD_CONTENT_PATH", "content/world.json"),
-		Environment:      envOrDefault("APP_ENV", "development"),
-		HTTPAddr:         envOrDefault("HTTP_ADDR", defaultHTTPAddr),
-		DatabaseURL:      envOrDefault("DATABASE_URL", defaultDatabaseURL),
-		RedisAddr:        envOrDefault("REDIS_ADDR", defaultRedisAddr),
-		RedisPassword:    os.Getenv("REDIS_PASSWORD"),
-		LogLevel:         slog.LevelInfo,
-		ShutdownTimeout:  defaultShutdownTimeout,
-		ReadinessTimeout: defaultReadinessTimeout,
+		SocialContentPath:  envOrDefault("SOCIAL_CONTENT_PATH", "content/social.json"),
+		MissionsContentDir: envOrDefault("MISSIONS_CONTENT_DIR", "content/missions"),
+		HousesContentDir:   envOrDefault("HOUSES_CONTENT_DIR", "content/houses"),
+		ItemsContentPath:   envOrDefault("ITEMS_CONTENT_PATH", "content/items.json"),
+		JWTSecret:          os.Getenv("JWT_SECRET"),
+		WorldContentPath:   envOrDefault("WORLD_CONTENT_PATH", "content/world.json"),
+		Environment:        envOrDefault("APP_ENV", "development"),
+		HTTPAddr:           envOrDefault("HTTP_ADDR", defaultHTTPAddr),
+		DatabaseURL:        envOrDefault("DATABASE_URL", defaultDatabaseURL),
+		RedisAddr:          envOrDefault("REDIS_ADDR", defaultRedisAddr),
+		RedisPassword:      os.Getenv("REDIS_PASSWORD"),
+		LogLevel:           slog.LevelInfo,
+		ShutdownTimeout:    defaultShutdownTimeout,
+		ReadinessTimeout:   defaultReadinessTimeout,
 	}
 
 	var err error
+	if cfg.APIRateLimit, err = intEnv("API_RATE_LIMIT", 300); err != nil {
+		return Config{}, err
+	}
+	if cfg.APIRateWindow, err = durationEnv("API_RATE_WINDOW", time.Minute); err != nil {
+		return Config{}, err
+	}
+	if cfg.WSMaxConnections, err = intEnv("WS_MAX_CONNECTIONS", 1024); err != nil {
+		return Config{}, err
+	}
+	if cfg.WSMaxPerPlayer, err = intEnv("WS_MAX_PER_PLAYER", 2); err != nil {
+		return Config{}, err
+	}
+	if cfg.APIRateLimit < 1 || cfg.APIRateLimit > 1000000 || cfg.APIRateWindow < time.Millisecond || cfg.APIRateWindow > 24*time.Hour || cfg.WSMaxConnections < 1 || cfg.WSMaxConnections > 100000 || cfg.WSMaxPerPlayer < 1 || cfg.WSMaxPerPlayer > cfg.WSMaxConnections {
+		return Config{}, fmt.Errorf("invalid API rate or WebSocket connection limits")
+	}
+	if raw := strings.TrimSpace(os.Getenv("TRUSTED_PROXY_CIDRS")); raw != "" {
+		for _, value := range strings.Split(raw, ",") {
+			prefix, err := netip.ParsePrefix(strings.TrimSpace(value))
+			if err != nil || prefix.Bits() == 0 || prefix.Addr().Is4In6() {
+				return Config{}, fmt.Errorf("TRUSTED_PROXY_CIDRS requires explicit IPv4/IPv6 CIDRs, excluding /0")
+			}
+			cfg.TrustedProxyCIDRs = append(cfg.TrustedProxyCIDRs, prefix.Masked())
+		}
+	}
+	if strings.TrimSpace(cfg.SocialContentPath) == "" {
+		return Config{}, fmt.Errorf("SOCIAL_CONTENT_PATH must not be empty")
+	}
+	if cfg.MissionMaxInstances, err = intEnv("MISSION_MAX_INSTANCES", 256); err != nil {
+		return Config{}, err
+	}
+	if cfg.MissionMaxInstances < 1 || cfg.MissionMaxInstances > 10000 || strings.TrimSpace(cfg.MissionsContentDir) == "" {
+		return Config{}, fmt.Errorf("MISSIONS_CONTENT_DIR must be nonempty and MISSION_MAX_INSTANCES must be 1–10000")
+	}
 	if cfg.DevEmbeddedDeps, err = boolEnv("DEV_EMBEDDED_DEPS", false); err != nil {
 		return Config{}, err
 	}
@@ -78,6 +126,12 @@ func Load() (Config, error) {
 
 	if strings.TrimSpace(cfg.Environment) == "" {
 		return Config{}, fmt.Errorf("APP_ENV must not be empty")
+	}
+	if strings.TrimSpace(cfg.HousesContentDir) == "" {
+		return Config{}, fmt.Errorf("HOUSES_CONTENT_DIR must not be empty")
+	}
+	if strings.TrimSpace(cfg.ItemsContentPath) == "" {
+		return Config{}, fmt.Errorf("ITEMS_CONTENT_PATH must not be empty")
 	}
 	if cfg.DevEmbeddedDeps && cfg.Environment != "development" {
 		return Config{}, fmt.Errorf("DEV_EMBEDDED_DEPS requires APP_ENV=development")
