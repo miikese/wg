@@ -3212,9 +3212,13 @@ class GLTFParser {
 
 			sourceURI = parser.getDependency( 'bufferView', sourceDef.bufferView ).then( function ( bufferView ) {
 
-				isObjectURL = true;
-				const blob = new Blob( [ bufferView ], { type: sourceDef.mimeType } );
-				sourceURI = URL.createObjectURL( blob );
+				// Local adaptation: embedded data images work with the gateway CSP.
+				const bytes = new Uint8Array( bufferView );
+				let binary = '';
+				for ( let offset = 0; offset < bytes.length; offset += 8192 ) {
+					binary += String.fromCharCode( ...bytes.subarray( offset, offset + 8192 ) );
+				}
+				sourceURI = 'data:' + sourceDef.mimeType + ';base64,' + btoa( binary );
 				return sourceURI;
 
 			} );

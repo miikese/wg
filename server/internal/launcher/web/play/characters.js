@@ -28,7 +28,7 @@ function disposeLoaded(root) {const geometries=new Set(),materials=new Set(),tex
 export class CharacterLibrary {
   constructor({loadAssets=true}={}) {
     this.loadAssets=loadAssets;this.geometries=new Map();this.materials=new Map();this.requests=new Map();this.rigs=new Set();this.closed=false;
-    this.outline=new THREE.MeshBasicMaterial({color:'#172039',side:THREE.BackSide});this.loader=new GLTFLoader();
+    this.outline=new THREE.MeshBasicMaterial({color:'#172039',side:THREE.BackSide});this.loader=new GLTFLoader();this.loader.register(parser=>{parser.textureLoader=new THREE.TextureLoader(parser.options.manager);return {name:'MISSION_EMBEDDED_TEXTURES'};});
     // External resources inside GLBs are deliberately rejected; assets are self-contained.
     this.loader.manager.setURLModifier(url=>url.startsWith('blob:')||url.startsWith('data:')?url:(url.startsWith(new URL('./assets/characters/',import.meta.url).href)?url:'data:application/octet-stream;base64,'));
   }
@@ -159,5 +159,5 @@ export class CharacterPreview {
     this.canvas=canvas;this.library=library;this.rig=library.create(appearance,metadata,'preview');this.scene=new THREE.Scene();this.scene.background=new THREE.Color('#213154');this.scene.add(this.rig.root,new THREE.HemisphereLight('#ffffff','#384164',2.5));const light=new THREE.DirectionalLight('#fff0d2',2);light.position.set(3,5,4);this.scene.add(light);this.camera=new THREE.PerspectiveCamera(38,1,.1,30);this.camera.position.set(0,1.7,5.8);this.camera.lookAt(0,1.3,0);this.webgl=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'low-power'});this.webgl.outputColorSpace=THREE.SRGBColorSpace;this.last=0;this.yaw=Math.PI;this.closed=false;
   }
   draw(now) {if(this.closed||now-this.last<1000/30)return;const dt=Math.min(.1,(now-this.last)/1000);this.last=now;const rect=this.canvas.getBoundingClientRect();if(!rect.width)return;this.webgl.setPixelRatio(Math.min(devicePixelRatio||1,1.5));this.webgl.setSize(rect.width,rect.height,false);this.camera.aspect=rect.width/rect.height;this.camera.updateProjectionMatrix();this.yaw+=dt*.5;this.rig.update(dt,0,this.yaw,now);this.webgl.render(this.scene,this.camera);this.canvas.dataset.previewFrames=String((Number(this.canvas.dataset.previewFrames)||0)+1);this.canvas.dataset.triangles=String(triangleCount(this.rig.root));}
-  dispose(){this.closed=true;this.rig.dispose();this.webgl.dispose();}
+  dispose(){this.closed=true;this.rig.dispose();this.webgl.dispose();this.webgl.forceContextLoss();}
 }
