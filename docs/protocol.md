@@ -529,6 +529,17 @@ it never echoes the bearer credential. Native clients continue using the existin
 Authorization header without offered subprotocols. Use HTTPS/WSS in deployment.
 All existing gameplay frame shapes and server authority remain unchanged.
 
+The browser's **Play as guest** button performs normal registration and login
+with a cryptographically generated `guest-<random>@guest.invalid` email and
+64-character random password, then creates a random `Guest_<random>` character.
+Players supply no credentials or name. This is a guest entry UI, using the same
+authenticated accounts, quotas, starter inventory and server-owned homes as
+regular play; there is no anonymous endpoint or authentication bypass. Credentials
+are discarded after setup and tokens stay in memory. Reload/logout ends access
+to that guest's progress; database records persist. Failed/cancelled setup revokes
+an issued token family on a best-effort basis. Production HTTPS (or localhost)
+provides the Web Crypto API; no protocol message shape/version changes.
+
 ### `GET /api/v1/play/content`
 
 Requires `Authorization: Bearer <access JWT>` and no query parameters. Returns

@@ -1,6 +1,7 @@
 import {WorldModel, inCircle, colorFor, distance} from './model.js';
 import {CharacterPreview} from './characters.js';
 import {Renderer} from './render.js';
+import {createGuest} from './guest.js';
 
 const $=id=>document.getElementById(id);
 const keys=new Set();
@@ -51,11 +52,20 @@ function openPanel(kind,title) {wardrobePreview?.dispose();wardrobePreview=null;
 function closePanel() {wardrobePreview?.dispose();wardrobePreview=null;panelKind='';$('panel').hidden=true;keys.clear();$('world').focus();}
 
 function accountMode(value){register=value;$('account-title').textContent=register?'Create your account':'Welcome back';$('account-submit').textContent=register?'Create account':'Log in';$('account-toggle').textContent=register?'Already registered? Log in':'New here? Create an account';$('password').autocomplete=register?'new-password':'current-password';}
+function accountBusy(value){for(const id of ['guest-play','account-submit','account-toggle'])$(id).disabled=value;}
+$('guest-play').onclick=()=>guard(async()=>{
+  if($('guest-play').disabled)return;
+  accountBusy(true);const epoch=++sessionEpoch;
+  try{connection('Creating guest…');const guest=await createGuest(request,()=>epoch===sessionEpoch);adopt(guest.pair);await enter(guest.character);}
+  catch(e){if(epoch===sessionEpoch&&tokens&&!renderer){try{await loadCharacters();}catch{endSession();}}throw e;}
+  finally{accountBusy(false);if(!tokens)connection('Offline');}
+});
 $('account-toggle').onclick=()=>accountMode(!register);
 $('account-form').onsubmit=e=>{e.preventDefault();guard(async()=>{
+  if($('account-submit').disabled)return;
   const password=$('password').value,email=$('email').value.trim();const bytes=new TextEncoder().encode(password).length;if(bytes<12||bytes>128)throw new Error('Password must contain 12–128 bytes.');
-  $('account-submit').disabled=true;const epoch=++sessionEpoch;
-  try{connection(register?'Creating account…':'Logging in…');if(register){await request('/api/v1/auth/register',{email,password});accountMode(false);}const pair=await request('/api/v1/auth/login',{email,password});if(epoch!==sessionEpoch)return;adopt(pair);$('password').value='';$('logout').hidden=false;await loadCharacters();}finally{$('account-submit').disabled=false;connection(tokens?'Choose a character':'Offline');}
+  accountBusy(true);const epoch=++sessionEpoch;
+  try{connection(register?'Creating account…':'Logging in…');if(register){await request('/api/v1/auth/register',{email,password});accountMode(false);}const pair=await request('/api/v1/auth/login',{email,password});if(epoch!==sessionEpoch)return;adopt(pair);$('password').value='';$('logout').hidden=false;await loadCharacters();}finally{accountBusy(false);connection(tokens?'Choose a character':'Offline');}
 });};
 async function loadCharacters() {
   const epoch=sessionEpoch,data=await api('/api/v1/characters');if(epoch!==sessionEpoch)return;screen('characters');$('character-list').replaceChildren();$('character-form').hidden=data.characters.length!==0;
