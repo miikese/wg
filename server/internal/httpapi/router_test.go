@@ -16,7 +16,7 @@ func TestHealthRoutes(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
-	for _, path := range []string{"/", "/api/status", "/healthz", "/readyz", "/assets/styles.css"} {
+	for _, path := range []string{"/", "/play", "/play/assets/app.js", "/play/assets/model.js", "/api/status", "/healthz", "/readyz", "/assets/styles.css"} {
 		recorder := httptest.NewRecorder()
 		router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
 		if recorder.Code != http.StatusOK {

@@ -35,7 +35,8 @@ func TestProductionGatewayPrivateProbesAndProxyQuotas(t *testing.T) {
 		"API_RATE_LIMIT": "2", "API_RATE_WINDOW": "1m", "AUTH_RATE_LIMIT": "10",
 		"WORLD_CONTENT_PATH": "../../../content/world.json", "ITEMS_CONTENT_PATH": "../../../content/items.json",
 		"HOUSES_CONTENT_DIR": "../../../content/houses", "MISSIONS_CONTENT_DIR": "../../../content/missions",
-		"SOCIAL_CONTENT_PATH": "../../../content/social.json",
+		"SOCIAL_CONTENT_PATH":      "../../../content/social.json",
+		"BROWSER_HUB_CONTENT_PATH": "../../../content/client_hub.json",
 	} {
 		t.Setenv(key, value)
 	}
@@ -94,6 +95,9 @@ func TestProductionGatewayPrivateProbesAndProxyQuotas(t *testing.T) {
 		return string(raw)
 	}
 	request("/metrics", "", 200)
+	if !strings.Contains(request("/play", "", 200), "id=\"world\"") {
+		t.Fatal("production gateway does not serve the browser client")
+	}
 	request("/debug/world", "", 404)
 	request("/api/v1/characters", "", 400)
 	request("/api/v1/characters", "203.0.113.1", 401)

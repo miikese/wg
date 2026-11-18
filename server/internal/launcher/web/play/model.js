@@ -1,0 +1,93 @@
+export const STEP = 0.05;
+export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+export const inCircle = (p, circle) => !!circle && distance(p, circle.position) <= circle.radius;
+export function direction(x, z) { const length = Math.hypot(x, z); return length > 1 ? {x: x / length, z: z / length} : {x, z}; }
+export function advance(p, move, zone) {
+  const m = direction(move.x, move.z);
+  return {x: Math.max(zone.bounds.min.x, Math.min(zone.bounds.max.x, p.x + m.x * zone.speed * STEP)), z: Math.max(zone.bounds.min.z, Math.min(zone.bounds.max.z, p.z + m.z * zone.speed * STEP))};
+}
+export function colorFor(key, fallback = '#7fcab9') {
+  if (!key) return fallback;
+  let hash = 0;
+  for (const c of key) hash = (hash * 31 + c.charCodeAt(0)) | 0;
+  return `hsl(${(hash >>> 0) % 360} 52% 62%)`;
+}
+export function clockAt(time, sampledAt, now, thresholds) {
+  if (!time || !thresholds) return {fraction: 0.5, phase: 'day', day: 0, label: 'Synchronizing…'};
+  const progress = time.fraction + Math.max(0, now - sampledAt) / time.day_length_ms;
+  const fraction = progress % 1;
+  const phase = fraction < thresholds.dawn || fraction >= thresholds.night ? 'night' : fraction < thresholds.day ? 'dawn' : fraction < thresholds.dusk ? 'day' : 'dusk';
+  const minutes = Math.floor(fraction * 1440);
+  return {fraction, phase, day: time.day + Math.floor(progress), label: `${String(Math.floor(minutes / 60)).padStart(2,'0')}:${String(minutes % 60).padStart(2,'0')} · ${phase}`};
+}
+export function objectiveGraph(state, definition) {
+  return (state.objectives || []).map(o => ({...(definition?.steps || []).find(s => s.id === o.id), ...o}));
+}
+export class WorldModel {
+  constructor(content, now = () => performance.now()) {
+    this.content = content; this.now = now; this.entities = new Map(); this.selfID = ''; this.zoneID = ''; this.seq = 0; this.pending = []; this.position = {x:0,z:0}; this.mission = null; this.zone = content.world.zones[0]; this.tick = -1; this.time = null; this.timeAt = 0; this.updatedAt = 0;
+  }
+  disconnect() { this.pending = []; this.entities.clear(); this.seq = 0; this.tick = -1; this.zoneID = ''; this.mission = null; }
+  observeTime(time) { if (time) { this.time = time; this.timeAt = this.now(); } }
+  clock() { return clockAt(this.time, this.timeAt, this.now(), this.content.world.clock); }
+  sample(e) {
+    const previous = this.entities.get(e.id);
+    const at = this.now();
+    const entity = {...previous, ...e};
+    if (previous && (e.appearance_version || 0) < (previous.appearance_version || 0)) {
+      entity.appearance = previous.appearance; entity.appearance_version = previous.appearance_version;
+    } else if (e.appearance === undefined) entity.appearance = previous?.appearance || {};
+    entity.samples = [...(previous?.samples || []), {at, position: {...e.position}}].slice(-12);
+    this.entities.set(e.id, entity);
+  }
+  snapshot(m, house) {
+    const transfer = this.zoneID && this.zoneID !== m.zone_id;
+    this.entities.clear(); this.pending = []; this.mission = null; this.zoneID = m.zone_id; this.selfID = m.self_id; this.tick = m.tick; this.seq = transfer ? Math.max(this.seq, m.last_seq) : m.last_seq;
+    this.zone = m.zone_id.startsWith('house:') && house ? {bounds:{min:house.layout.min,max:house.layout.max},speed:house.layout.speed} : this.content.world.zones.find(z => z.id === m.zone_id) || this.content.world.zones[0];
+    for (const e of m.entities || []) this.sample(e);
+    const self = this.entities.get(this.selfID);
+    if (self) this.position = {...self.position};
+    this.updatedAt = this.now();
+  }
+  reconcile(position, ack) {
+    this.pending = this.pending.filter(p => p.seq > ack);
+    this.seq = Math.max(this.seq, ack);
+    this.position = this.pending.reduce((p, input) => advance(p, input.move, this.zone), {...position});
+    this.updatedAt = this.now();
+  }
+  delta(m) {
+    if (m.zone_id !== this.zoneID || m.tick < this.tick || this.mission) return;
+    this.tick = m.tick;
+    for (const id of m.removed || []) this.entities.delete(id);
+    for (const e of [...(m.added || []), ...(m.updated || [])]) this.sample(e);
+    const self = this.entities.get(this.selfID);
+    if (self) this.reconcile(self.position, m.last_seq);
+  }
+  missionState(state, definition) {
+    const changed = this.mission?.run_id !== state.run_id;
+    if (changed) { this.entities.clear(); this.pending = []; this.seq = state.last_seq; }
+    this.mission = {...state, objectives:objectiveGraph(state, definition)}; this.zone = state.zone; this.zoneID = `mission:${state.run_id}`;
+    this.observeTime(state.time);
+    for (const p of state.participants || []) this.sample({id:p.character_id,name:p.npc?'NPC partner':p.role,position:p.position,appearance:this.entities.get(p.character_id)?.appearance || {}});
+    const movable = state.lifecycle === 'running' && !(state.participants || []).find(p => p.character_id === this.selfID)?.downed && !(state.objectives || []).every(o => o.state === 'complete');
+    if (!movable) this.pending = [];
+    this.reconcile(state.position, state.last_seq);
+  }
+  canMove() { return this.zoneID && (!this.mission || this.mission.lifecycle === 'running' && !this.mission.participants?.find(p => p.character_id === this.selfID)?.downed && !this.mission.objectives.every(o => o.state === 'complete')); }
+  input(move) {
+    if (!this.canMove() || this.pending.length >= 8 || this.now() - this.updatedAt > 1000) return null;
+    const input = {version:1,type:'input',move:direction(move.x,move.z),seq:++this.seq};
+    this.pending.push(input); this.position = advance(this.position, input.move, this.zone); return input;
+  }
+  renderPosition(e, delay = 200) {
+    if (e.id === this.selfID) return this.position;
+    const samples = e.samples || []; if (!samples.length) return e.position;
+    const target = this.now() - delay;
+    if (target <= samples[0].at) return samples[0].position;
+    for (let i=1;i<samples.length;i++) {
+      const a = samples[i-1], b = samples[i];
+      if (target <= b.at) { const t=(target-a.at)/Math.max(1,b.at-a.at); return {x:a.position.x+(b.position.x-a.position.x)*t,z:a.position.z+(b.position.z-a.position.z)*t}; }
+    }
+    return samples.at(-1).position;
+  }
+}

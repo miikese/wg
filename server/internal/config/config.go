@@ -23,55 +23,57 @@ const (
 
 // Config contains all process configuration. Values are immutable after startup.
 type Config struct {
-	TrustedProxyCIDRs   []netip.Prefix
-	APIRateLimit        int
-	APIRateWindow       time.Duration
-	WSMaxConnections    int
-	WSMaxPerPlayer      int
-	SocialContentPath   string
-	MissionsContentDir  string
-	MissionMaxInstances int
-	HousesContentDir    string
-	ItemsContentPath    string
-	WorldContentPath    string
-	WorldDayLength      time.Duration
-	WorldEpoch          time.Time
-	EphemeralJWTSecret  bool
-	JWTSecret           string
-	AccessTokenTTL      time.Duration
-	RefreshTokenTTL     time.Duration
-	AuthRateLimit       int
-	AuthRateWindow      time.Duration
-	AuthPasswordWorkers int
-	Environment         string
-	DevEmbeddedDeps     bool
-	HTTPAddr            string
-	DatabaseURL         string
-	RedisAddr           string
-	RedisPassword       string
-	RedisDB             int
-	LogLevel            slog.Level
-	ShutdownTimeout     time.Duration
-	ReadinessTimeout    time.Duration
+	TrustedProxyCIDRs     []netip.Prefix
+	APIRateLimit          int
+	APIRateWindow         time.Duration
+	WSMaxConnections      int
+	WSMaxPerPlayer        int
+	SocialContentPath     string
+	MissionsContentDir    string
+	MissionMaxInstances   int
+	HousesContentDir      string
+	ItemsContentPath      string
+	WorldContentPath      string
+	BrowserHubContentPath string
+	WorldDayLength        time.Duration
+	WorldEpoch            time.Time
+	EphemeralJWTSecret    bool
+	JWTSecret             string
+	AccessTokenTTL        time.Duration
+	RefreshTokenTTL       time.Duration
+	AuthRateLimit         int
+	AuthRateWindow        time.Duration
+	AuthPasswordWorkers   int
+	Environment           string
+	DevEmbeddedDeps       bool
+	HTTPAddr              string
+	DatabaseURL           string
+	RedisAddr             string
+	RedisPassword         string
+	RedisDB               int
+	LogLevel              slog.Level
+	ShutdownTimeout       time.Duration
+	ReadinessTimeout      time.Duration
 }
 
 // Load reads configuration from the environment and returns a validated value.
 func Load() (Config, error) {
 	cfg := Config{
-		SocialContentPath:  envOrDefault("SOCIAL_CONTENT_PATH", "content/social.json"),
-		MissionsContentDir: envOrDefault("MISSIONS_CONTENT_DIR", "content/missions"),
-		HousesContentDir:   envOrDefault("HOUSES_CONTENT_DIR", "content/houses"),
-		ItemsContentPath:   envOrDefault("ITEMS_CONTENT_PATH", "content/items.json"),
-		JWTSecret:          os.Getenv("JWT_SECRET"),
-		WorldContentPath:   envOrDefault("WORLD_CONTENT_PATH", "content/world.json"),
-		Environment:        envOrDefault("APP_ENV", "development"),
-		HTTPAddr:           envOrDefault("HTTP_ADDR", defaultHTTPAddr),
-		DatabaseURL:        envOrDefault("DATABASE_URL", defaultDatabaseURL),
-		RedisAddr:          envOrDefault("REDIS_ADDR", defaultRedisAddr),
-		RedisPassword:      os.Getenv("REDIS_PASSWORD"),
-		LogLevel:           slog.LevelInfo,
-		ShutdownTimeout:    defaultShutdownTimeout,
-		ReadinessTimeout:   defaultReadinessTimeout,
+		SocialContentPath:     envOrDefault("SOCIAL_CONTENT_PATH", "content/social.json"),
+		MissionsContentDir:    envOrDefault("MISSIONS_CONTENT_DIR", "content/missions"),
+		HousesContentDir:      envOrDefault("HOUSES_CONTENT_DIR", "content/houses"),
+		ItemsContentPath:      envOrDefault("ITEMS_CONTENT_PATH", "content/items.json"),
+		JWTSecret:             os.Getenv("JWT_SECRET"),
+		WorldContentPath:      envOrDefault("WORLD_CONTENT_PATH", "content/world.json"),
+		BrowserHubContentPath: envOrDefault("BROWSER_HUB_CONTENT_PATH", "content/client_hub.json"),
+		Environment:           envOrDefault("APP_ENV", "development"),
+		HTTPAddr:              envOrDefault("HTTP_ADDR", defaultHTTPAddr),
+		DatabaseURL:           envOrDefault("DATABASE_URL", defaultDatabaseURL),
+		RedisAddr:             envOrDefault("REDIS_ADDR", defaultRedisAddr),
+		RedisPassword:         os.Getenv("REDIS_PASSWORD"),
+		LogLevel:              slog.LevelInfo,
+		ShutdownTimeout:       defaultShutdownTimeout,
+		ReadinessTimeout:      defaultReadinessTimeout,
 	}
 
 	var err error
@@ -195,6 +197,9 @@ func Load() (Config, error) {
 	}
 	if strings.TrimSpace(cfg.WorldContentPath) == "" {
 		return Config{}, fmt.Errorf("WORLD_CONTENT_PATH must not be empty")
+	}
+	if strings.TrimSpace(cfg.BrowserHubContentPath) == "" {
+		return Config{}, fmt.Errorf("BROWSER_HUB_CONTENT_PATH must not be empty")
 	}
 	return cfg, nil
 }

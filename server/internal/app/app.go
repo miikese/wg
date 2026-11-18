@@ -17,6 +17,7 @@ import (
 	"github.com/project-mission/project-mission/server/internal/health"
 	"github.com/project-mission/project-mission/server/internal/houses"
 	"github.com/project-mission/project-mission/server/internal/httpapi"
+	"github.com/project-mission/project-mission/server/internal/launcher"
 	"github.com/project-mission/project-mission/server/internal/missions"
 	"github.com/project-mission/project-mission/server/internal/observability"
 	"github.com/project-mission/project-mission/server/internal/realtime"
@@ -111,6 +112,10 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	playContent, err := launcher.NewContentHandler(cfg.BrowserHubContentPath, content, missionContent, tokens)
+	if err != nil {
+		return err
+	}
 	realtimeHandler := realtime.NewMissionHandler(ctx, realtimeWorld, tokens, accounts, logger, wardrobes, homes, missionManager)
 	realtimeHandler.WithLimits(cfg.WSMaxConnections, cfg.WSMaxPerPlayer)
 	realtimeHandler.WithMetrics(metrics)
@@ -126,7 +131,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	healthHandler := health.NewHandler(resources.HealthChecks(), cfg.ReadinessTimeout)
 	statusHandler := statusapi.NewHandler(healthHandler, buildinfo.Version, cfg.Environment, time.Now())
 	metrics.WithDependencies(healthHandler.Dependencies)
-	mux := httpapi.NewMux(healthHandler, statusHandler, accountHandler, realtimeHandler, debugworld.NewHandler(cfg.Environment, realtimeWorld), metrics)
+	mux := httpapi.NewMux(healthHandler, statusHandler, accountHandler, realtimeHandler, playContent, debugworld.NewHandler(cfg.Environment, realtimeWorld), metrics)
 	secured := httpapi.Security(mux, cfg.TrustedProxyCIDRs, auth.NewLimiter(resources.Redis, cfg.APIRateLimit, cfg.APIRateWindow))
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,

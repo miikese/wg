@@ -254,7 +254,7 @@ All four authentication routes share a Redis-backed limit per direct connection 
 
 ## Realtime world (Phase 2)
 
-`GET /api/v1/ws` upgrades to WebSocket using `Authorization: Bearer <access JWT>`. Refresh tokens and tokens in URLs are rejected. The account must already own a character; its identity comes from the database. Browser clients will need an authenticated header-capable transport; a browser authentication handshake is outside this phase. Origin-bearing requests must match the gateway origin. Connections close at access-token expiry; reconnect with a refreshed access token.
+`GET /api/v1/ws` upgrades to WebSocket using `Authorization: Bearer <access JWT>` for native clients, or the Phase 11 browser subprotocol handshake below. Refresh tokens and tokens in URLs are rejected. The account must already own a character; its identity comes from the database. Origin-bearing requests must match the gateway origin. Connections close at access-token expiry; reconnect with a refreshed access token.
 
 All frames are UTF-8 JSON text with `version: 1` and `type`. Send only the fields shown below. Unknown fields, invalid types, trailing JSON, and unsupported versions are rejected. Movement uses horizontal `x`/`z`; entity IDs are character IDs. No client position, speed, identity, progression, or reward is accepted.
 
@@ -490,3 +490,57 @@ WebSocket admission additionally caps global sockets at `WS_MAX_CONNECTIONS`
 The existing frame token bucket, join deadline, JWT expiry, and fixed-tick movement
 rules remain in effect. `/metrics` is an operational Prometheus scrape, described
 in `docs/operations.md`; it contains no gameplay protocol messages or client state.
+
+## Browser playtest (Phase 11, additive version 1)
+
+`GET /play` serves the embedded HTML client; its dependency-free CSS and ES modules
+are under `/play/assets/`. The launcher links to it in all environments. It uses
+the account APIs above with bearer headers and holds each tab's tokens in memory.
+Refresh rotation is serialized, an uncertain refresh requires login, and sockets
+reconnect before access expiry. Reloading a tab requires login. Use distinct
+accounts for two simultaneous playable characters.
+
+Browsers cannot set an Authorization upgrade header. They offer exactly these two
+ordered WebSocket subprotocols on `/api/v1/ws`, with no query parameters:
+
+```javascript
+new WebSocket(socketURL, ["mission.v1", "bearer." + accessToken]);
+```
+
+The second protocol carries the existing access JWT in the request's
+`Sec-WebSocket-Protocol` header. The server validates the same signature, token
+purpose, expiry, owned character and connection quotas as native authentication.
+Browser handshakes require a non-null HTTP(S) Origin matching the request host,
+with no origin credentials, path, query or fragment. Missing/foreign origins,
+extra/reordered protocols, URL tokens and mixing Authorization with subprotocols
+return 401 before upgrading. The upgrade selects and echoes **only `mission.v1`**;
+it never echoes the bearer credential. Native clients continue using the existing
+Authorization header without offered subprotocols. Use HTTPS/WSS in deployment.
+All existing gameplay frame shapes and server authority remain unchanged.
+
+### `GET /api/v1/play/content`
+
+Requires `Authorization: Bearer <access JWT>` and no query parameters. Returns
+`{version:1,world:<configured WorldContent>,hub:<decoration JSON>,missions:[<Definition>]}`
+with `Cache-Control: no-store`. Invalid/missing/refresh credentials return 401 with
+the account error envelope; the existing shared versioned API quota applies.
+`world` includes the gateway's actual zone bounds/speeds/store circles and clock
+thresholds. `hub` comes from `BROWSER_HUB_CONTENT_PATH` (default
+`content/client_hub.json`); it contains visual board/building/tree/lamp placements.
+`missions` contains the loaded catalog graphs for rendering a running group after
+reconnect, even when the time-filtered board hides its definition after dawn.
+These are immutable metadata, with no player, occupancy, invitation, inventory,
+credential or live instance state. Rendering metadata does not grant admission:
+the UI lists only the authenticated filtered `/api/v1/missions` board and the
+server rechecks all starts/joins. Houses use their server-issued live layouts;
+inventory uses owner-only wardrobe replies. No debug routes supply gameplay.
+
+The browser sends normalized direction intent at 20 Hz, bounds pending prediction
+to eight inputs, reconciles against server acknowledgment/position, and stops
+prediction on stalled feedback. Transfers clear old entities/pending directions
+and preserve increasing sequence numbers; new memberships reset them. Mission
+reconnect waits briefly for automatic resume before joining town inside the
+five-second deadline. Remote entities interpolate with a 200ms delay and freeze
+when samples are stale. Minimap positions follow the same interest-filtered feed.
+Clock/ambient lighting interpolate server samples using monotonic elapsed time.
+Chat uses literal text and keeps at most 200 local lines.

@@ -1,5 +1,41 @@
 # Architecture decisions
 
+## Phase 11 — Embedded browser playtest and per-tab authentication
+
+- Keep the Godot client and authoritative simulation intact. Serve `/play` as
+  embedded plain HTML/CSS/ES modules with Canvas 2D. Project cuboid geometry into
+  an isometric 3D view in JavaScript and retain a top-down toggle; this gives depth
+  without a graphics dependency, CDN, downloaded assets or WebGL requirement.
+  Outfit asset keys deterministically select placeholder colours and slot shapes.
+- Browser WebSockets offer `mission.v1` followed by `bearer.<access JWT>` in the
+  subprotocol header. Validate the existing access token and same-origin host;
+  select only the public protocol so the token is never echoed. Reject ambiguous
+  auth, foreign/missing browser origins, extra protocols and all query credentials.
+  Headers avoid URL credentials, and per-tab in-memory tokens allow two accounts
+  without cookie collisions. Existing native header clients remain compatible.
+- Expose access-protected immutable configured world/decoration/mission metadata
+  at `/api/v1/play/content`. The filtered mission board alone drives offered
+  admission; cached graphs support retained night-group reconnects after dawn.
+  House layouts and owned wardrobe state come from existing private messages.
+  `BROWSER_HUB_CONTENT_PATH` selects JSON decoration independently of gameplay.
+- Prediction is approximate because acknowledgments describe held directions,
+  not separate displacements. Bound it to eight fixed steps and one second of
+  fresh feedback, always applying authoritative correction. Transfers clear
+  pending directions while retaining the highest sent sequence to avoid reusing
+  an in-flight input. Remote interpolation freezes stale observations. Losing
+  focus sends stop intent; server input expiry also stops background tabs.
+- At a confirmed terminal mission result, suppress only expected stale-command
+  errors within 500ms of that result (including a reply immediately preceding it).
+  Other gameplay errors remain visible. Registration switches to login after
+  account creation so a subsequent throttled login can be retried correctly.
+- Add Go served-asset/authentication/real-socket checks and dependency-free Node
+  model/syntax tests. Real UI acceptance uses Chrome's built-in DevTools protocol
+  from Node's native WebSocket, with no browser-driver package or downloads.
+  Browser automation is optional for development; screenshots/reports stay in
+  gitignored `.devdata`. Only this session edits the repo. Normal `.git` remains
+  read-only; conventional milestones are saved in `/tmp/project-mission-phase11.git`
+  and a complete `.devdata/phase11-commits.bundle` descending from Phase 10.
+
 ## ADR-013: Private homes, invitations, and wardrobe authorization
 
 **Status:** accepted — 2026-11-17

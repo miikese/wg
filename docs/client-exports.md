@@ -35,7 +35,7 @@ desktop controls need a keyboard/mouse; touch navigation/action UI and store-spe
 requirements need separate acceptance before advertising a touch-only mobile release.
 This machine's native Godot checks do not constitute Android-device/store acceptance.
 
-## Web (export build only; gameplay authentication unsupported)
+## Godot web (export build only; handshake adaptation pending)
 
 Add a `Web` preset using Godot 4.3 matching templates. Prefer the non-threaded
 compatibility export for broader hosting; threaded exports need a secure context
@@ -51,11 +51,10 @@ correct MIME types, especially `application/wasm`; use versioned asset filenames
 explicit cache invalidation. Test WebGL 2 support and mobile memory limits. Same-origin
 hosting avoids HTTP CORS requirements; the server intentionally enables no general CORS.
 
-**The current web export cannot log in to gameplay:** browser WebSocket APIs cannot
-set the native client's bearer Authorization upgrade header. The gateway rejects
-tokens in URLs, and browser Godot cannot use the native handshake headers. Do not
-work around this by embedding tokens in URLs, assets or local storage, weakening
-origin checks, or disabling authentication. A future versioned browser session design
-could use a same-origin secure HttpOnly cookie plus explicit origin/CSRF policy or
-a one-use short-lived upgrade ticket; it requires separate implementation and security
-tests. Static web export/hosting notes do not claim browser multiplayer acceptance.
+**The current Godot web export still needs handshake adaptation:** browser APIs cannot
+set the native client's bearer Authorization upgrade header. Phase 11 adds a playable
+embedded HTML client at `/play` and an access-token subprotocol handshake documented
+in [protocol.md](protocol.md#browser-playtest-phase-11-additive-version-1). The gateway
+selects only `mission.v1`, requires a matching browser Origin and rejects URL tokens.
+The existing Godot NetClient still uses native headers; adapting its web export is
+separate work. Use `/play` for browser playtests without export templates or downloads.

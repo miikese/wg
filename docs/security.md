@@ -23,7 +23,7 @@ Reproduction is `make security-check`, also enforced in CI.
 | Ownership and isolation | PostgreSQL ownership, inventory/preset validation, home invitation/proximity/visitor rules, role/objective checks, and private zone/mission audience checks supply authority. UUIDs identify targets, never the actor. Tests cover foreign items/homes/presets, role/graph bypass, private chat and mission visibility. |
 | Durable economy | Transactional settlement freezes success and unique per-run receipts; retries cannot mint rewards. Family vault ledger retry keys and rank checks preserve coins. Tests cover concurrent settlement/withdrawals and rollback across all participants. |
 | Content and SQL | Validated operator-controlled JSON only; SQL uses parameters for client values. No client filenames, reward quantities, XP, coin balances, transforms or assets are trusted. Content tests reject malformed graphs/layouts/catalogs; migration round trips verify constraints. |
-| Browser and operational exposure | Native bearer upgrade headers, default same-origin WS policy, no permissive CORS. Launcher CSP, nosniff, frame denial and no-referrer headers; Caddy provides TLS/HSTS. Debug routes exist only in development. Metrics are denied at the public proxy and scraped locally. Browser gameplay remains unsupported; see [client-exports.md](client-exports.md). |
+| Browser and operational exposure | Native bearer headers or the Phase 11 `mission.v1` / `bearer.<access JWT>` request subprotocols; only the public protocol is echoed. Browser upgrades require a matching non-null HTTP(S) Origin and reject query credentials, extra protocols and mixed auth. `/play` keeps tokens in each tab's memory and uses existing strict intent/quotas. No permissive CORS. CSP, nosniff, frame denial and no-referrer headers apply; Caddy provides TLS/HSTS. Debug routes exist only in development and metrics remain private. Godot web export adaptation is separate; see [client-exports.md](client-exports.md). |
 
 Operational release checks:
 
@@ -44,8 +44,8 @@ Operational release checks:
 Limits: this is an implementation review, not an external penetration test or a
 DDoS service. One gateway owns a world; horizontal gateway replicas/failover are
 not supported. Floods from many IPs still need host/provider limits. Immediate
-access-token revocation, browser authentication, and a staffed moderation policy
-are separate release decisions; the shipped profanity vocabulary is empty and
+access-token revocation and a staffed moderation policy remain separate release
+decisions; the shipped profanity vocabulary is empty and
 reports do not automatically punish players. Collision is currently content bounds,
 not server-validated building geometry. Position resets and unfinished missions
 fail on restart, while committed inventory, accounts, social state and rewards persist.

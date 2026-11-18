@@ -6,6 +6,59 @@ Phase 10 adds strict client JSON, shared API quotas, atomic socket caps, and
 explicit trusted proxy handling. See the [security review](docs/security.md) and
 the environment settings in [`.env.example`](.env.example).
 
+## Browser playtest (Phase 11)
+
+Run `GOCACHE="$PWD/.gocache" make dev`, then open
+[http://localhost:8080/play](http://localhost:8080/play), or choose **Play in your
+browser** on the launcher. No client install, CDN, downloaded art or npm packages
+are needed. The Canvas 2D client draws an isometric 3D town with a top-down toggle,
+using the real gateway APIs and authoritative world, houses and mission instances.
+
+To play with two tabs:
+
+1. Open `/play` in two browser tabs (or two windows side by side).
+2. Choose **Create an account** in each, using different email addresses and
+   passwords of 12–128 bytes. Create distinct character names of 3–24 letters,
+   numbers, underscores or hyphens. Existing accounts can log in and select
+   **Enter town**. Each account owns one character; tokens stay in that tab's
+   memory, so reloading requires login.
+3. Both characters spawn at the shared town entrance. Click a world's canvas and
+   use **WASD / arrow keys** to move; the other tab sees you nearby. **V** toggles
+   the view. A background/unfocused tab stops movement. The minimap shows nearby
+   players/destinations, and the sky/clock follows server day/night.
+4. At the mint **Home** door, press **H** to enter. Press **E** near the purple
+   mirror, equip/unequip owned items, and save/load one of five presets. Close
+   the panel with **Esc**, then press **H** at the exit. The other tab sees your
+   confirmed outfit outside. **Home** also offers character-ID visitor invitations.
+5. Press **M**, choose **Start solo mission** under **First Delivery**, then
+   **Ready**. Walk to each amber checkpoint and press **E** to collect/deliver;
+   return to dispatch to finish. The result shows committed XP, coins and drops.
+   Choose **Return to town**. Other players cannot see your private solo instance.
+6. Press **F** in each tab. Copy the recipient's **social ID** to send a friend
+   request and accept it in the recipient's panel. Create a party, send a party
+   invite and accept it there. Chat using **Zone**, **Party** or **Whisper**; whisper
+   targets use social IDs. Character IDs are for home and partner-mission invites.
+7. At server night, the mission board also offers **Night Delivery** (queue or
+   character-ID invitation; both humans press Ready, or an NPC joins a ready
+   solo queue after 30 seconds) and **Operation Blackout** (8–20 real players,
+   shared run ID). Use **R** to revive and **P** to ping. Two tabs can play the
+   partner mission; a group requires its full roster.
+
+Use **How to play** for controls and role coordination. To watch a fast day/night
+cycle, stop the gateway and run `WORLD_DAY_LENGTH=20s GOCACHE="$PWD/.gocache" make dev`.
+The default day is 24 minutes. Decoration comes from
+`BROWSER_HUB_CONTENT_PATH` (default `content/client_hub.json`); gameplay metadata
+comes from the gateway's configured content. The native Godot browser export is
+still separate; this HTML client supplies its own documented browser handshake.
+
+Run `make browser-test` with Node 22+ for model/syntax checks. With `make dev`
+already running and Chrome available, `make browser-smoke` drives two actual
+headless browser tabs through accounts, movement, home/wardrobe, social/chat and
+solo rewards. Set `BROWSER=/path/to/chrome` or `BROWSER_PLAY_URL` if needed.
+Reports/screenshots are saved under `.devdata/phase11-browser/`.
+Verified cases and focused clock/night/layout reproduction are in
+[`docs/phase11-browser-test.md`](docs/phase11-browser-test.md).
+
 ## Architecture and launch
 
 ```mermaid
@@ -27,7 +80,8 @@ flowchart LR
 One gateway owns the world; PostgreSQL preserves durable state and Redis carries
 ephemeral social/limiter state. Inputs are directions/actions and the server assigns
 positions, inventory and rewards. World and mission movement tick at 20 Hz; default
-snapshots publish at 5 Hz. Browser gameplay authentication is currently unsupported.
+snapshots publish at 5 Hz. The embedded `/play` browser client authenticates through
+the documented version-one subprotocol handshake.
 
 For launch, follow the [VPS/Caddy/TLS deployment](docs/deployment.md),
 [metrics and JSON logs](docs/operations.md), [backup/restore procedure](docs/backups.md),
@@ -260,7 +314,7 @@ The bot waits for join acknowledgments, uses a 20 Hz input timer with at most fo
 
 ## Godot client (Phase 9)
 
-Import `client/project.godot` in Godot 4.3 or newer and run the main scene. Start the gateway with `make dev`, then register/log in and create your character. The native desktop client supplies bearer headers to HTTP and WebSocket requests; tokens stay in memory. Set `PROJECT_MISSION_URL` or edit the address on the login screen. Browser exports require a future header-capable authentication handshake.
+Import `client/project.godot` in Godot 4.3 or newer and run the main scene. Start the gateway with `make dev`, then register/log in and create your character. The native desktop client supplies bearer headers to HTTP and WebSocket requests; tokens stay in memory. Set `PROJECT_MISSION_URL` or edit the address on the login screen. Godot browser exports still need adaptation to the browser handshake used by `/play`.
 
 Use WASD to roam, hold the right mouse button to orbit, and scroll to zoom. The hub uses placeholder primitives and authoritative content bounds. Validate the client with `python3 client/tools/check.py`; set `GODOT` if the engine is not on PATH. `python3 client/tools/live_check.py` builds and owns a development gateway, tests two native clients, and shuts down its dependencies. It needs free ports 18089, 5432, and 6379. After editing server content, run `python3 client/tools/sync_content.py`.
 

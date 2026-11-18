@@ -81,3 +81,14 @@ PHASE 10: Hardening and launch
 - Prometheus metrics, structured logs, database backup docs.
 - Deployment docs for a VPS with Caddy and TLS. Godot export notes for Android and web.
 - Full load-test report and a README with an architecture diagram.
+
+PHASE 11: Browser playtest client
+- Serve a dependency-free, go:embed browser client at GET /play, linked from the launcher, using the real versioned REST and WebSocket APIs.
+- Account registration/login and character selection/creation; browser-compatible authenticated WebSockets with no tokens in URLs.
+- Canvas world view with labelled players/bots, input-only movement, bounded prediction/reconciliation, remote interpolation and minimap. Use a dependency-free 3D projection where practical, retaining a top-down view.
+- Server-clock sky/ambient lighting with dawn/day/dusk/night transitions.
+- Content-driven house doors, private interiors, wardrobe mirrors, equipment and presets with visible outfit changes.
+- Time-filtered mission board, solo/partner/group admission, objective/timer HUD and committed reward results.
+- Friends, party invitations and zone/party/whisper chat; placeholder shapes/colours with no downloads or CDNs.
+- Served-asset and authentication tests, client logic checks and real headless browser smoke where available; document two-tab play in README.
+Done when: full checks pass, make dev serves /play, and two browser tabs can log in, see/move together, change outfits at home, start missions and chat.

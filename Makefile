@@ -5,7 +5,7 @@ export GOCACHE
 export GOMODCACHE
 export GOPATH
 
-.PHONY: up down logs dev test vet fmt lint migrate migrate-down run bots client-test client-live-test client-lint security-check launch-test
+.PHONY: up down logs dev test vet fmt lint migrate migrate-down run bots client-test client-live-test client-lint security-check launch-test browser-test browser-smoke
 
 up:
 	@if command -v docker >/dev/null 2>&1 && \
@@ -66,3 +66,11 @@ security-check:
 
 launch-test:
 	python3 deploy/load_test.py
+
+browser-test:
+	node server/internal/launcher/tests/model.test.mjs
+	node --check server/internal/launcher/web/play/app.js
+	node --check server/internal/launcher/web/play/render.js
+
+browser-smoke:
+	node server/internal/launcher/tests/smoke.mjs

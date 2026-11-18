@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <title>Play · Project Mission</title>
+  <link rel="stylesheet" href="/play/assets/play.css">
+  <script type="module" src="/play/assets/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="mark">M</span> Project Mission <small>PLAYTEST</small></a>
+    <span id="connection" role="status">Offline</span>
+    <button id="reconnect" hidden>Reconnect</button>
+    <button id="logout" hidden>Log out</button>
+  </header>
+  <div id="notice" role="alert" hidden></div>
+  <main>
+    <section id="accounts" class="welcome">
+      <div class="welcome-copy"><p class="eyebrow">THE CITY IS WAITING</p><h1>Your crew.<br>Your city.<br><em>Your next move.</em></h1><p>Step into town, meet a friend, and take your first delivery. The same living world, right in your browser.</p><div class="feature-chips"><span>Shared day & night</span><span>Private homes</span><span>Co-op missions</span></div></div>
+      <div class="card account-card">
+        <p class="eyebrow">PROJECT MISSION</p><h2 id="account-title">Welcome back</h2>
+        <form id="account-form">
+          <label>Email<input id="email" type="email" autocomplete="username" maxlength="254" required></label>
+          <label>Password<input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></label>
+          <p class="muted">Use 12–128 bytes for your password.</p>
+          <button class="primary wide" id="account-submit">Log in</button>
+        </form>
+        <button id="account-toggle" class="text-button wide">New here? Create an account</button>
+        <p class="muted">Each tab has its own session. Use a different account in your second tab.</p>
+      </div>
+    </section>
+    <section id="characters" class="welcome" hidden>
+      <div class="welcome-copy"><p class="eyebrow">CHOOSE YOUR IDENTITY</p><h1>Make yourself<br><em>at home.</em></h1><p>Your character, outfit, and mission rewards stay with your account.</p></div>
+      <div class="card account-card"><h2>Your character</h2><div id="character-list"></div><form id="character-form" hidden><label>Character name<input id="character-name" minlength="3" maxlength="24" pattern="[A-Za-z0-9_-]+" autocomplete="off" required></label><p class="muted">3–24 letters, numbers, underscores or hyphens. One character per account.</p><button class="primary wide">Create character</button></form></div>
+    </section>
+    <section id="game" hidden>
+      <div class="skybar"><span id="clock">Waiting for world time</span><div class="daytrack"><span id="sun"></span></div><span id="zone-name">Town</span></div>
+      <div class="viewport">
+        <canvas id="world" tabindex="0" aria-label="Game world. Move with WASD or arrow keys. H uses the home door, E interacts, M opens missions, F opens friends, V changes view."></canvas>
+        <div class="tools" aria-label="Game panels"><button id="missions-button" title="M">Missions <kbd>M</kbd></button><button id="social-button" title="F">Friends <kbd>F</kbd></button><button id="home-button" title="H">Home <kbd>H</kbd></button><button id="wardrobe-button" title="E">Wardrobe <kbd>E</kbd></button><button id="view-button" title="V">Top-down <kbd>V</kbd></button><button id="help-button">How to play</button></div>
+        <div class="map-card"><canvas id="minimap" width="180" height="140" aria-label="Minimap of nearby players and destinations"></canvas><p id="population">0 nearby</p></div>
+        <div id="mission-hud" class="hud card" hidden><h3 id="mission-title"></h3><p id="mission-status"></p><p id="mission-timer"></p><div id="mission-objectives"></div><div id="mission-team"></div><div class="row"><button id="ready" class="primary">Ready</button><button id="interact">Interact · E</button><button id="revive">Revive · R</button><button id="ping">Ping · P</button><button id="leave-mission">Leave mission</button></div></div>
+        <div id="context" class="context">WASD / arrows to move · H home · M missions</div>
+        <aside id="panel" class="card panel" hidden><div class="panel-heading"><h2 id="panel-title"></h2><button id="close-panel" aria-label="Close panel">✕</button></div><div id="panel-body"></div></aside>
+        <div id="result" class="result-backdrop" hidden><section class="card result-card"><p class="eyebrow">MISSION RESULT</p><h2 id="result-title"></h2><p id="result-details"></p><button id="return-town" class="primary wide">Return to town</button></section></div>
+      </div>
+      <footer class="game-footer"><div class="identity"><strong id="player-name"></strong><button id="copy-character" title="Use for home and mission invitations">Copy character ID</button><button id="copy-social" title="Use for friends, parties and whispers">Copy social ID</button></div><form id="chat-form"><div class="row"><select id="chat-channel" aria-label="Chat channel"><option value="zone">Zone</option><option value="party">Party</option><option value="whisper">Whisper</option></select><input id="whisper-target" aria-label="Whisper player's social ID" placeholder="Target social ID" hidden><input id="chat-text" aria-label="Chat message" placeholder="Enter to chat…" maxlength="500" autocomplete="off" required><button>Send</button></div></form><div id="chat-history" role="log" aria-live="polite"></div></footer>
+    </section>
+  </main>
+</body>
+</html>

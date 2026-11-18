@@ -20,6 +20,8 @@ func NewMux(healthHandler *health.Handler, statusHandler http.Handler, accounts 
 	mux := http.NewServeMux()
 	mux.Handle("GET /{$}", launcher.Index())
 	mux.Handle("GET /assets/", launcher.Assets())
+	mux.Handle("GET /play", launcher.Play())
+	mux.Handle("GET /play/assets/", launcher.PlayAssets())
 	mux.Handle("GET /api/status", statusHandler)
 	mux.HandleFunc("GET /healthz", healthHandler.Live)
 	mux.HandleFunc("GET /readyz", healthHandler.Ready)

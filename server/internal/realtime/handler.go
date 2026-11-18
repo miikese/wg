@@ -7,7 +7,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -134,12 +133,12 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	h.connections.Add(1)
 	h.mu.Unlock()
 	defer h.connections.Done()
-	fields := strings.Fields(r.Header.Get("Authorization"))
-	if len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") || r.URL.RawQuery != "" {
-		httpError(w, 401, "unauthorized", "Use an access token in the authorization header.")
+	token, browser, valid := socketCredential(r)
+	if !valid {
+		httpError(w, 401, "unauthorized", "Use an access token with a supported authentication transport.")
 		return
 	}
-	claims, err := h.tokens.Parse(fields[1], "access")
+	claims, err := h.tokens.Parse(token, "access")
 	if err != nil {
 		httpError(w, 401, "unauthorized", "Invalid access token.")
 		return
@@ -179,7 +178,11 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	default:
 	}
-	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{CompressionMode: websocket.CompressionContextTakeover})
+	options := &websocket.AcceptOptions{CompressionMode: websocket.CompressionContextTakeover}
+	if browser {
+		options.Subprotocols = []string{"mission.v1"}
+	}
+	conn, err := websocket.Accept(w, r, options)
 	if err != nil {
 		return
 	}
