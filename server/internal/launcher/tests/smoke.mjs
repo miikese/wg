@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 
 const base=process.env.BROWSER_PLAY_URL || 'http://localhost:8080';
 const mode=process.env.BROWSER_TEST_MODE || 'full';
+const quality=process.env.BROWSER_TEST_QUALITY || 'medium';
+assert.ok(['low','medium','high'].includes(quality),'Unknown browser quality');
 assert.ok(['full','night','clock','layout','3d'].includes(mode),'Unknown browser test mode');
 const output=resolve(process.env.BROWSER_TEST_OUTPUT_DIR||'.devdata/phase11-browser');await mkdir(output,{recursive:true});
 const profile=await mkdtemp(join(output,'chrome-'));
@@ -68,7 +70,7 @@ async function moveTo(page,target,radius=.4,timeout=25000){
 
 async function screenshot(page,name){const shot=await page.call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(output,name+'.png'),Buffer.from(shot.data,'base64'));}
 async function noNotice(page){const text=await page.evaluate(`document.getElementById('notice').hidden?'':document.getElementById('notice').textContent`);assert.equal(text,'',`UI error: ${text}`);}
-const proof={mode,checks:[],accounts:[],screenshots:[]};
+const proof={mode,quality,checks:[],accounts:[],screenshots:[]};
 function checked(message){proof.checks.push(message);console.log("PASS "+message);}
 async function nightFlows(a,b){
   await front(a);await tap(a,'m');await until(()=>a.evaluate(`document.querySelector('#panel-body')?.textContent.includes('Start solo mission')`),'board after cleanup');
@@ -90,6 +92,8 @@ try{
     const target=await control.call('Target.createTarget',{url:'about:blank'});const entries=await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();const page=new CDP(entries.find(e=>e.id===target.targetId).webSocketDebuggerUrl);await page.open();pages.push(page);await page.call('Page.enable');await page.call('Runtime.enable');await page.call('Network.enable');await page.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});await page.call('Page.navigate',{url:base+'/play'});
     await until(()=>page.evaluate(`typeof document.getElementById('account-toggle')?.onclick==='function'`),'account screen');await page.evaluate(`document.getElementById('account-toggle').click()`);await fill(page,'email',`${prefix}${i}@example.test`);await fill(page,'password','Browser playtest password');await submit(page,'account-form');
     await accountReady(page);await fill(page,'character-name',prefix+i);await submit(page,'character-form');await until(()=>page.latest('snapshot'),'world join');await until(()=>page.latest('social')?.social?.self_id,'social identity');
+    await page.evaluate(`(()=>{const q=document.getElementById('quality');q.value=${JSON.stringify(quality)};q.dispatchEvent(new Event('change'));})()`);
+    await until(()=>page.evaluate(`document.getElementById('world').dataset.quality===${JSON.stringify(quality)}`),'initial rendering quality');
     proof.accounts.push({name:prefix+i,character_id:page.latest('snapshot').self_id,social_id:page.latest('social').social.self_id});await noNotice(page);
   }
   const [a,b]=pages;

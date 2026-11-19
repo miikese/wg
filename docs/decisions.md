@@ -288,3 +288,24 @@ A run persists a frozen definition. Success locks the run and player, reads thos
 ### 2026-11-19 — Browser movement key tracking and camera framing
 
 The automated keyboard-to-input regression reproduced two client defects: movement tracked printable `event.key`, so physical WASD keys could stop working under a different keyboard layout, and clicking into chat/inputs retained held movement keys, allowing an old W/S state to cancel later movement on the forward/back axis. Track and release movement by `event.code` (with a printable-key fallback when code is absent), clear keyboard/touch/controller intent on editable focus as well as blur and visibility changes, and share the normalized keyboard vector between input generation and tests. The existing camera-relative rotation sign, authoritative X/Z bounds and prediction/reconciliation passed the standard-key quarter-turn checks; no server or wire-message change was needed. Mouse and single-finger drags now share the controller orbit path and release pointer capture on blur. Third-person distance measures horizontal ground distance, defaults to 5 m behind/2.2 m above ground aimed at the 1 m chest target, and all zoom controls clamp to 3–12 m. The `~` FPS overlay reports held keys, the last successfully sent input vector, active camera yaw, prediction and a separately retained authoritative position. Chrome checks measure actual outgoing-input duration to distinguish delayed browser events from a movement-speed fault.
+
+
+### 2026-11-19 — Phase 11e: shared authoritative collision
+
+Renderer kinds constrain shapes at authoring validation: buildings/cars/crates/
+fences use boxes; trees/lamps/benches use circles. Accepting the opposite shape
+could produce invisible or invalid procedural art while retaining server blocking.
+The two-tab smoke runner retains Medium as its default, accepts an explicit Low
+preference for software WebGL, and records that preference with its result.
+
+Resumed collision and two-tab functional acceptance, focused normal/race checks
+and CI lint pass. Broad 20-player timing is still pending: both current code and
+pre-collision `1ca4275` fail the unchanged timing gate on the saturated, swapping
+host. Keep Phase 11e in progress, preserve the failed evidence and leave mission
+code/performance thresholds unchanged. See `docs/phase11e-test.md` for results.
+
+Solid hub geometry now lives in `content/world.json` as typed box/circle colliders with visual dimensions, yaw, colour and optional doorway recesses. The city reads those records directly; the former visual-only building/tree/lamp arrays and hardcoded car/bench/crate/fence placements were removed. Building/prop placements were moved off the shared roads and interaction approaches. Home/store/board anchors are non-solid rings and floating labels; their former opaque kiosk/portal boxes crossed reserved roads or the spawn and have been removed. Server content validation rejects blocked spawns, roads, store/board/home approaches, out-of-bounds geometry, malformed shapes and unusably narrow doors. This establishes one source for visible and blocking geometry before Phase 11f replaces selected solid footprints with room walls.
+
+A static spatial grid per zone supplies a swept-circle solver, resolving X then Z in small steps. Rounded-box strips/corner caps and circle contacts are swept analytically; thin walls cannot be skipped by an endpoint test. Stable part ordering, radius 0.4 m, distance epsilon 1e-8, the same tangent tolerance and axis order are shared by Go and JS. Collision-enabled content limits speed to 40 m/s to bound per-tick work, while hub movement stays at 6 m/s. The browser owns its index in the world model and reuses it for prediction and acknowledgment replay. The 48-case checked-in fixture has fixed expected positions plus penetration/speed invariants in both languages. Private-house zones clear public colliders rather than copying hub geometry into their local coordinates. Player-versus-player collision is outside this phase.
+
+Every world publication adds owner-only `self_position`, preserving version-one input and entity message shapes. This lets the load bot keep its lightweight metadata decoder while receiving reliable stationary-wall feedback, and lets prediction reconcile even when no entity changed. Bots reset their seeded wander direction after two seconds with less than 0.12 m of authoritative progress; their regular direction change is five seconds. The debug checkbox batches collider wireframes into one draw call and releases its graphics resources on transfer/logout. The focused world benchmark measured roughly 6.8 microseconds and 96 bytes per move on the two-core Celeron N4020; Chrome confirmed all four building sides, wall sliding, the door recess and agreement of settled predicted/server positions.

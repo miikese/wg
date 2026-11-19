@@ -34,7 +34,9 @@ To play with two tabs:
    players/destinations, and the sky/clock follows server day/night.
    Remote characters interpolate position and facing with a 100 ms delay; stale
    observations freeze until server feedback resumes.
-4. At the mint **Home** door, press **H** to enter. Press **E** near the purple
+   Buildings and solid props block movement and allow wall sliding. Press **~**
+   and enable **Colliders** to inspect their collision outlines.
+4. At the mint **Home** marker, press **H** to enter. Press **E** near the purple
    mirror, equip/unequip owned items, and save/load one of five presets. Close
    the panel with **Esc**, then press **H** at the exit. The other tab sees your
    confirmed outfit outside. **Home** also offers character-ID visitor invitations.
@@ -54,9 +56,10 @@ To play with two tabs:
 
 Use **How to play** for controls and role coordination. To watch a fast day/night
 cycle, stop the gateway and run `WORLD_DAY_LENGTH=20s GOCACHE="$PWD/.gocache" make dev`.
-The default day is 24 minutes. Decoration comes from
-`BROWSER_HUB_CONTENT_PATH` (default `content/client_hub.json`); gameplay metadata
-comes from the gateway's configured content. The native Godot browser export is
+The default day is 24 minutes. Solid hub geometry, roads and movement rules come
+from `WORLD_CONTENT_PATH` (default `content/world.json`), shared by server collision
+and browser rendering/prediction. The mission-board marker comes from
+`BROWSER_HUB_CONTENT_PATH` (default `content/client_hub.json`). The native Godot browser export is
 still separate; this HTML client supplies its own documented browser handshake.
 
 Run `make browser-test` with Node 22+ for model/syntax checks. With `make dev`
@@ -66,6 +69,8 @@ solo rewards. Set `BROWSER=/path/to/chrome` or `BROWSER_PLAY_URL` if needed.
 Reports/screenshots are saved under `.devdata/phase11-browser/`.
 Verified cases and focused clock/night/layout reproduction are in
 [`docs/phase11-browser-test.md`](docs/phase11-browser-test.md).
+Collision acceptance and reproduction are in
+[`docs/phase11e-test.md`](docs/phase11e-test.md).
 
 ## Architecture and launch
 

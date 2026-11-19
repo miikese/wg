@@ -1,6 +1,6 @@
 # Project Mission progress
 
-Last updated: 2026-11-18
+Last updated: 2026-11-19
 
 | Phase | Status | Summary |
 | --- | --- | --- |
@@ -261,3 +261,25 @@ Last updated: 2026-11-18
 - Added the `~` FPS movement debug line, a 5 m/2.2 m third-person camera, shared mouse/touch/controller orbit, pointer-capture cleanup, and 3–12 m wheel/button/controller zoom.
 - Validation: 25 relevant Node tests pass (`node --test --test-isolation=none --test-reporter=dot server/internal/launcher/web/play/tests/movement.test.mjs server/internal/launcher/web/play/tests/camera.test.mjs server/internal/launcher/web/play/tests/controls.test.mjs server/internal/launcher/tests/model.test.mjs`); app/render/smoke syntax checks pass; `go test ./server/internal/launcher -run 'TestPlayAssets|TestPlayContent' -count=1` passes. Targeted Chrome movement smoke passes: W held for 1.00 s moved the authoritative player 6.00 m at configured 6 m/s; real mouse orbit/quarter-turn WASD/arrows/diagonal messages, physical-key mapping, chat-focus stop, Top-down movement and one-finger orbit pass with no runtime errors. Camera/debug screenshot inspected.
 - Run the focused browser check against a freshly rebuilt gateway with `BROWSER_PLAY_URL=http://127.0.0.1:8080 node server/internal/launcher/web/play/tests/movement-smoke.mjs`. Launcher assets are embedded, so restart the gateway after rebuilding. Building collision, interiors and equipment remain outside this movement-fix scope. No earlier phase audit or unrelated changes.
+
+
+### Phase 11e: Collision
+
+| Phase | Status | Scope |
+| --- | --- | --- |
+| 11e: Collision | In progress | Implementation committed; 95 browser cases, focused Go normal/race checks, CI lint and live collision/two-tab gameplay pass. Broader 20-player timing acceptance remains pending on the saturated host; the pre-collision baseline also fails. See docs/phase11e-test.md. |
+
+- Server collision and owner-only feedback are saved in `5094822`; shared browser
+  prediction/rendering, debug outlines and CI regression checks are in `54461aa`.
+  Review also rejected collider kinds whose shape the renderer cannot display.
+- Normal world/protocol/launcher/realtime packages pass. The focused race suite
+  passes world/protocol/bot/launcher, including 100 roaming bots, with no races.
+  Both live four-sided collision/doorway/prediction checks and the complete Low
+  quality two-tab accounts, movement, house/wardrobe, friends/party/chat, solo
+  reconnect/rewards/privacy/cleanup and logout/re-entry run pass.
+- The bot package's only failure is the unchanged 20-player operation timing gate;
+  all participants complete every stage, receive durable rewards and disconnect
+  zero times. The final current-code run measures 16.65 Hz/345.21 ms maximum work;
+  isolated pre-collision commit `1ca4275` also fails at 19.63 Hz/221.61 ms. The host
+  measured zero idle CPU and heavy swapping. These runs are not performance
+  acceptance; the phase stays in progress. Thresholds and mission code are intact.
