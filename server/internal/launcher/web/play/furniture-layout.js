@@ -1,4 +1,4 @@
-import {toWorld,toLocal,containsBuilding} from './building-layout.js';
+import {toWorld,toLocal,containsBuilding,constrainCamera} from './building-layout.js';
 import {collisionFor} from './collision.js';
 export const FURNITURE_TYPES=Object.freeze(['clothes_shelf','clothes_rack','counter','cash_register','mannequin','mirror','wardrobe','table','chair','sofa','bed','tv','lamp','plant','rug','crate','kitchen_counter','coffee_machine','briefing_table']);
 export function furniturePoint(b,f,p={x:0,z:0}){return toWorld(b,toWorld({position:{x:f.position.x,z:f.position.z},yaw:f.rotation},p));}
@@ -39,3 +39,10 @@ export function assembleInteriors(zone,definitions){
 export function nearbyFurniture(zone,position,targets=furnitureTargets(zone)){return targets.filter(t=>Math.hypot(t.position.x-position.x,t.position.z-position.z)<=t.radius).sort((a,b)=>Math.hypot(a.position.x-position.x,a.position.z-position.z)-Math.hypot(b.position.x-position.x,b.position.z-position.z));}
 
 export function furnitureView(position,yaw,seat){return seat?{x:position.x+Math.sin(yaw)*seat.backOffset,y:seat.seatHeight+.9,z:position.z+Math.cos(yaw)*seat.backOffset}:{x:position.x,y:1,z:position.z};}
+
+export function furnitureCameraYaw(zone,position,seat,currentYaw,distance,pitch){
+ const focus=furnitureView(position,seat.yaw,seat),clearance=yaw=>{const safe=constrainCamera(zone,position,focus,{x:focus.x+Math.sin(yaw)*distance,y:focus.y+Math.tan(pitch)*distance,z:focus.z+Math.cos(yaw)*distance});return Math.hypot(safe.x-focus.x,safe.y-focus.y,safe.z-focus.z);};
+ if(clearance(currentYaw)>=2.4)return currentYaw;
+ const candidates=[seat.yaw+Math.PI,seat.yaw+Math.PI/2,seat.yaw-Math.PI/2,seat.yaw].map(yaw=>({yaw,clearance:clearance(yaw)}));
+ return (candidates.find(c=>c.clearance>=2.4)||candidates.sort((a,b)=>b.clearance-a.clearance)[0]).yaw;
+}

@@ -22,9 +22,9 @@ export function navigator(page,zone){
  const position=()=>page.messages.findLast(m=>m.self_position)?.self_position;
  let held=[];
  const setKeys=async keys=>{if(keys.join()===held.join())return;await page.eval(`(()=>{for(const key of ${JSON.stringify(held)})document.dispatchEvent(new KeyboardEvent('keyup',{code:'Key'+key.toUpperCase(),key,bubbles:true}));for(const key of ${JSON.stringify(keys)})document.dispatchEvent(new KeyboardEvent('keydown',{code:'Key'+key.toUpperCase(),key,bubbles:true}));})()`);held=keys;};
- return {position,async moveTo(goal){
+ return {position,async moveTo(goal,tolerance=.18){
   await page.eval(`document.getElementById('world').focus()`);const path=planWalk(zone,position(),goal);
-  try{for(const target of path.slice(1)){const end=Date.now()+45000;while(distance(position(),target)>.18){if(Date.now()>end)throw new Error('Walk timeout '+JSON.stringify({target,actual:position()}));const p=position(),yaw=Number(await page.eval(`document.getElementById('world').dataset.cameraYaw`))||0,dx=target.x-p.x,dz=target.z-p.z,x=dx*Math.cos(yaw)-dz*Math.sin(yaw),z=dx*Math.sin(yaw)+dz*Math.cos(yaw),keys=[];if(Math.abs(x)>.1)keys.push(x>0?'d':'a');if(Math.abs(z)>.1)keys.push(z>0?'s':'w');await setKeys(keys);await delay(Math.max(35,Math.min(180,(distance(p,target)-.12)/zone.speed*1000)));await setKeys([]);await delay(300);}}
+  try{for(const target of path.slice(1)){const end=Date.now()+45000;while(distance(position(),target)>(target===goal?tolerance:.18)){if(Date.now()>end)throw new Error('Walk timeout '+JSON.stringify({target,actual:position()}));const p=position(),yaw=Number(await page.eval(`document.getElementById('world').dataset.cameraYaw`))||0,dx=target.x-p.x,dz=target.z-p.z,x=dx*Math.cos(yaw)-dz*Math.sin(yaw),z=dx*Math.sin(yaw)+dz*Math.cos(yaw),keys=[];if(Math.abs(x)>.1)keys.push(x>0?'d':'a');if(Math.abs(z)>.1)keys.push(z>0?'s':'w');await setKeys(keys);await delay(Math.max(35,Math.min(180,(distance(p,target)-.12)/zone.speed*1000)));await setKeys([]);await delay(300);}}
   }finally{await setKeys([]);await delay(300);}
  },async stop(){await setKeys([]);}};
 }

@@ -25,6 +25,8 @@ poses remain server owned. Nearby players see stationary sit/stand changes.
 
 The seated rig bends its knees and rests at the procedural cushion height. Its
 camera aims above sofa backs and remains within the room while orbiting.
+On seat entry it selects a view into the room if a nearby wall crowds the camera;
+subsequent mouse, touch and controller orbit remains available.
 Full-body GLBs without a `sit` clip use the procedural rig while seated; assets
 with that clip retain cushion offsets and return to their original transform
 on standing. Shipped furniture uses 28 instance batches, 292 primitive instances
@@ -76,6 +78,11 @@ use the mirror and briefing table; two sofa seats publish/render sitting through
 keyboard and touch actions; E/movement clear both poses; reconnect releases a
 seat so the other player can claim it. The report records the actual WebGL
 renderer and sampled FPS. Runtime errors fail the run.
+
+Set `BROWSER_TEST_INTERIORS_ONLY=1` to skip the earlier room-entry tour and focus
+on furniture. Adding `BROWSER_TEST_SITTING_ONLY=1` checks sitting, camera framing,
+standing and reconnect alone. `BROWSER_TEST_WIDTH` and `BROWSER_TEST_HEIGHT`
+select the test viewport (defaults 960 × 640).
 
 Low retains its 30 FPS cap and bounded room-light pool. SwiftShader can verify
 functional rendering, but the 30 FPS target requires actual GPU measurement.

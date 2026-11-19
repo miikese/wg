@@ -36,20 +36,24 @@ try{
  }
  if(process.env.BROWSER_TEST_INTERIORS==='1'){
   const mirror=furnitureTargets(zone).find(t=>t.kind==='wardrobe'),briefing=furnitureTargets(zone).find(t=>t.kind==='missions');
+  if(process.env.BROWSER_TEST_SITTING_ONLY!=='1'){
   for(const [page,walk] of [[a,nav],[b,other]]){await page.call('Page.bringToFront');await walk.moveTo(mirror.position);await page.eval(`document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',key:'e',bubbles:true}));document.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyE',key:'e',bubbles:true}));`);await until(()=>page.eval(`!!document.getElementById('wardrobe-preview')&&!document.getElementById('panel').hidden`),'mirror wardrobe');}
   for(const page of pages){await page.call('Page.bringToFront');const start=page.messages.length;await page.eval(`(()=>{const b=[...document.querySelectorAll('#panel-body button')].find(b=>b.textContent==='Equip');if(!b)throw new Error('No owned item to equip');b.click();})()`);await until(()=>page.messages.slice(start).some(m=>m.type==='wardrobe'&&m.action==='equip'),'confirmed equip');await page.eval(`document.getElementById('close-panel').click()`);}
   pass('both players use the store mirror and receive server-confirmed equipment');
   for(const [page,walk] of [[a,nav],[b,other]]){await page.call('Page.bringToFront');await walk.moveTo(briefing.position);await page.eval(`document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',key:'e',bubbles:true}));document.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyE',key:'e',bubbles:true}));`);await until(()=>page.eval(`!document.getElementById('panel').hidden&&document.getElementById('panel-body').textContent.includes('Start solo mission')`),'briefing board');}
   pass('both players open the mission board from the briefing table');for(const page of pages)await page.eval(`document.getElementById('close-panel').click()`);
+  }
   const seats=furnitureTargets(zone).filter(t=>t.id.startsWith('cafe:cafe_sofa:'));
   const selfID=page=>page.messages.find(m=>m.type==='snapshot').self_id;
   const latestEntity=(page,id)=>page.messages.flatMap(m=>[...(m.entities||[]),...(m.added||[]),...(m.updated||[])]).findLast(e=>e.id===id);
   const action=page=>page.eval(`document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',key:'e',bubbles:true}));document.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyE',key:'e',bubbles:true}));`);
   for(const [index,page,walk] of [[0,a,nav],[1,b,other]]){
-   await page.call('Page.bringToFront');await walk.moveTo(seats[index].position);
+   await page.call('Page.bringToFront');await walk.moveTo(seats[index].position,.35);
    if(index===0)await action(page);else await page.eval(`document.getElementById('touch-action').click()`);
    await until(()=>latestEntity(page,selfID(page))?.pose?.target_id===seats[index].id,'confirmed sofa seat');
    await until(()=>page.eval(`document.getElementById('world').dataset.animation==='sit'`),'rendered sit pose');
+   const camera=JSON.parse(await page.eval(`document.getElementById('world').dataset.cameraPosition`));
+   assert.ok(Math.hypot(camera.x-seats[index].position.x,camera.z-seats[index].position.z)>2,'seated camera must show the character and furniture');
   }
   for(const page of pages)for(const peer of pages)assert.ok(latestEntity(page,selfID(peer))?.pose?.kind==='sit');
   pass('two sofa seats are authoritative, shared between tabs and rendered sitting through keyboard and touch actions');
@@ -57,13 +61,13 @@ try{
   await a.call('Page.bringToFront');await action(a);await until(()=>latestEntity(b,selfID(a))?.pose===null,'shared explicit stand');
   await b.call('Page.bringToFront');await pageKey(b,'keydown','w');await delay(120);await pageKey(b,'keyup','w');await until(()=>latestEntity(a,selfID(b))?.pose===null,'movement stand');
   pass('E and movement clear sitting for both tabs');
-  await a.call('Page.bringToFront');await nav.moveTo(seats[0].position);await action(a);await until(()=>latestEntity(b,selfID(a))?.pose?.kind==='sit','sit before reconnect');
+  await a.call('Page.bringToFront');await nav.moveTo(seats[0].position,.35);await action(a);await until(()=>latestEntity(b,selfID(a))?.pose?.kind==='sit','sit before reconnect');
   await a.eval(`document.getElementById('reconnect').click()`);await until(()=>a.messages.filter(m=>m.type==='snapshot').length===2,'reconnected snapshot');
   assert.equal(a.messages.findLast(m=>m.type==='snapshot').entities.find(e=>e.id===selfID(a)).pose,null);
-  await b.call('Page.bringToFront');await other.moveTo(seats[0].position);await action(b);await until(()=>latestEntity(b,selfID(b))?.pose?.target_id===seats[0].id,'reclaimed disconnected seat');await action(b);
+  await b.call('Page.bringToFront');await other.moveTo(seats[0].position,.35);await action(b);await until(()=>latestEntity(b,selfID(b))?.pose?.target_id===seats[0].id,'reclaimed disconnected seat');await action(b);
   pass('reconnect resets the pose and releases the old seat for the other player');
  }
- await a.call('Page.bringToFront');await nav.moveTo(zone.buildings[0].position);await delay(1000);proof.renderer=await a.eval(`(()=>{const g=document.getElementById('world').getContext('webgl2'),e=g.getExtension('WEBGL_debug_renderer_info');return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'unknown';})()`);proof.fps=Number(await a.eval(`document.getElementById('world').dataset.fps`));proof.quality='low';
+ await a.call('Page.bringToFront');if(process.env.BROWSER_TEST_SITTING_ONLY!=='1')await nav.moveTo(zone.buildings[0].position);await delay(1000);proof.renderer=await a.eval(`(()=>{const g=document.getElementById('world').getContext('webgl2'),e=g.getExtension('WEBGL_debug_renderer_info');return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'unknown';})()`);proof.fps=Number(await a.eval(`document.getElementById('world').dataset.fps`));proof.quality='low';
  if(process.env.BROWSER_TEST_SCREENSHOT){const shot=await a.call('Page.captureScreenshot',{format:'png'});await writeFile(process.env.BROWSER_TEST_SCREENSHOT,Buffer.from(shot.data,'base64'));}
  for(const page of pages){assert.deepEqual(page.errors,[]);for(const m of page.sent.filter(m=>m.type==='input'))assert.deepEqual(Object.keys(m).sort(),['move','seq','type','version']);await page.eval(`document.getElementById('logout').click()`);}
  proof.passed=true;if(process.env.BROWSER_TEST_REPORT)await writeFile(process.env.BROWSER_TEST_REPORT,JSON.stringify(proof,null,2)+'\n');console.log(JSON.stringify(proof));

@@ -7,7 +7,7 @@ import {colliderParts} from './collision.js';
 import {BuildingRooms} from './buildings.js';
 import {buildingAt,constrainCamera} from './building-layout.js';
 import {Furnishings} from './furniture.js';
-import {furnitureView} from './furniture-layout.js';
+import {furnitureView,furnitureCameraYaw} from './furniture-layout.js';
 
 const QUALITY={low:{ratio:1,shadows:false,lamps:0},medium:{ratio:1.5,shadows:false,lamps:2},high:{ratio:2,shadows:true,lamps:4}};
 // Allow half a millisecond of RAF jitter so a 60 Hz display does not skip the
@@ -83,7 +83,7 @@ export class Renderer {
   drop(group) {group.traverse(o=>{o.userData.label?.remove();if(o.isLight)o.dispose();});group.removeFromParent();}
   rebuild(house) {
     const interior=this.model.zoneID.startsWith('house:'),mission=this.model.mission,key=JSON.stringify([this.model.zoneID,this.model.zone.bounds,house?.home_id]);if(key===this.zoneKey)return;
-    this.zoneKey=key;this.furnishings?.dispose();this.furnishings=null;this.rooms?.dispose();this.rooms=null;this.city?.dispose();this.city=null;this.drop(this.world);this.world=new THREE.Group();this.root.add(this.world);this.lamps=[];
+    this.zoneKey=key;this.seatViewID='';this.furnishings?.dispose();this.furnishings=null;this.rooms?.dispose();this.rooms=null;this.city?.dispose();this.city=null;this.drop(this.world);this.world=new THREE.Group();this.root.add(this.world);this.lamps=[];
     this.rebuildColliderDebug();
     for(const entry of this.avatars.values()){entry.rig.dispose();this.drop(entry.group);}this.avatars.clear();for(const marker of this.markers.values())this.drop(marker);this.markers.clear();
     const b=this.model.zone.bounds,w=b.max.x-b.min.x,d=b.max.z-b.min.z,cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2;
@@ -133,6 +133,7 @@ export class Renderer {
     this.lamps.forEach((light,i)=>{light.visible=i<QUALITY[this.quality].lamps&&daylight<.3;light.intensity=6*(1-daylight);});
     for(const material of this.materials.values())if(material.emissive.getHex())material.emissiveIntensity=.08+(1-daylight)*.9;
     const self=this.model.entities.get(this.model.selfID),seat=self?.pose&&this.furnishings?.targets.find(t=>t.id===self.pose.target_id),focus=furnitureView(p,self?.yaw||0,seat);
+    if((seat?.id||'')!==this.seatViewID){this.seatViewID=seat?.id||'';if(seat)this.yaw=furnitureCameraYaw(this.model.zone,p,seat,this.yaw,this.distance,this.pitch);}
     this.target.lerp(this.follow.set(focus.x,focus.y,focus.z),1-Math.exp(-dt*10));const aspect=this.width/this.height,reach=this.distance*1.2;
     Object.assign(this.overhead,{left:-reach*aspect,right:reach*aspect,top:reach,bottom:-reach});this.overhead.updateProjectionMatrix();this.overhead.position.set(this.target.x,60,this.target.z);this.overhead.up.set(0,0,-1);this.overhead.lookAt(this.target);
     this.camera.position.set(this.target.x+Math.sin(this.yaw)*this.distance,this.target.y+Math.tan(this.pitch)*this.distance,this.target.z+Math.cos(this.yaw)*this.distance);this.camera.lookAt(this.target);

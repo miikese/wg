@@ -341,6 +341,13 @@ instance batches (28 calls, 292 instances, 4,992 triangles for shipped content)
 and adds no point lights. Optional full-body GLBs without a sit clip display the
 procedural rig while sitting. Seat occupancy is session state and does not persist.
 
+On entering a seat, choose an initial camera angle into the room when wall
+retraction would leave less than 2.4 m of viewing distance. Prefer the view in
+front of the character; keep an already roomy angle. This happens once per seat
+entry so subsequent mouse/touch/controller orbit retains user control. The live
+test additionally requires enough horizontal camera distance to show the seated
+character and furniture; pose correctness alone does not establish usable framing.
+
 Update the existing house gateway regression to navigate using loaded collision
 and the current store mirror, replacing its obsolete outdoor-coordinate assumption.
 Keep prior phase performance status separate; software WebGL does not establish

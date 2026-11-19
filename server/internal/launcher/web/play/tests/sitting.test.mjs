@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {WorldModel} from '../model.js';
 import {zone} from './room-fixture.mjs';
-import {furnitureTargets,furnitureView} from '../furniture-layout.js';
+import {furnitureTargets,furnitureView,furnitureCameraYaw} from '../furniture-layout.js';
 import {constrainCamera,containsBuilding} from '../building-layout.js';
 import * as THREE from '../vendor/three.module.js';
 import {CharacterLibrary} from '../characters.js';
@@ -39,5 +39,14 @@ test('full skins with a sit clip use cushion offsets; missing sit clips fall bac
   rig.update(.05,0,0,1000,{kind:'sit',seatHeight:.7,backOffset:.875});
   assert.equal(entry.object.visible,hasSit);assert.equal(rig.body.visible,!hasSit);assert.equal(entry.object.position.z,.875);
   rig.update(.05,0,0,2000);assert.equal(entry.object.visible,true);assert.equal(rig.body.visible,false);assert.deepEqual(entry.object.position,entry.bindPosition);library.dispose();
+ }
+});
+
+test('sitting initially chooses a roomy view when the wall crowds the camera',()=>{
+ for(const seat of furnitureTargets(zone).filter(t=>t.kind==='seat')){
+  const yaw=furnitureCameraYaw(zone,seat.position,seat,seat.yaw,5,Math.atan2(1.2,5)),focus=furnitureView(seat.position,seat.yaw,seat);
+  const safe=constrainCamera(zone,seat.position,focus,{x:focus.x+Math.sin(yaw)*5,y:focus.y+1.2,z:focus.z+Math.cos(yaw)*5});
+  assert.ok(Math.hypot(safe.x-focus.x,safe.y-focus.y,safe.z-focus.z)>=2.4);
+  assert.equal(furnitureCameraYaw(zone,seat.position,seat,yaw,5,Math.atan2(1.2,5)),yaw);
  }
 });
