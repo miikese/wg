@@ -3,6 +3,7 @@ import {spawn} from 'node:child_process';
 import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
+import {verifyHubCollision} from './collision-browser-check.mjs';
 
 const base=process.env.BROWSER_PLAY_URL||'http://127.0.0.1:8080';
 assert.equal((await fetch(base+'/readyz')).status,200,'gateway readiness');
@@ -62,6 +63,9 @@ try{
   const body=await page.call('Network.getResponseBody',{requestId:response.requestId});
   const content=JSON.parse(body.base64Encoded?Buffer.from(body.body,'base64').toString():body.body);
   const snapshot=page.messages.findLast(m=>m.type==='snapshot'),speed=content.world.zones.find(z=>z.id===snapshot.zone_id).speed;
+  if(process.env.BROWSER_TEST_COLLISION==='1'){
+    await verifyHubCollision(page,content,check);
+  }else{
   const before=serverSample().position,start=page.frames.length;
   // Schedule the one-second hold in the page to avoid CDP round-trip delays.
   await page.eval(`new Promise(resolve=>{document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW',key:'w',bubbles:true}));setTimeout(()=>{document.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW',key:'w',bubbles:true}));resolve();},1000);})`);
@@ -90,6 +94,7 @@ try{
   await page.call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});const oldYaw=await yaw();
   await page.call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x:world.x,y:world.y}]});await page.call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{id:1,x:world.x-80,y:world.y}]});await page.call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await until(async()=>Math.abs(await yaw()-oldYaw)>.2,'single-finger orbit');
   check('one-finger drag orbits the camera');
+  }
   for(const input of page.sent.filter(m=>m.type==='input')){assert.deepEqual(Object.keys(input).sort(),['move','seq','type','version']);assert.ok(Math.hypot(input.move.x,input.move.z)<=1.000001);}
   assert.deepEqual(page.errors,[]);assert.equal(serverSample().id,snapshot.self_id);
   if(process.env.BROWSER_TEST_SCREENSHOT){const shot=await page.call('Page.captureScreenshot',{format:'png'});await writeFile(process.env.BROWSER_TEST_SCREENSHOT,Buffer.from(shot.data,'base64'));}

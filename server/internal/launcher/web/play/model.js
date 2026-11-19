@@ -1,3 +1,4 @@
+import {collisionFor} from './collision.js';
 export const STEP = 0.05;
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const inCircle = (p, circle) => !!circle && distance(p, circle.position) <= circle.radius;
@@ -18,9 +19,9 @@ export function movementDebug(keys,move,yaw,predicted,server) {
 }
 export function facing(move,previous=0) {return Math.hypot(move.x,move.z)>1e-6?Math.atan2(-move.x,-move.z):previous;}
 export function lerpYaw(a,b,t) {return a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;}
-export function advance(p, move, zone) {
+export function advance(p, move, zone, collision=collisionFor(zone)) {
   const m = direction(move.x, move.z);
-  return {x: Math.max(zone.bounds.min.x, Math.min(zone.bounds.max.x, p.x + m.x * zone.speed * STEP)), z: Math.max(zone.bounds.min.z, Math.min(zone.bounds.max.z, p.z + m.z * zone.speed * STEP))};
+  return collision.move(p,m,zone.speed*STEP,zone.bounds);
 }
 export function colorFor(key, fallback = '#7fcab9') {
   if (!key) return fallback;
@@ -61,6 +62,7 @@ export class WorldModel {
     const transfer = this.zoneID && this.zoneID !== m.zone_id;
     this.entities.clear(); this.pending = []; this.mission = null; this.zoneID = m.zone_id; this.selfID = m.self_id; this.tick = m.tick; this.seq = transfer ? Math.max(this.seq, m.last_seq) : m.last_seq;
     this.zone = m.zone_id.startsWith('house:') && house ? {bounds:{min:house.layout.min,max:house.layout.max},speed:house.layout.speed} : this.content.world.zones.find(z => z.id === m.zone_id) || this.content.world.zones[0];
+    this.collision=collisionFor(this.zone);
     for (const e of m.entities || []) this.sample(e);
     const self = this.entities.get(this.selfID);
     this.serverPosition = self ? {...self.position} : null;
@@ -71,7 +73,7 @@ export class WorldModel {
     this.serverPosition = {...position};
     this.pending = this.pending.filter(p => p.seq > ack);
     this.seq = Math.max(this.seq, ack);
-    this.position = this.pending.reduce((p, input) => advance(p, input.move, this.zone), {...position});
+    this.position = this.pending.reduce((p, input) => advance(p, input.move, this.zone,this.collision), {...position});
     this.updatedAt = this.now();
   }
   delta(m) {
@@ -80,12 +82,13 @@ export class WorldModel {
     for (const id of m.removed || []) this.entities.delete(id);
     for (const e of [...(m.added || []), ...(m.updated || [])]) this.sample(e);
     const self = this.entities.get(this.selfID);
-    if (self) this.reconcile(self.position, m.last_seq);
+    if (m.self_position || self) this.reconcile(m.self_position || self.position, m.last_seq);
   }
   missionState(state, definition) {
     const changed = this.mission?.run_id !== state.run_id;
     if (changed) { this.entities.clear(); this.pending = []; this.seq = state.last_seq; }
     this.mission = {...state, objectives:objectiveGraph(state, definition)}; this.zone = state.zone; this.zoneID = `mission:${state.run_id}`;
+    this.collision=collisionFor(this.zone);
     this.observeTime(state.time);
     const active=new Set([this.selfID,...(state.participants||[]).map(p=>p.character_id)]);
     for(const id of this.entities.keys())if(!active.has(id))this.entities.delete(id);
@@ -99,7 +102,7 @@ export class WorldModel {
   input(move) {
     if (!this.canMove() || this.pending.length >= 8 || this.now() - this.updatedAt > 1000) return null;
     const input = {version:1,type:'input',move:direction(move.x,move.z),seq:++this.seq};
-    this.pending.push(input); this.position = advance(this.position, input.move, this.zone); return input;
+    this.pending.push(input); this.position = advance(this.position, input.move, this.zone,this.collision); return input;
   }
   renderPosition(e, delay = 100) {
     if (e.id === this.selfID) return this.position;

@@ -3,6 +3,7 @@ import {City} from './city.js';
 import {SkyCycle} from './sky.js';
 import {CharacterLibrary} from './characters.js';
 import {colorFor, cameraDirection} from './model.js';
+import {colliderParts} from './collision.js';
 
 const QUALITY={low:{ratio:1,shadows:false,lamps:0},medium:{ratio:1.5,shadows:false,lamps:2},high:{ratio:2,shadows:true,lamps:4}};
 
@@ -41,6 +42,23 @@ export class Renderer {
   movement(x,z) {return cameraDirection(x,z,this.topDown?0:this.yaw);}
   orbit(x,z,seconds) {if(this.topDown)return;this.yaw-=x*seconds*2.4;this.pitch=THREE.MathUtils.clamp(this.pitch+z*seconds*1.6,.2,1.15);}
   zoom(amount) {this.distance=THREE.MathUtils.clamp(this.distance+amount,3,12);}
+  setColliderDebug(visible){this.showColliders=visible;if(this.colliderWire)this.colliderWire.visible=visible;}
+  rebuildColliderDebug(){
+    this.colliderWire?.removeFromParent();this.colliderGeometry?.dispose();this.colliderMaterial?.dispose();
+    const points=[];
+    for(const c of this.model.zone.colliders||[])for(const part of colliderParts(c)){
+      const shape=[];
+      if(part.radius){for(let i=0;i<24;i++)shape.push([Math.cos(i*Math.PI/12)*part.radius,Math.sin(i*Math.PI/12)*part.radius]);}
+      else shape.push([-part.size.x/2,-part.size.z/2],[part.size.x/2,-part.size.z/2],[part.size.x/2,part.size.z/2],[-part.size.x/2,part.size.z/2]);
+      const at=(p,y)=>[part.position.x+p[0]*Math.cos(part.yaw)+p[1]*Math.sin(part.yaw),y,part.position.z-p[0]*Math.sin(part.yaw)+p[1]*Math.cos(part.yaw)];
+      for(let i=0;i<shape.length;i++){
+        const a=shape[i],b=shape[(i+1)%shape.length];points.push(...at(a,.035),...at(b,.035),...at(a,c.height),...at(b,c.height),...at(a,.035),...at(a,c.height));
+      }
+    }
+    this.colliderGeometry=new THREE.BufferGeometry();this.colliderGeometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+    this.colliderMaterial=new THREE.LineBasicMaterial({color:'#ff647c',depthTest:false,transparent:true,opacity:.8});
+    this.colliderWire=new THREE.LineSegments(this.colliderGeometry,this.colliderMaterial);this.colliderWire.name='collider_wireframes';this.colliderWire.visible=!!this.showColliders;this.colliderWire.renderOrder=10;this.root.add(this.colliderWire);
+  }
   geometry(kind) {
     if(!this.geometries.has(kind))this.geometries.set(kind,kind==='ring'?new THREE.RingGeometry(.85,1,24):new THREE.BoxGeometry(1,1,1));return this.geometries.get(kind);
   }
@@ -59,6 +77,7 @@ export class Renderer {
   rebuild(house) {
     const interior=this.model.zoneID.startsWith('house:'),mission=this.model.mission,key=JSON.stringify([this.model.zoneID,this.model.zone.bounds,house?.home_id]);if(key===this.zoneKey)return;
     this.zoneKey=key;this.city?.dispose();this.city=null;this.drop(this.world);this.world=new THREE.Group();this.root.add(this.world);this.lamps=[];
+    this.rebuildColliderDebug();
     for(const entry of this.avatars.values()){entry.rig.dispose();this.drop(entry.group);}this.avatars.clear();for(const marker of this.markers.values())this.drop(marker);this.markers.clear();
     const b=this.model.zone.bounds,w=b.max.x-b.min.x,d=b.max.z-b.min.z,cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2;
     if(interior||mission)this.box(this.world,cx,-.15,cz,w,.3,d,interior?'#494a61':'#426a5b');
@@ -132,6 +151,7 @@ export class Renderer {
     for(const e of entities)dot(this.model.renderPosition(e),e.id===this.model.selfID?'#afffe3':'#78a6ec',e.id===this.model.selfID?4:3);c.fillStyle='#829cb9';c.font='9px system-ui';c.fillText(`N ↑ · ±${Math.round(range)}m`,7,12);
   }
   dispose() {
+    this.colliderGeometry?.dispose();this.colliderMaterial?.dispose();this.colliderWire?.removeFromParent();
     this.city?.dispose();this.skyCycle.dispose();this.characters.dispose();this.events.abort();this.labels.remove();this.root.traverse(o=>{if(o.isLight)o.dispose();});for(const geometry of this.geometries.values())geometry.dispose();for(const material of this.materials.values())material.dispose();this.webgl.dispose();this.avatars.clear();this.markers.clear();
   }
 }

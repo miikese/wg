@@ -69,6 +69,7 @@ launch-test:
 
 browser-test:
 	node server/internal/launcher/tests/model.test.mjs
+	node --test server/internal/launcher/web/play/tests/collision.test.mjs server/internal/launcher/web/play/tests/city.test.mjs
 	node --check server/internal/launcher/web/play/app.js
 	node --check server/internal/launcher/web/play/render.js
 
