@@ -51,6 +51,7 @@ export class WorldModel {
     const previous = this.entities.get(e.id);
     const at = this.now();
     const entity = {...previous, ...e};
+    entity.pose = e.pose || null;
     if (previous && (e.appearance_version || 0) < (previous.appearance_version || 0)) {
       entity.appearance = previous.appearance; entity.appearance_version = previous.appearance_version;
     } else if (e.appearance === undefined) entity.appearance = previous?.appearance || {};

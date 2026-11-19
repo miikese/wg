@@ -1,0 +1,432 @@
+{
+  "id": "cafe",
+  "building_id": "cafe",
+  "light_color": "ffd19a",
+  "furniture": [
+    {
+      "id": "coffee_counter",
+      "type": "kitchen_counter",
+      "title": "Coffee Counter",
+      "position": {
+        "x": 1.75,
+        "y": 0,
+        "z": -2.95
+      },
+      "rotation": 0,
+      "size": {
+        "x": 2.4,
+        "y": 0.95,
+        "z": 0.75
+      },
+      "colors": {
+        "body": "9d704b",
+        "trim": "efd4a4",
+        "detail": "648f79"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 2.4,
+          "z": 0.75
+        },
+        "height": 0.95,
+        "solid": true
+      }
+    },
+    {
+      "id": "coffee_machine",
+      "type": "coffee_machine",
+      "title": "Coffee Machine",
+      "position": {
+        "x": 1.7,
+        "y": 0.96,
+        "z": -2.95
+      },
+      "rotation": 0,
+      "size": {
+        "x": 0.7,
+        "y": 0.58,
+        "z": 0.55
+      },
+      "colors": {
+        "body": "425258",
+        "trim": "cfb88c",
+        "detail": "79a39c"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 0.7,
+          "z": 0.55
+        },
+        "height": 1.54,
+        "solid": true
+      }
+    },
+    {
+      "id": "cafe_register",
+      "type": "cash_register",
+      "title": "Cafe Register",
+      "position": {
+        "x": 2.45,
+        "y": 0.96,
+        "z": -2.95
+      },
+      "rotation": 0,
+      "size": {
+        "x": 0.45,
+        "y": 0.35,
+        "z": 0.4
+      },
+      "colors": {
+        "body": "9d704b",
+        "trim": "efd4a4",
+        "detail": "648f79"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 0.45,
+          "z": 0.4
+        },
+        "height": 1.31,
+        "solid": true
+      }
+    },
+    {
+      "id": "left_table",
+      "type": "table",
+      "title": "Left Table",
+      "position": {
+        "x": -1.8,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": 0,
+      "size": {
+        "x": 1.25,
+        "y": 0.78,
+        "z": 1.0
+      },
+      "colors": {
+        "body": "9d704b",
+        "trim": "efd4a4",
+        "detail": "648f79"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 1.25,
+          "z": 1.0
+        },
+        "height": 0.78,
+        "solid": true
+      }
+    },
+    {
+      "id": "right_table",
+      "type": "table",
+      "title": "Right Table",
+      "position": {
+        "x": 1.7,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": 0,
+      "size": {
+        "x": 1.25,
+        "y": 0.78,
+        "z": 1.0
+      },
+      "colors": {
+        "body": "9d704b",
+        "trim": "efd4a4",
+        "detail": "648f79"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 1.25,
+          "z": 1.0
+        },
+        "height": 0.78,
+        "solid": true
+      }
+    },
+    {
+      "id": "left_chair",
+      "type": "chair",
+      "title": "Left Chair",
+      "position": {
+        "x": -1.8,
+        "y": 0,
+        "z": -2.0
+      },
+      "rotation": 3.141592653589793,
+      "size": {
+        "x": 0.7,
+        "y": 1.1,
+        "z": 0.75
+      },
+      "colors": {
+        "body": "9d704b",
+        "trim": "efd4a4",
+        "detail": "648f79"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 0.7,
+          "z": 0.75
+        },
+        "height": 1.1,
+        "solid": true
+      },
+      "interaction": {
+        "kind": "seat",
+        "position": {
+          "x": 0,
+          "z": -0.92
+        },
+        "radius": 1.25,
+        "seats": [
+          {
+            "id": "seat",
+            "position": {
+              "x": 0,
+              "z": -0.84
+            },
+            "yaw": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "right_chair",
+      "type": "chair",
+      "title": "Right Chair",
+      "position": {
+        "x": 1.7,
+        "y": 0,
+        "z": 2.0
+      },
+      "rotation": 0,
+      "size": {
+        "x": 0.7,
+        "y": 1.1,
+        "z": 0.75
+      },
+      "colors": {
+        "body": "9d704b",
+        "trim": "efd4a4",
+        "detail": "648f79"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 0.7,
+          "z": 0.75
+        },
+        "height": 1.1,
+        "solid": true
+      },
+      "interaction": {
+        "kind": "seat",
+        "position": {
+          "x": 0,
+          "z": -0.92
+        },
+        "radius": 1.25,
+        "seats": [
+          {
+            "id": "seat",
+            "position": {
+              "x": 0,
+              "z": -0.84
+            },
+            "yaw": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "cafe_sofa",
+      "type": "sofa",
+      "title": "Cafe Sofa",
+      "position": {
+        "x": -1.7,
+        "y": 0,
+        "z": 2.3
+      },
+      "rotation": 0,
+      "size": {
+        "x": 2.2,
+        "y": 1.1,
+        "z": 0.9
+      },
+      "colors": {
+        "body": "b77954",
+        "trim": "ebc895",
+        "detail": "548478"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 2.2,
+          "z": 0.9
+        },
+        "height": 1.1,
+        "solid": true
+      },
+      "interaction": {
+        "kind": "seat",
+        "position": {
+          "x": 0,
+          "z": -0.92
+        },
+        "radius": 1.25,
+        "seats": [
+          {
+            "id": "left",
+            "position": {
+              "x": -0.55,
+              "z": -0.92
+            },
+            "yaw": 0
+          },
+          {
+            "id": "right",
+            "position": {
+              "x": 0.55,
+              "z": -0.92
+            },
+            "yaw": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "cafe_lamp",
+      "type": "lamp",
+      "title": "Cafe Lamp",
+      "position": {
+        "x": 2.85,
+        "y": 0,
+        "z": 2.9
+      },
+      "rotation": 0,
+      "size": {
+        "x": 0.4,
+        "y": 2.2,
+        "z": 0.4
+      },
+      "colors": {
+        "body": "9d704b",
+        "trim": "efd4a4",
+        "detail": "648f79"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 0.4,
+          "z": 0.4
+        },
+        "height": 2.2,
+        "solid": true
+      }
+    },
+    {
+      "id": "cafe_plant",
+      "type": "plant",
+      "title": "Cafe Plant",
+      "position": {
+        "x": -2.85,
+        "y": 0,
+        "z": -3.1
+      },
+      "rotation": 0,
+      "size": {
+        "x": 0.55,
+        "y": 1.5,
+        "z": 0.55
+      },
+      "colors": {
+        "body": "a2704e",
+        "trim": "6f8e61",
+        "detail": "548771"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 0.55,
+          "z": 0.55
+        },
+        "height": 1.5,
+        "solid": true
+      }
+    },
+    {
+      "id": "cafe_rug",
+      "type": "rug",
+      "title": "Cafe Rug",
+      "position": {
+        "x": 0,
+        "y": 0.01,
+        "z": 0.3
+      },
+      "rotation": 0,
+      "size": {
+        "x": 5.0,
+        "y": 0.025,
+        "z": 3.8
+      },
+      "colors": {
+        "body": "b99168",
+        "trim": "e5cf9c",
+        "detail": "729182"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 5.0,
+          "z": 3.8
+        },
+        "height": 0.035,
+        "solid": false
+      }
+    }
+  ]
+}

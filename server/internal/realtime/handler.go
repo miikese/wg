@@ -255,6 +255,10 @@ func worldError(err error) protocol.ServerMessage {
 		code = "zone_full"
 	case errors.Is(err, world.ErrSequence):
 		code = "invalid_sequence"
+	case errors.Is(err, world.ErrProximity):
+		code = "not_near_furniture"
+	case errors.Is(err, world.ErrSeatOccupied):
+		code = "seat_occupied"
 	}
 	return errorMessage(code, err.Error())
 }
@@ -470,6 +474,22 @@ func (h *Handler) session(ctx context.Context, conn *websocket.Conn, playerID st
 				}
 				if err := h.world.HouseAction(ctx, sub, in.message.Type, in.message.HomeID, in.message.TargetID); err != nil {
 					m := houseError(err)
+					response = &m
+				}
+			case "furniture_interact", "furniture_stand":
+				if sub == nil {
+					m := errorMessage("not_joined", "Join a public zone first.")
+					response = &m
+					break
+				}
+				var err error
+				if in.message.Type == "furniture_stand" {
+					err = h.world.Stand(ctx, sub)
+				} else {
+					err = h.world.Interact(ctx, sub, in.message.TargetID)
+				}
+				if err != nil {
+					m := worldError(err)
 					response = &m
 				}
 			case "list_inventory", "equip", "unequip", "save_preset", "load_preset":

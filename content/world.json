@@ -21,15 +21,7 @@
       "interest_radius": 64,
       "max_players": 256,
       "snapshot_hz": 5,
-      "clothing_stores": [
-        {
-          "position": {
-            "x": 16,
-            "z": -16
-          },
-          "radius": 2
-        }
-      ],
+      "clothing_stores": [],
       "player_radius": 0.4,
       "collision_cell_size": 8,
       "roads": [
@@ -55,13 +47,6 @@
         }
       ],
       "interaction_points": [
-        {
-          "position": {
-            "x": 24,
-            "z": 12
-          },
-          "radius": 1
-        },
         {
           "position": {
             "x": 0,

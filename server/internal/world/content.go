@@ -106,6 +106,9 @@ func (c Content) Validate() error {
 		if err := z.validateCollision(); err != nil {
 			return err
 		}
+		if err := z.validateInteriors(); err != nil {
+			return err
+		}
 	}
 	cc := c.Clock
 	if !(0 < cc.Dawn && cc.Dawn < cc.Day && cc.Day < cc.Dusk && cc.Dusk < cc.Night && cc.Night < 1) {

@@ -134,6 +134,13 @@ func DecodeClient(data []byte) (ClientMessage, error) {
 		if m.TargetID == "" || len(m.TargetID) > 64 {
 			return m, errors.New("invalid target")
 		}
+	case "furniture_interact":
+		expected = 3
+		if m.TargetID == "" || len(m.TargetID) > 128 {
+			return m, errors.New("invalid furniture target")
+		}
+	case "furniture_stand":
+		expected = 2
 	case "exit_house":
 		expected = 2
 	case "leave":
@@ -179,13 +186,20 @@ type Appearance struct {
 	FullSkin  string `json:"full_skin,omitempty"`
 }
 
-// Entity contains server-derived identity, position, facing, and optional appearance.
+// Pose identifies a server-owned sitting state. A nil pose means standing.
+type Pose struct {
+	Kind     string `json:"kind"`
+	TargetID string `json:"target_id"`
+}
+
+// Entity contains server-derived identity, position, facing, pose, and appearance.
 type Entity struct {
 	encoding          *entityEncoding
 	ID                string      `json:"id"`
 	Name              string      `json:"name"`
 	Position          Vector      `json:"position"`
 	Yaw               float64     `json:"yaw"`
+	Pose              *Pose       `json:"pose"`
 	AppearanceVersion uint64      `json:"appearance_version,omitempty"`
 	Appearance        *Appearance `json:"appearance,omitempty"`
 }
@@ -196,6 +210,7 @@ type entityEncoding struct {
 	Name              string
 	Position          Vector
 	Yaw               float64
+	Pose              *Pose
 	AppearanceVersion uint64
 	Appearance        *Appearance
 	data              []byte
@@ -203,7 +218,11 @@ type entityEncoding struct {
 }
 
 func (e Entity) encodingMatches() bool {
-	return e.encoding != nil && e.encoding.ID == e.ID && e.encoding.Name == e.Name && e.encoding.Position == e.Position && e.encoding.Yaw == e.Yaw && e.encoding.AppearanceVersion == e.AppearanceVersion && (e.Appearance == nil || e.encoding.Appearance != nil && *e.encoding.Appearance == *e.Appearance)
+	return e.encoding != nil && e.encoding.ID == e.ID && e.encoding.Name == e.Name && e.encoding.Position == e.Position && e.encoding.Yaw == e.Yaw && samePose(e.encoding.Pose, e.Pose) && e.encoding.AppearanceVersion == e.AppearanceVersion && (e.Appearance == nil || e.encoding.Appearance != nil && *e.encoding.Appearance == *e.Appearance)
+}
+
+func samePose(a, b *Pose) bool {
+	return a == b || a != nil && b != nil && *a == *b
 }
 
 // WithCachedJSON encodes a changed entity once per publication tick.
@@ -226,7 +245,12 @@ func (e Entity) WithCachedJSON() Entity {
 		value := *e.Appearance
 		appearance = &value
 	}
-	e.encoding = &entityEncoding{ID: e.ID, Name: e.Name, Position: e.Position, Yaw: e.Yaw, AppearanceVersion: e.AppearanceVersion, Appearance: appearance, data: raw, withoutAppearance: withoutAppearance}
+	var pose *Pose
+	if e.Pose != nil {
+		value := *e.Pose
+		pose = &value
+	}
+	e.encoding = &entityEncoding{ID: e.ID, Name: e.Name, Position: e.Position, Yaw: e.Yaw, Pose: pose, AppearanceVersion: e.AppearanceVersion, Appearance: appearance, data: raw, withoutAppearance: withoutAppearance}
 	return e
 }
 

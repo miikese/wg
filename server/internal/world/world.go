@@ -18,12 +18,13 @@ const inputLease = 250 * time.Millisecond
 
 // ErrClosed indicates a stopped world; other errors describe rejected client actions.
 var (
-	ErrClosed   = errors.New("world closed")
-	ErrZone     = errors.New("unknown zone")
-	ErrJoined   = errors.New("character already joined")
-	ErrCapacity = errors.New("zone full")
-	ErrSequence = errors.New("sequence must increase")
-	ErrInput    = errors.New("invalid movement")
+	ErrClosed       = errors.New("world closed")
+	ErrZone         = errors.New("unknown zone")
+	ErrJoined       = errors.New("character already joined")
+	ErrCapacity     = errors.New("zone full")
+	ErrSequence     = errors.New("sequence must increase")
+	ErrInput        = errors.New("invalid movement")
+	ErrSeatOccupied = errors.New("seat is already occupied")
 )
 
 // Character is obtained from trusted account storage, never a client message.
@@ -48,6 +49,7 @@ type Subscription struct {
 func (s *Subscription) Messages() <-chan protocol.ServerMessage { return s.messages }
 
 type player struct {
+	seatID      string
 	entity      protocol.Entity
 	sub         *Subscription
 	move        protocol.Vector
@@ -57,9 +59,11 @@ type player struct {
 	nextVisible map[string]protocol.Entity
 }
 type zone struct {
-	cfg       ZoneConfig
-	collision *CollisionGrid
-	players   map[string]*player
+	seatTargets map[string]seatTarget
+	occupants   map[string]string
+	cfg         ZoneConfig
+	collision   *CollisionGrid
+	players     map[string]*player
 }
 type result struct {
 	audience *ChatAudience
@@ -254,6 +258,8 @@ func (w *World) apply(cmd command, now time.Time) result {
 		return result{sub: s}
 	case "enter_house", "exit_house", "invite_house", "kick_house", "wardrobe_location":
 		return w.applyHouse(cmd, now)
+	case "furniture_interact", "furniture_stand":
+		return w.applyFurniture(cmd, now)
 	case "appearance":
 		if cmd.sub == nil {
 			return result{err: ErrInput}
@@ -281,6 +287,9 @@ func (w *World) apply(cmd command, now time.Time) result {
 		if cmd.seq <= p.seq {
 			return result{err: ErrSequence}
 		}
+		if cmd.move.X != 0 || cmd.move.Z != 0 {
+			w.clearSeat(cmd.sub)
+		}
 		p.move, p.seq, p.inputAt = cmd.move, cmd.seq, now
 		return result{}
 	case "leave":
@@ -295,6 +304,7 @@ func (w *World) remove(s *Subscription) {
 	if s == nil || w.active[s.character] != s {
 		return
 	}
+	w.clearSeat(s)
 	delete(w.zones[s.zone].players, s.character)
 	delete(w.active, s.character)
 	close(s.messages)
@@ -314,7 +324,7 @@ func (w *World) step(now time.Time) {
 			z.collision = NewCollisionGrid(z.cfg.Colliders, radiusFor(z.cfg), z.cfg.CollisionCellSize)
 		}
 		for _, p := range z.players {
-			if now.Sub(p.inputAt) <= inputLease {
+			if p.seatID == "" && now.Sub(p.inputAt) <= inputLease {
 				direction := p.move
 				if magnitude := math.Hypot(direction.X, direction.Z); magnitude > 1 {
 					direction.X /= magnitude
@@ -343,7 +353,7 @@ func (w *World) step(now time.Time) {
 				visible[entity.ID] = entity
 				if old, ok := p.visible[entity.ID]; !ok {
 					msg.Added = append(msg.Added, entity)
-				} else if old.ID != entity.ID || old.Name != entity.Name || old.Position != entity.Position || old.Yaw != entity.Yaw || old.AppearanceVersion != entity.AppearanceVersion {
+				} else if old.ID != entity.ID || old.Name != entity.Name || old.Position != entity.Position || old.Yaw != entity.Yaw || old.Pose != entity.Pose || old.AppearanceVersion != entity.AppearanceVersion {
 					if msg.Updated == nil {
 						msg.Updated = make([]protocol.Entity, 0, len(p.visible))
 					}

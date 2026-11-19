@@ -260,32 +260,11 @@ func TestHouseGatewayIntegration(t *testing.T) {
 	if persisted.AppearanceVersion != state.AppearanceVersion || persisted.Equipped["head"] != "canvas_cap" {
 		t.Fatal("reconnect lost outfit", persisted)
 	}
-	// Reach the store through authoritative inputs, then change clothes there.
-	var seq uint64
-	for {
-		seq++
-		raw, err := json.Marshal(protocol.ClientMessage{Version: 1, Type: "input", Move: &protocol.Vector{X: 1}, Seq: &seq})
-		if err != nil {
-			t.Fatal(err)
-		}
-		send(ctx, t, owner, string(raw))
-		m := readType(ctx, t, owner, "delta")
-		reached := false
-		for _, e := range m.Updated {
-			if e.ID == ids[0] && e.Position.X >= 10 {
-				reached = true
-			}
-		}
-		if reached {
-			break
-		}
+	// Follow current authoritative collision/content to the furnished store mirror.
+	if len(content.Zones[0].ClothingStores) != 1 || snap.SelfPosition == nil {
+		t.Fatal("missing store or owner position")
 	}
-	seq++
-	raw, err := json.Marshal(protocol.ClientMessage{Version: 1, Type: "input", Move: &protocol.Vector{}, Seq: &seq})
-	if err != nil {
-		t.Fatal(err)
-	}
-	send(ctx, t, owner, string(raw))
+	walkToStore(ctx, t, owner, content.Zones[0], *snap.SelfPosition, content.Zones[0].ClothingStores[0].Position)
 	send(ctx, t, owner, `{"version":1,"type":"unequip","slot":"head"}`)
 	if changed := wardrobeState(ctx, t, owner, "unequip"); changed.AppearanceVersion != state.AppearanceVersion+1 || len(changed.Equipped) != 0 {
 		t.Fatal("store mutation", changed)

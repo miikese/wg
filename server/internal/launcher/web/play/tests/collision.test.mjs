@@ -5,9 +5,11 @@ import {CollisionGrid,collisionFor,validateCollisionZone} from '../collision.js'
 import {WorldModel,advance} from '../model.js';
 import {City} from '../city.js';
 import {Renderer} from '../render.js';
+import {zone as resolvedZone} from './room-fixture.mjs';
 
 const fixture=JSON.parse(await readFile(new URL('../../../../../../content/tests/collision_cases.json',import.meta.url),'utf8'));
 const world=JSON.parse(await readFile(new URL('../../../../../../content/world.json',import.meta.url),'utf8'));
+world.zones[0]=resolvedZone;
 test('shared fixture covers at least 30 collision cases',()=>assert.ok(fixture.cases.length>=30));
 test('hub collider authoring keeps roads, spawn, doors and interactions clear',()=>{
   assert.equal(validateCollisionZone(world.zones[0]),true);

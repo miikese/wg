@@ -238,6 +238,7 @@ func (w *World) snapshot(p *player, now time.Time) {
 	w.send(p.sub, protocol.ServerMessage{Version: protocol.Version, Type: "world_time", Tick: w.tick, Time: &clock})
 }
 func (w *World) transfer(p *player, zoneID string, position protocol.Vector, action, homeID string, now time.Time) {
+	w.clearSeat(p.sub)
 	old := p.sub.zone
 	delete(w.zones[old].players, p.sub.character)
 	p.sub.zone = zoneID

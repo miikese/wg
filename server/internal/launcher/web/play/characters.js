@@ -78,11 +78,13 @@ export class CharacterRig {
     const top=this.appearance.full_skin?skin:styles.top.color,bottom=this.appearance.full_skin?skin:styles.bottom.color;
     this.parts.torso=p(this.body,'torso',[0,1.04,0],[.85,.76,.55],top);
     this.parts.head=p(this.body,'head',[0,1.94,-.02],[1.15,1.1,1.04],skin,'round');
-    this.parts.arms=[];this.parts.legs=[];this.parts.feet=[];
+    this.parts.arms=[];this.parts.legs=[];this.parts.feet=[];this.parts.knees=[];this.parts.calves=[];
     for(const [i,side] of [-1,1].entries()) {
       const arm=new THREE.Group();arm.name=i?'arm_right':'arm_left';arm.position.set(side*.56,1.35,0);this.body.add(arm);p(arm,'arm',[0,-.24,0],[.3,.54,.32],top,'round');p(arm,'hand',[0,-.47,-.015],[.3,.28,.3],skin,'round');this.parts.arms.push(arm);
       const leg=new THREE.Group();leg.name=i?'leg_right':'leg_left';leg.position.set(side*.23,.65,0);this.body.add(leg);p(leg,'leg',[0,-.22,0],[.35,.46,.4],bottom);this.parts.legs.push(leg);
-      const foot=p(leg,i?'foot_right':'foot_left',[0,-.51,-.1],[.43,.26,.62],styles.shoes.color);p(foot,'sole',[0,-.13,0],[.44,.08,.64],'#f4f1db');this.parts.feet.push(foot);
+      const knee=new THREE.Group();knee.position.set(0,-.35,0);leg.add(knee);this.parts.knees.push(knee);
+      const calf=p(knee,'calf',[0,-.13,0],[.3,.26,.35],bottom);calf.visible=false;this.parts.calves.push(calf);
+      const foot=p(knee,i?'foot_right':'foot_left',[0,-.16,-.1],[.43,.26,.62],styles.shoes.color);p(foot,'sole',[0,-.13,0],[.44,.08,.64],'#f4f1db');this.parts.feet.push(foot);
     }
     this.eyes=[];this.brows=[];
     for(const side of [-1,1]) {
@@ -131,25 +133,29 @@ export class CharacterRig {
     if(triangleCount(object)+(replacing?0:triangleCount(this.root))>=6000)return;
     if(slot==='full_skin') {const box=new THREE.Box3().setFromObject(object),size=box.getSize(new THREE.Vector3());if(!Number.isFinite(size.y)||size.y<.001)return;this.body.visible=false;if(this.particles)this.particles.visible=false;this.root.add(object);object.scale.setScalar(2.6/size.y);object.position.y=-box.min.y*object.scale.y;}
     else {const mount=this.mounts[slot];mount.clear();mount.add(object);}
-    this.loaded.push(object);const mixer=new THREE.AnimationMixer(object);const actions=Object.fromEntries(asset.animations.map(clip=>[clip.name.toLowerCase(),mixer.clipAction(clip)]));actions.idle?.play();this.actions.push({mixer,actions,current:'idle',fullBody:slot==='full_skin',object,arm:object.getObjectByName('arm_right'),armBindZ:object.getObjectByName('arm_right')?.rotation.z||0});this.root.userData.asset=key;this.root.userData.triangles=triangleCount(this.root);
+    this.loaded.push(object);const mixer=new THREE.AnimationMixer(object);const actions=Object.fromEntries(asset.animations.map(clip=>[clip.name.toLowerCase(),mixer.clipAction(clip)]));actions.idle?.play();this.actions.push({mixer,actions,current:'idle',fullBody:slot==='full_skin',object,bindPosition:object.position.clone(),arm:object.getObjectByName('arm_right'),armBindZ:object.getObjectByName('arm_right')?.rotation.z||0});this.root.userData.asset=key;this.root.userData.triangles=triangleCount(this.root);
   }
   wave(now=performance.now()) {this.waveUntil=now+1800;}
-  update(dt,speed,yaw,now) {
+  update(dt,speed,yaw,now,pose=null) {
     dt=Math.min(.1,Math.max(0,dt));this.speed+= (Math.min(12,speed)-this.speed)*(1-Math.exp(-dt*12));
+    const sitting=pose?.kind==='sit';if(sitting)this.speed=0;
     const moving=this.speed>.3;if(moving!==this.moving){this.hopAge=0;this.moving=moving;}this.hopAge+=dt;
     this.stride+=this.speed*dt*(this.speed>4?3:2.3);const swing=Math.sin(this.stride)*(this.speed>4?.7:.45)*Math.min(1,this.speed);
     this.root.rotation.y=lerpYaw(this.root.rotation.y,yaw,1-Math.exp(-dt*12));
     this.body.position.y=Math.sin(now*.0025+this.seed%9)*.025+(this.hopAge<.22?Math.sin(this.hopAge/.22*Math.PI)*.13:0);
     this.parts.head.rotation.z=Math.sin(now*.0014+this.seed%5)*.035;this.parts.torso.scale.y=1+Math.sin(now*.0025)*.02;
     for(let i=0;i<2;i++){this.parts.legs[i].rotation.x=swing*(i?1:-1);this.parts.arms[i].rotation.x=swing*(i?-1:1);this.parts.arms[i].rotation.z=(i?-1:1)*.08;}
+    this.body.position.z=sitting?(pose.backOffset??.84):0;
+    for(let i=0;i<2;i++){this.parts.knees[i].rotation.x=sitting?-1.35:0;this.parts.calves[i].visible=sitting;}
+    if(sitting){this.body.position.y=(pose.seatHeight??.6)-.65+Math.sin(now*.0025)*.015;for(let i=0;i<2;i++){this.parts.legs[i].rotation.x=1.35;this.parts.arms[i].rotation.x=.5;}}
     const wave=now<this.waveUntil;if(wave){this.parts.arms[1].rotation.z=-2.25+Math.sin(now*.018)*.25;this.parts.arms[1].rotation.x=-.25;}
     const blink=(now+this.seed%3100)%4300;for(const eye of this.eyes)eye.scale.y=blink<130?Math.max(.08,Math.abs(blink-65)/65):1;
     for(let i=0;i<2;i++)this.brows[i].rotation.z=(wave?.18:moving?-.13:.07)*(i?1:-1);
     if(this.tail)this.tail.rotation.z=Math.sin(now*.005)*.18;
     if(this.rim&&this.rarity==='mythic')this.rim.scale.set(1.6+Math.sin(now*.005)*.08,2.75,1.45);
     if(this.particles){for(let i=0;i<12;i++){const t=now*.001+i*Math.PI/6;this.matrix.makeScale(.07,.07,.07);this.matrix.setPosition(Math.cos(t)*.75,1.1+Math.sin(t*1.7)*1.05,Math.sin(t)*.75);this.particles.setMatrixAt(i,this.matrix);}this.particles.instanceMatrix.needsUpdate=true;}
-    const gait=this.speed>4?'run':moving?'walk':'idle';for(const entry of this.actions){const name=wave&&entry.actions.wave?'wave':gait;if(entry.fullBody&&!entry.actions.wave){const fallback=wave&&!entry.arm;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm&&!wave)entry.arm.rotation.z=entry.armBindZ;}if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.15);entry.actions[name]?.reset().fadeIn(.15).play();entry.current=name;}entry.mixer.update(dt);if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
-    this.root.userData.animation=wave?'wave':gait;
+    const gait=sitting?'sit':this.speed>4?'run':moving?'walk':'idle';for(const entry of this.actions){const name=sitting?(entry.actions.sit?'sit':'idle'):wave&&entry.actions.wave?'wave':gait;if(entry.fullBody){const fallback=sitting&&!entry.actions.sit||wave&&!entry.actions.wave&&!entry.arm;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm&&!wave)entry.arm.rotation.z=entry.armBindZ;}if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.15);entry.actions[name]?.reset().fadeIn(.15).play();entry.current=name;}entry.mixer.update(dt);if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y:0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
+    this.root.userData.animation=sitting?'sit':wave?'wave':gait;
   }
   dispose() {if(this.disposed)return;this.disposed=true;for(const entry of this.actions){entry.mixer.stopAllAction();entry.mixer.uncacheRoot(entry.mixer.getRoot());}this.effectMaterial?.dispose();this.root.removeFromParent();this.library.rigs.delete(this);}
 }

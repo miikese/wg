@@ -316,3 +316,32 @@ Every world publication adds owner-only `self_position`, preserving version-one 
 Resolve explicitly referenced building JSON beside the configured world file and publish the resolved metadata/colliders through the existing authenticated content response. Use full thin-wall collision at ground-level windows (their sills cannot be walked through), splitting only the 1.6 m door gap. Render door/window apertures separately from those horizontal collision boxes. Frames/glass, floor/ceiling, bounded lights, local roof/near-wall fade and a camera ray/room constraint use the same source. Keep doors physically passable and animate panels from nearby players, with no new access or transfer protocol. Move store/mission anchors into their actual rooms and remove the fence blocking the Garden Apartments approach.
 
 Use a fixed four-point-light pool (two at Low), shared geometry and per-wall instancing. Preserve Low's DPR 1/30 FPS target, correcting RAF rounding and using elapsed time for short visual transitions at low frame rates. Software WebGL acceptance proves room behavior, not Celeron GPU performance; the hardware FPS target remains explicitly unverified. No prior-phase re-audit or unrelated runtime changes.
+
+### 2026-11-19 — Phase 11g furniture and shared sitting
+
+Keep the five public rooms in the hub. Each building references one strictly
+validated interior JSON file; the loader derives solid boxes, the store mirror
+circle and briefing-table circle from the same furniture metadata used for art.
+All solid equipment blocks movement; rugs remain walkable. Shared apartment
+lounges supply furniture and seating without granting private-home ownership or
+wardrobe access. Wardrobe and mission rewards continue through existing services.
+
+Use two minimal version-one furniture intents and an additive entity pose to
+publish sitting through existing interest snapshots/deltas. The world command
+loop reserves each authored seat atomically, checks current membership and
+proximity, and clears reservations on movement or membership changes. Standing
+publishes an explicit null pose so clients clear old seated animations. Poses
+are immutable while queued; cached entity encoding includes pose state.
+
+Keep the authoritative ground anchor in front of each solid seat, with enough
+clearance for the movement circle. The renderer offsets the rig onto the cushion,
+derives cushion height from the procedural silhouette, bends both knees, and
+aims the seated camera above sofa backs. Furniture uses shared geometry and
+instance batches (28 calls, 292 instances, 4,992 triangles for shipped content)
+and adds no point lights. Optional full-body GLBs without a sit clip display the
+procedural rig while sitting. Seat occupancy is session state and does not persist.
+
+Update the existing house gateway regression to navigate using loaded collision
+and the current store mirror, replacing its obsolete outdoor-coordinate assumption.
+Keep prior phase performance status separate; software WebGL does not establish
+the hardware FPS target.

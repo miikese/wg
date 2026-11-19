@@ -5,7 +5,7 @@
 | Phase | Status | Scope |
 | --- | --- | --- |
 | 11f: Enterable buildings | Done; hardware FPS unverified | Five shared rooms, real openings/glass, authoritative wall/door passage, contained camera, roof/near-wall fading, sliding doors and a four-light pool. Go/Node, world race, lint and a live two-tab walk pass; software WebGL does not establish the 30 FPS hardware target. |
-| 11g: Interiors and equipment | Pending 11f | Data-driven furniture/collision, store mirror, briefing table, shared sitting interactions and furnished rooms. |
+| 11g: Interiors and equipment | In progress | Five furnished shared rooms, matching furniture collision, store mirror, briefing table and authoritative shared sitting implemented. All four relevant Go packages, focused race checks, scoped CI lint and 115 browser cases pass. Final two-tab furniture acceptance remains. |
 
 Last updated: 2026-11-19
 

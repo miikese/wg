@@ -99,5 +99,6 @@
   "roof": {
     "color": "34465d",
     "thickness": 0.22
-  }
+  },
+  "interior_id": "apartments_southwest"
 }

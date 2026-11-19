@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/project-mission/project-mission/server/internal/houses"
 	"github.com/project-mission/project-mission/server/internal/protocol"
 )
 
@@ -26,6 +27,8 @@ type Opening struct {
 
 // Building describes one shared, ground-floor room, never a private instance.
 type Building struct {
+	InteriorID         string          `json:"interior_id,omitempty"`
+	Furniture          []Furniture     `json:"furniture,omitempty"`
 	ID                 string          `json:"id"`
 	Title              string          `json:"title"`
 	Kind               string          `json:"kind"`
@@ -107,8 +110,27 @@ func (c *Content) loadBuildings(root string) error {
 			if err := b.Validate(radiusFor(*z)); err != nil {
 				return err
 			}
+			if len(b.Furniture) != 0 {
+				return fmt.Errorf("furniture must come from an interior file")
+			}
+			if err := b.loadInterior(root); err != nil {
+				return err
+			}
 			z.Buildings = append(z.Buildings, b)
 			z.Colliders = append(z.Colliders, b.WallColliders()...)
+			z.Colliders = append(z.Colliders, b.FurnitureColliders()...)
+			for _, f := range b.Furniture {
+				if f.Interaction == nil {
+					continue
+				}
+				point := houses.Point{Position: b.furniturePoint(f, f.Interaction.Position), Radius: f.Interaction.Radius}
+				if f.Interaction.Kind == "wardrobe" {
+					z.ClothingStores = append(z.ClothingStores, point)
+				}
+				if f.Interaction.Kind == "missions" {
+					z.InteractionPoints = append(z.InteractionPoints, point)
+				}
+			}
 		}
 	}
 	return nil

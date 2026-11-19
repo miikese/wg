@@ -607,3 +607,41 @@ The browser owns a collision index per current zone and uses it for immediate pr
 ## Phase 11f shared building metadata
 
 World-zone configuration adds `building_ids`, resolved from `content/buildings/<id>.json` relative to `WORLD_CONTENT_PATH`. Authenticated play content publishes `buildings` with title/kind, world position, full x/z footprint, Y yaw, one floor, wall thickness/height, colours, roof and door/window openings. Each opening uses `{side,position:{along,y},size:{width,height}}`; sides are local front (+z), back (-z), left (-x), right (+x). Generated wall colliders use the existing box schema plus `source:<building ID>`. They replace the selected solid footprints; door gaps pass, while ground-level window sills block. Movement, entity replies, input intent and zone membership remain version one and unchanged. Shared rooms do not use `join_zone` or house transfers. Door slides, roof fading and camera avoidance are local visuals.
+
+## Phase 11g furniture metadata
+
+Phase 11g adds an optional `interior_id` to building files. It references
+`content/interiors/<id>.json`, containing `id`, `building_id`, `light_color` and
+`furniture`. The authenticated response includes the resolved furniture on each
+building. Objects declare `id`, `type`, `title`, local 3D `position`, Y `rotation`,
+3D `size`, `colors:{body,trim,detail}`, and `collision:{offset:{x,z},size:{x,z},height,solid}`.
+Optional `interaction:{kind,position:{x,z},radius,seats?}` uses `wardrobe`,
+`missions` or `seat`; seat entries contain `id`, local `position:{x,z}` and `yaw`.
+Generated solid furniture boxes use the existing collider schema with `source`
+equal to the building ID. Store mirror and briefing interaction circles are
+derived from these definitions; content metadata grants no inventory or rewards.
+
+### Shared sitting (Phase 11g, additive version 1)
+
+```json
+{"version":1,"type":"furniture_interact","target_id":"cafe:cafe_sofa:left"}
+{"version":1,"type":"furniture_stand"}
+```
+
+These strict intent envelopes require an authenticated world membership.
+`target_id` is `<building ID>:<furniture ID>:<seat ID>` (1–128 bytes). The server
+checks that the target belongs to the current zone, the player is inside its
+building, within its authored interaction radius, and the seat is free. One
+player occupies a chair; sofa seats are reserved separately. The server sets the
+clear ground anchor and facing; clients cannot supply positions, poses or yaw.
+Standing is idempotent. Nonzero movement, transfer, leave, disconnect and mission
+admission release the seat. Reconnection starts standing at the normal spawn.
+
+Every world entity includes `pose:null` while standing or
+`pose:{kind:"sit",target_id:"<seat ID>"}` while sitting, including snapshots,
+interest additions and updates without appearance. Stationary pose changes are
+published at the normal snapshot cadence. Replace the previous pose with the
+received value; `null` clears it. Old clients may ignore this additive field.
+Mission message shapes are unchanged. Failed valid intents keep the socket open
+and return `not_joined`, `invalid_input` (unknown target), `not_near_furniture`
+or `seat_occupied`. Malformed intents follow the existing strict-frame policy.

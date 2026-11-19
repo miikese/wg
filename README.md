@@ -72,6 +72,22 @@ Verified cases and focused clock/night/layout reproduction are in
 Collision acceptance and reproduction are in
 [`docs/phase11e-test.md`](docs/phase11e-test.md).
 
+The five shared buildings now have furnished interiors: clothing racks and a
+wardrobe mirror, a mission briefing table, cafe seating and coffee equipment,
+and apartment lounges. Walk through the sliding doors. Press **E** at the store
+mirror to change owned outfits or at the briefing table to open the mission
+board. Near a chair or sofa, **E** sits; press **E** again or move to stand.
+Phone **Use** and controller **A / Cross** perform the same nearby action.
+Other players see the confirmed seated pose, and each sofa has two independent
+seats. Reconnect, leaving the world or entering a mission releases your seat.
+Private-home wardrobe and invitation rules continue to apply.
+
+Furniture placement, colours, collision and interaction anchors come from
+`content/interiors/*.json`, referenced by the building definitions. Restart the
+gateway after changing content or embedded browser assets. Reproduction and
+validation are documented in [`docs/phase11g-test.md`](docs/phase11g-test.md).
+The 30 FPS target still needs measurement on actual graphics hardware.
+
 ## Architecture and launch
 
 ```mermaid

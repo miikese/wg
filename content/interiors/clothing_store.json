@@ -1,0 +1,312 @@
+{
+  "id": "clothing_store",
+  "building_id": "clothing_store",
+  "light_color": "ffd19a",
+  "furniture": [
+    {
+      "id": "clothes_shelves",
+      "type": "clothes_shelf",
+      "title": "Clothes Shelves",
+      "position": {
+        "x": 2.9,
+        "y": 0,
+        "z": -1.8
+      },
+      "rotation": 0,
+      "size": {
+        "x": 1.8,
+        "y": 2.2,
+        "z": 0.65
+      },
+      "colors": {
+        "body": "9b6e89",
+        "trim": "d8c3a2",
+        "detail": "e98b9d"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 1.8,
+          "z": 0.65
+        },
+        "height": 2.2,
+        "solid": true
+      }
+    },
+    {
+      "id": "clothes_rack",
+      "type": "clothes_rack",
+      "title": "Clothes Rack",
+      "position": {
+        "x": 2.4,
+        "y": 0,
+        "z": 1.9
+      },
+      "rotation": 0,
+      "size": {
+        "x": 2.0,
+        "y": 1.8,
+        "z": 0.65
+      },
+      "colors": {
+        "body": "9b6e89",
+        "trim": "d8c3a2",
+        "detail": "e98b9d"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 2.0,
+          "z": 0.65
+        },
+        "height": 1.8,
+        "solid": true
+      }
+    },
+    {
+      "id": "shop_counter",
+      "type": "counter",
+      "title": "Shop Counter",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": -3.4
+      },
+      "rotation": 0,
+      "size": {
+        "x": 2.2,
+        "y": 0.95,
+        "z": 0.7
+      },
+      "colors": {
+        "body": "9b6e89",
+        "trim": "d8c3a2",
+        "detail": "e98b9d"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 2.2,
+          "z": 0.7
+        },
+        "height": 0.95,
+        "solid": true
+      }
+    },
+    {
+      "id": "register",
+      "type": "cash_register",
+      "title": "Register",
+      "position": {
+        "x": 0.45,
+        "y": 0.96,
+        "z": -3.4
+      },
+      "rotation": 0,
+      "size": {
+        "x": 0.5,
+        "y": 0.42,
+        "z": 0.4
+      },
+      "colors": {
+        "body": "3c4d59",
+        "trim": "d7c7a1",
+        "detail": "8de1be"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 0.5,
+          "z": 0.4
+        },
+        "height": 1.38,
+        "solid": true
+      }
+    },
+    {
+      "id": "display_mannequin",
+      "type": "mannequin",
+      "title": "Display Mannequin",
+      "position": {
+        "x": -2.8,
+        "y": 0,
+        "z": 2.0
+      },
+      "rotation": 0,
+      "size": {
+        "x": 0.7,
+        "y": 1.9,
+        "z": 0.5
+      },
+      "colors": {
+        "body": "e2d2b1",
+        "trim": "cc7f96",
+        "detail": "414e65"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 0.7,
+          "z": 0.5
+        },
+        "height": 1.9,
+        "solid": true
+      }
+    },
+    {
+      "id": "wardrobe_mirror",
+      "type": "mirror",
+      "title": "Wardrobe Mirror",
+      "position": {
+        "x": -4.13,
+        "y": 0,
+        "z": -1.4
+      },
+      "rotation": -1.5707963267948966,
+      "size": {
+        "x": 1.5,
+        "y": 2.1,
+        "z": 0.12
+      },
+      "colors": {
+        "body": "9b6e89",
+        "trim": "d8c3a2",
+        "detail": "e98b9d"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 1.5,
+          "z": 0.12
+        },
+        "height": 2.1,
+        "solid": true
+      },
+      "interaction": {
+        "kind": "wardrobe",
+        "position": {
+          "x": 0,
+          "z": -1.4
+        },
+        "radius": 1.15
+      }
+    },
+    {
+      "id": "store_wardrobe",
+      "type": "wardrobe",
+      "title": "Store Wardrobe",
+      "position": {
+        "x": 2.8,
+        "y": 0,
+        "z": -3.5
+      },
+      "rotation": 0,
+      "size": {
+        "x": 1.2,
+        "y": 2.3,
+        "z": 0.55
+      },
+      "colors": {
+        "body": "9b6e89",
+        "trim": "d8c3a2",
+        "detail": "e98b9d"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 1.2,
+          "z": 0.55
+        },
+        "height": 2.3,
+        "solid": true
+      }
+    },
+    {
+      "id": "mint_plant",
+      "type": "plant",
+      "title": "Mint Plant",
+      "position": {
+        "x": -3.45,
+        "y": 0,
+        "z": -3.55
+      },
+      "rotation": 0,
+      "size": {
+        "x": 0.55,
+        "y": 1.5,
+        "z": 0.55
+      },
+      "colors": {
+        "body": "9c7155",
+        "trim": "718a61",
+        "detail": "6fa080"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 0.55,
+          "z": 0.55
+        },
+        "height": 1.5,
+        "solid": true
+      }
+    },
+    {
+      "id": "store_rug",
+      "type": "rug",
+      "title": "Store Rug",
+      "position": {
+        "x": 0,
+        "y": 0.01,
+        "z": 1.3
+      },
+      "rotation": 0,
+      "size": {
+        "x": 3.4,
+        "y": 0.025,
+        "z": 2.8
+      },
+      "colors": {
+        "body": "b47c95",
+        "trim": "e5d5b7",
+        "detail": "6d8790"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 3.4,
+          "z": 2.8
+        },
+        "height": 0.035,
+        "solid": false
+      }
+    }
+  ]
+}

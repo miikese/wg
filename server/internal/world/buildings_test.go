@@ -85,6 +85,8 @@ func TestBuildingLoaderRejectsUnknownFieldsAndUnsafeReferences(t *testing.T) {
 	c := testContent(t)
 	z := &c.Zones[0]
 	b := z.Buildings[0]
+	b.InteriorID = ""
+	b.Furniture = nil
 	z.BuildingIDs = []string{b.ID}
 	z.Buildings = nil
 	z.Colliders = nil

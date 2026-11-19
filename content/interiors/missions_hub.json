@@ -1,0 +1,356 @@
+{
+  "id": "missions_hub",
+  "building_id": "missions_hub",
+  "light_color": "acd7ff",
+  "furniture": [
+    {
+      "id": "briefing_table",
+      "type": "briefing_table",
+      "title": "Briefing Table",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": -1.8
+      },
+      "rotation": 0,
+      "size": {
+        "x": 2.6,
+        "y": 0.85,
+        "z": 1.2
+      },
+      "colors": {
+        "body": "526b81",
+        "trim": "aac1cf",
+        "detail": "74d3cf"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 2.6,
+          "z": 1.2
+        },
+        "height": 0.85,
+        "solid": true
+      },
+      "interaction": {
+        "kind": "missions",
+        "position": {
+          "x": 0,
+          "z": 1.8
+        },
+        "radius": 0.9
+      }
+    },
+    {
+      "id": "operations_counter",
+      "type": "counter",
+      "title": "Operations Counter",
+      "position": {
+        "x": 3.3,
+        "y": 0,
+        "z": -1.6
+      },
+      "rotation": 0,
+      "size": {
+        "x": 1.0,
+        "y": 1.0,
+        "z": 2.2
+      },
+      "colors": {
+        "body": "526b81",
+        "trim": "aac1cf",
+        "detail": "74d3cf"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 1.0,
+          "z": 2.2
+        },
+        "height": 1.0,
+        "solid": true
+      }
+    },
+    {
+      "id": "supply_crates",
+      "type": "crate",
+      "title": "Supply Crates",
+      "position": {
+        "x": -3.3,
+        "y": 0,
+        "z": -2.7
+      },
+      "rotation": 0,
+      "size": {
+        "x": 1.0,
+        "y": 1.1,
+        "z": 1.0
+      },
+      "colors": {
+        "body": "526b81",
+        "trim": "aac1cf",
+        "detail": "74d3cf"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 1.0,
+          "z": 1.0
+        },
+        "height": 1.1,
+        "solid": true
+      }
+    },
+    {
+      "id": "hub_sofa",
+      "type": "sofa",
+      "title": "Hub Sofa",
+      "position": {
+        "x": -2.5,
+        "y": 0,
+        "z": 1.5
+      },
+      "rotation": 0,
+      "size": {
+        "x": 2.2,
+        "y": 1.1,
+        "z": 0.9
+      },
+      "colors": {
+        "body": "537b8a",
+        "trim": "bac9ce",
+        "detail": "7caeb3"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 2.2,
+          "z": 0.9
+        },
+        "height": 1.1,
+        "solid": true
+      },
+      "interaction": {
+        "kind": "seat",
+        "position": {
+          "x": 0,
+          "z": -0.92
+        },
+        "radius": 1.25,
+        "seats": [
+          {
+            "id": "left",
+            "position": {
+              "x": -0.55,
+              "z": -0.92
+            },
+            "yaw": 0
+          },
+          {
+            "id": "right",
+            "position": {
+              "x": 0.55,
+              "z": -0.92
+            },
+            "yaw": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "briefing_chair",
+      "type": "chair",
+      "title": "Briefing Chair",
+      "position": {
+        "x": 2.0,
+        "y": 0,
+        "z": 1.7
+      },
+      "rotation": 0,
+      "size": {
+        "x": 0.7,
+        "y": 1.1,
+        "z": 0.75
+      },
+      "colors": {
+        "body": "526b81",
+        "trim": "aac1cf",
+        "detail": "74d3cf"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 0.7,
+          "z": 0.75
+        },
+        "height": 1.1,
+        "solid": true
+      },
+      "interaction": {
+        "kind": "seat",
+        "position": {
+          "x": 0,
+          "z": -0.92
+        },
+        "radius": 1.25,
+        "seats": [
+          {
+            "id": "seat",
+            "position": {
+              "x": 0,
+              "z": -0.84
+            },
+            "yaw": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "mission_lamp",
+      "type": "lamp",
+      "title": "Mission Lamp",
+      "position": {
+        "x": 3.55,
+        "y": 0,
+        "z": 2.7
+      },
+      "rotation": 0,
+      "size": {
+        "x": 0.4,
+        "y": 2.2,
+        "z": 0.4
+      },
+      "colors": {
+        "body": "526b81",
+        "trim": "aac1cf",
+        "detail": "74d3cf"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 0.4,
+          "z": 0.4
+        },
+        "height": 2.2,
+        "solid": true
+      }
+    },
+    {
+      "id": "map_display",
+      "type": "tv",
+      "title": "Map Display",
+      "position": {
+        "x": 0,
+        "y": 1.2,
+        "z": -3.55
+      },
+      "rotation": 0,
+      "size": {
+        "x": 1.8,
+        "y": 1.0,
+        "z": 0.18
+      },
+      "colors": {
+        "body": "344554",
+        "trim": "708fa4",
+        "detail": "81cdd2"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 1.8,
+          "z": 0.18
+        },
+        "height": 2.2,
+        "solid": true
+      }
+    },
+    {
+      "id": "hub_plant",
+      "type": "plant",
+      "title": "Hub Plant",
+      "position": {
+        "x": -3.5,
+        "y": 0,
+        "z": 2.8
+      },
+      "rotation": 0,
+      "size": {
+        "x": 0.5,
+        "y": 1.5,
+        "z": 0.5
+      },
+      "colors": {
+        "body": "526b81",
+        "trim": "aac1cf",
+        "detail": "74d3cf"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 0.5,
+          "z": 0.5
+        },
+        "height": 1.5,
+        "solid": true
+      }
+    },
+    {
+      "id": "hub_rug",
+      "type": "rug",
+      "title": "Hub Rug",
+      "position": {
+        "x": 0,
+        "y": 0.01,
+        "z": 0.5
+      },
+      "rotation": 0,
+      "size": {
+        "x": 3.2,
+        "y": 0.025,
+        "z": 2.1
+      },
+      "colors": {
+        "body": "5b7087",
+        "trim": "9fb9bf",
+        "detail": "637d90"
+      },
+      "collision": {
+        "offset": {
+          "x": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 3.2,
+          "z": 2.1
+        },
+        "height": 0.035,
+        "solid": false
+      }
+    }
+  ]
+}
