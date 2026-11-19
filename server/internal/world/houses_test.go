@@ -92,7 +92,7 @@ func TestPrivateHouseAuthorityAndOutfitReturn(t *testing.T) {
 	if w.zones[interiorID(a.homeID)] != nil {
 		t.Fatal("empty instance retained")
 	}
-	p.entity.Position = protocol.Vector{X: 12}
+	p.entity.Position = w.zones["hub"].cfg.ClothingStores[0].Position
 	houseAction(t, w, a, "wardrobe_location", "", "", now, nil)
 	p.entity.Position = protocol.Vector{X: 15}
 	houseAction(t, w, a, "wardrobe_location", "", "", now, ErrWardrobeLocation)

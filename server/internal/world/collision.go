@@ -15,6 +15,7 @@ const collisionEpsilon = 1e-8
 // Collider is both authoritative geometry and the browser's solid-object source.
 // Sizes are full horizontal dimensions; yaw follows Three.js rotation about Y.
 type Collider struct {
+	Source   string          `json:"source,omitempty"`
 	ID       string          `json:"id"`
 	Kind     string          `json:"kind"`
 	Shape    string          `json:"shape"`

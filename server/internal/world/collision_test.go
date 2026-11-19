@@ -140,6 +140,8 @@ func TestLiveCollisionWorldStopsAndSlides(t *testing.T) {
 	c := testContent(t)
 	z := &c.Zones[0]
 	z.Roads = nil
+	z.Buildings = nil
+	z.BuildingIDs = nil
 	z.InteractionPoints = nil
 	z.ClothingStores = nil
 	z.Colliders = []Collider{{ID: "wall", Kind: "building", Shape: "box", Position: protocol.Vector{X: 1.5}, Size: protocol.Vector{X: 1, Z: 30}, Height: 3, Color: "64788c"}}

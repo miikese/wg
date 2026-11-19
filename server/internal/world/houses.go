@@ -123,6 +123,8 @@ func (w *World) applyHouse(cmd command, now time.Time) result {
 			cfg.MaxPlayers = maxHouseVisitors + 1
 			cfg.ClothingStores = nil
 			cfg.Colliders = nil
+			cfg.Buildings = nil
+			cfg.BuildingIDs = nil
 			cfg.Roads = nil
 			cfg.InteractionPoints = nil
 			w.zones[zoneID] = &zone{cfg: cfg, players: make(map[string]*player)}

@@ -7,6 +7,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/project-mission/project-mission/server/internal/houses"
@@ -21,6 +22,8 @@ type Bounds struct {
 
 // ZoneConfig defines a zone entirely through content.
 type ZoneConfig struct {
+	BuildingIDs       []string        `json:"building_ids,omitempty"`
+	Buildings         []Building      `json:"buildings,omitempty"`
 	Colliders         []Collider      `json:"colliders,omitempty"`
 	Roads             []Road          `json:"roads,omitempty"`
 	InteractionPoints []houses.Point  `json:"interaction_points,omitempty"`
@@ -67,6 +70,9 @@ func LoadContent(path string) (Content, error) {
 	if err := d.Decode(new(any)); err != io.EOF {
 		return c, fmt.Errorf("world content has trailing data")
 	}
+	if err := c.loadBuildings(filepath.Dir(path)); err != nil {
+		return c, err
+	}
 	return c, c.Validate()
 }
 
@@ -77,6 +83,9 @@ func (c Content) Validate() error {
 	}
 	seen := make(map[string]bool)
 	for _, z := range c.Zones {
+		if err := z.validateBuildings(); err != nil {
+			return err
+		}
 		for _, v := range []float64{z.Bounds.Min.X, z.Bounds.Min.Z, z.Bounds.Max.X, z.Bounds.Max.Z, z.Spawn.X, z.Spawn.Z, z.Speed, z.CellSize, z.InterestRadius} {
 			if math.IsNaN(v) || math.IsInf(v, 0) || math.Abs(v) > 1e6 {
 				return fmt.Errorf("zone %q has invalid numeric content", z.ID)

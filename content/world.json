@@ -24,8 +24,8 @@
       "clothing_stores": [
         {
           "position": {
-            "x": 12,
-            "z": 0
+            "x": 16,
+            "z": -16
           },
           "radius": 2
         }
@@ -57,8 +57,8 @@
       "interaction_points": [
         {
           "position": {
-            "x": 5,
-            "z": -4
+            "x": 24,
+            "z": 12
           },
           "radius": 1
         },
@@ -71,113 +71,6 @@
         }
       ],
       "colliders": [
-        {
-          "id": "apartments_west",
-          "kind": "building",
-          "shape": "box",
-          "position": {
-            "x": -16,
-            "z": -16
-          },
-          "size": {
-            "x": 9,
-            "z": 8
-          },
-          "height": 7,
-          "color": "455b78",
-          "gap": {
-            "side": "front",
-            "offset": 0,
-            "width": 1.6,
-            "depth": 1.8
-          }
-        },
-        {
-          "id": "cafe",
-          "kind": "building",
-          "shape": "box",
-          "position": {
-            "x": -9,
-            "z": -28
-          },
-          "size": {
-            "x": 7,
-            "z": 8
-          },
-          "height": 4,
-          "color": "64788c",
-          "yaw": 0.12,
-          "gap": {
-            "side": "front",
-            "offset": 0,
-            "width": 1.6,
-            "depth": 1.8
-          }
-        },
-        {
-          "id": "clothing_store",
-          "kind": "building",
-          "shape": "box",
-          "position": {
-            "x": 16,
-            "z": -16
-          },
-          "size": {
-            "x": 9,
-            "z": 9
-          },
-          "height": 6,
-          "color": "8b6673",
-          "gap": {
-            "side": "front",
-            "offset": 0,
-            "width": 1.6,
-            "depth": 1.8
-          }
-        },
-        {
-          "id": "apartments_southwest",
-          "kind": "building",
-          "shape": "box",
-          "position": {
-            "x": -24,
-            "z": 11
-          },
-          "size": {
-            "x": 8,
-            "z": 10
-          },
-          "height": 8,
-          "color": "626c87",
-          "yaw": -0.18,
-          "gap": {
-            "side": "front",
-            "offset": 0,
-            "width": 1.6,
-            "depth": 1.8
-          }
-        },
-        {
-          "id": "missions_hub",
-          "kind": "building",
-          "shape": "box",
-          "position": {
-            "x": 24,
-            "z": 12
-          },
-          "size": {
-            "x": 9,
-            "z": 8
-          },
-          "height": 7,
-          "color": "547f79",
-          "gap": {
-            "side": "front",
-            "offset": 0,
-            "width": 1.6,
-            "depth": 1.8
-          }
-        },
         {
           "id": "warehouse",
           "kind": "building",
@@ -564,21 +457,6 @@
           "color": "ddd2b9"
         },
         {
-          "id": "fence_3",
-          "kind": "fence",
-          "shape": "box",
-          "position": {
-            "x": -25,
-            "z": 18
-          },
-          "size": {
-            "x": 8,
-            "z": 0.14
-          },
-          "height": 1.1,
-          "color": "ddd2b9"
-        },
-        {
           "id": "fence_4",
           "kind": "fence",
           "shape": "box",
@@ -685,6 +563,13 @@
           "color": "9a81bf",
           "yaw": 1.5707963267948966
         }
+      ],
+      "building_ids": [
+        "clothing_store",
+        "missions_hub",
+        "cafe",
+        "apartments_west",
+        "apartments_southwest"
       ]
     }
   ],
