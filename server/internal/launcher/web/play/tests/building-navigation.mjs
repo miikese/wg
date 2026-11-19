@@ -1,8 +1,10 @@
 import {collisionFor} from '../collision.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),delay=ms=>new Promise(r=>setTimeout(r,ms));
 export function planWalk(zone,start,goal){
- const grid=collisionFor({...zone,player_radius:(zone.player_radius||.4)+.04}),step=.5,key=p=>`${p.x}:${p.z}`;
- const edge=(a,b)=>{const d=distance(a,b);if(d<.001)return true;const end=grid.move(a,{x:(b.x-a.x)/d,z:(b.z-a.z)/d},d,zone.bounds);return distance(end,b)<.002;};
+ const grid=collisionFor({...zone,player_radius:(zone.player_radius||.4)+.04}),actual=collisionFor(zone),step=.5,key=p=>`${p.x}:${p.z}`;
+ // A real wall contact can overlap the planner's extra margin. Escape using
+ // the actual player radius before following the route with added clearance.
+ const edge=(a,b)=>{const d=distance(a,b);if(d<.001)return true;const solver=grid.clear(a)?grid:actual,end=solver.move(a,{x:(b.x-a.x)/d,z:(b.z-a.z)/d},d,zone.bounds);return distance(end,b)<.002;};
  const candidates=[];for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++)candidates.push({x:Math.round(start.x/step)*step+x*step,z:Math.round(start.z/step)*step+z*step});
  const seed=candidates.sort((a,b)=>distance(a,start)-distance(b,start)).find(p=>grid.clear(p)&&edge(start,p));if(!seed)throw new Error('No clear navigation start');
  const open=[{p:seed,g:0,f:distance(seed,goal)}],cost=new Map([[key(seed),0]]),previous=new Map(),positions=new Map([[key(seed),seed]]),closed=new Set();let end;

@@ -5,9 +5,20 @@
 | Phase | Status | Scope |
 | --- | --- | --- |
 | 11f: Enterable buildings | Done; hardware FPS unverified | Five shared rooms, real openings/glass, authoritative wall/door passage, contained camera, roof/near-wall fading, sliding doors and a four-light pool. Go/Node, world race, lint and a live two-tab walk pass; software WebGL does not establish the 30 FPS hardware target. |
-| 11g: Interiors and equipment | In progress | Five furnished shared rooms, matching furniture collision, store mirror, briefing table and authoritative shared sitting implemented. All four relevant Go packages, focused race checks, scoped CI lint and 115 browser cases pass. Final two-tab furniture acceptance remains. |
+| 11g: Interiors and equipment | Done; hardware FPS unverified | Five furnished shared rooms, matching furniture collision, store mirror, briefing table and authoritative shared sitting complete. All four relevant Go packages, focused race checks, scoped CI lint, 117 browser cases and isolated two-tab furniture/framing/reconnect acceptance pass. See docs/phase11g-test.md. |
 
 Last updated: 2026-11-19
+
+Phase 11g completion: implementation `4adfea4` and seated camera correction
+`5f18289` are committed. Both players use the store mirror and briefing table,
+share independent sofa seats, see standing changes and reclaim disconnected
+seats. Final screenshot review confirms the characters and furniture remain
+visible. Normal world/protocol/launcher/realtime checks, focused race checks,
+CI lint and all 117 Node cases pass. The obsolete outdoor-store integration route
+and live planner's wall-contact margin are corrected. Larger failed combined
+browser runs remain preserved locally and are not completion evidence; isolated
+furniture and final framing runs pass. SwiftShader sampled 0–1 FPS on this host;
+the hardware 30 FPS target and earlier phase timing status remain unchanged.
 
 | Phase | Status | Summary |
 | --- | --- | --- |

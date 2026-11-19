@@ -87,3 +87,39 @@ select the test viewport (defaults 960 × 640).
 Low retains its 30 FPS cap and bounded room-light pool. SwiftShader can verify
 functional rendering, but the 30 FPS target requires actual GPU measurement.
 The prior Phase 11e group timing gate remains separately pending.
+
+## Completion evidence — 2026-11-19
+
+| Check | Result |
+| --- | --- |
+| `make browser-test` | 117 cases pass, including all content, collision, characters, camera, controls and sitting checks; app/render syntax passes. |
+| Normal Go | All world, protocol, launcher and realtime packages pass uncached. |
+| Focused race Go | World/protocol/realtime furniture, pose and house gateway checks pass without race reports. Earlier focused launcher race checks also pass. |
+| CI lint | Pinned golangci-lint 2.15.0 reports zero issues for the four affected packages. Formatting and whitespace review pass. |
+| Isolated furniture browser run | Both guests use the mirror and briefing table, occupy independent sofa seats, stand through E/movement and reclaim a seat after reconnect; no runtime exceptions. |
+| Final seated camera run | Both guests render sitting with adequate camera distance, stand and reclaim the disconnected seat; final screenshot reviewed. |
+| Hardware FPS | Unverified. Both runs used ANGLE SwiftShader at Low in an 800 × 500 viewport; samples were 1 FPS and 0 FPS respectively. |
+
+The first combined room tour reached all five furnished rooms but later hit a
+CDP timeout on the loaded host; it is not a passing full-tour report. Furniture
+acceptance was run independently after the Go checks completed. Screenshot
+review then exposed a crowded seated view; `5f18289` chooses a roomy initial
+angle, and the final isolated sitting run verifies that correction. The live
+planner now escapes actual wall contact before applying its extra route margin,
+and seat approach allows 0.35 m arrival tolerance within the authored 1.25 m
+interaction radius. Server admission checks are unchanged.
+
+Local evidence:
+
+- `.devdata/phase11g-server-normal-final.log`, `phase11g-race-final.log`,
+  `phase11g-lint-final2.log` and `phase11g-browser-accepted.log`.
+- `.devdata/phase11g-verified-browser.log` and
+  `/tmp/mission-phase11g-verified-browser.json` (complete furniture interactions).
+- `.devdata/phase11g-final-browser.log` and
+  `/tmp/mission-phase11g-final-browser.json` (final framing, stand and reconnect).
+- `/tmp/mission-phase11g-verified-store.png` and
+  `/tmp/mission-phase11g-final-sitting.png` (reviewed screenshots).
+
+The owned test gateway shuts down successfully and releases its HTTP/PostgreSQL/
+Redis listeners. These results establish functional completion; they make no
+hardware performance claim.

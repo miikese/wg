@@ -6,6 +6,7 @@ import {furnitureTargets,furnitureView,furnitureCameraYaw} from '../furniture-la
 import {constrainCamera,containsBuilding} from '../building-layout.js';
 import * as THREE from '../vendor/three.module.js';
 import {CharacterLibrary} from '../characters.js';
+import {planWalk} from './building-navigation.mjs';
 
 test('shared poses clear on standing, legacy updates, reconnect and mission entry',()=>{
  const model=new WorldModel({world:{zones:[zone],clock:{}}},()=>1000);
@@ -49,4 +50,10 @@ test('sitting initially chooses a roomy view when the wall crowds the camera',()
   assert.ok(Math.hypot(safe.x-focus.x,safe.y-focus.y,safe.z-focus.z)>=2.4);
   assert.equal(furnitureCameraYaw(zone,seat.position,seat,yaw,5,Math.atan2(1.2,5)),yaw);
  }
+});
+
+test('live navigation can leave an authoritative wall contact despite its extra planning margin',()=>{
+ const fixture={...zone,bounds:{min:{x:-10,z:-10},max:{x:10,z:10}},colliders:[{id:'box',kind:'crate',shape:'box',position:{x:0,z:0},size:{x:2,z:2},height:1,color:'ffffff'}]};
+ const start={x:1.4,z:0},goal={x:3,z:0},path=planWalk(fixture,start,goal);
+ assert.deepEqual(path[0],start);assert.deepEqual(path.at(-1),goal);assert.ok(path.every(p=>p.x>=1.4));
 });
