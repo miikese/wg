@@ -352,3 +352,31 @@ Update the existing house gateway regression to navigate using loaded collision
 and the current store mirror, replacing its obsolete outdoor-coordinate assumption.
 Keep prior phase performance status separate; software WebGL does not establish
 the hardware FPS target.
+
+
+### 2026-11-19 — Shared authoritative jumping and native content continuation
+
+Add optional boolean jump intent to the existing version-one sequenced input;
+publish an explicit value-type flight state separately from the horizontal ground
+anchor. One shared deterministic physics package serves public worlds, houses
+and all mission types. Simulation applies takeoff on a grounded input edge and
+integrates gravity once per tick, independent of subsequent input availability.
+Repeated frames never add height; current collision/proximity/reward rules still
+use authoritative horizontal anchors. Transfers reset vertical state, jumping
+releases seats, and airborne seating is rejected. Elevated platforms, jumping
+over props and per-room ceiling collision remain outside this flat-ground feature.
+
+Use content-authored speed 6 m/s and gravity 20 m/s² (0.9 m apex, 0.6 s duration).
+The browser and Godot predict/reconcile flight with existing acknowledged input
+replay; remote rigs interpolate height. Keep the following camera aimed at the
+ground anchor to show the arc without vertical camera bounce. Browser R3 preserves
+existing A/Cross interaction and menu confirmation; phone Jump and keyboard Space
+are one-press actions suppressed during typing, menus and focus loss. Touch Jump
+fires on pointer press so a second finger can jump while the thumbstick retains
+its pointer capture; compatibility clicks do not repeat the action.
+
+Refreshing exported native content exposed the earlier city phase's stale hub
+copies and removed decoration arrays. Include referenced building JSON in native
+exports and derive native placeholder facade dimensions/window lighting from that
+content. This restores the existing graphical checks while continuing to use the
+browser's furnished-room renderer for the richer shared interiors.

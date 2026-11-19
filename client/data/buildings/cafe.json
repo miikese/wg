@@ -1,0 +1,104 @@
+{
+  "id": "cafe",
+  "title": "Sunbeam Cafe",
+  "kind": "cafe",
+  "position": {
+    "x": -9,
+    "z": -28
+  },
+  "footprint": {
+    "x": 7,
+    "z": 8
+  },
+  "yaw": 0.12,
+  "floors": 1,
+  "height": 3.4,
+  "wall_thickness": 0.2,
+  "wall_color": "64788c",
+  "floor_color": "a77d58",
+  "interior_light_color": "ffd19a",
+  "door": {
+    "side": "front",
+    "position": {
+      "along": 0,
+      "y": 1.25
+    },
+    "size": {
+      "width": 1.6,
+      "height": 2.5
+    }
+  },
+  "windows": [
+    {
+      "side": "front",
+      "position": {
+        "along": -2.35,
+        "y": 1.65
+      },
+      "size": {
+        "width": 1.35,
+        "height": 1.4
+      }
+    },
+    {
+      "side": "front",
+      "position": {
+        "along": 2.35,
+        "y": 1.65
+      },
+      "size": {
+        "width": 1.35,
+        "height": 1.4
+      }
+    },
+    {
+      "side": "back",
+      "position": {
+        "along": -1.8,
+        "y": 1.65
+      },
+      "size": {
+        "width": 1.6,
+        "height": 1.4
+      }
+    },
+    {
+      "side": "back",
+      "position": {
+        "along": 1.8,
+        "y": 1.65
+      },
+      "size": {
+        "width": 1.6,
+        "height": 1.4
+      }
+    },
+    {
+      "side": "left",
+      "position": {
+        "along": 0,
+        "y": 1.65
+      },
+      "size": {
+        "width": 2.4,
+        "height": 1.4
+      }
+    },
+    {
+      "side": "right",
+      "position": {
+        "along": 0,
+        "y": 1.65
+      },
+      "size": {
+        "width": 2.4,
+        "height": 1.4
+      }
+    }
+  ],
+  "roof": {
+    "color": "34465d",
+    "thickness": 0.22
+  },
+  "interior_id": "cafe"
+}

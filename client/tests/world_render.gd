@@ -44,5 +44,30 @@ func _run() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("user://phase9-night.png")
-	print("PASS graphical hub/two actors/camera/server-clock sun/sky/window lighting")
+	state.apply(
+		{
+			"type": "delta", "zone_id": "hub", "tick": 11, "last_seq": 0,
+			"self_position": {"x": 0, "z": 0},
+			"self_flight": {"height": 0.9, "velocity": 0},
+			"updated": [
+				{
+					"id": "me", "position": {"x": 0, "z": 0},
+					"flight": {"height": 0.9, "velocity": 0}
+				},
+				{
+					"id": "other", "position": {"x": 2, "z": 0},
+					"flight": {"height": 0.9, "velocity": 0}
+				}
+			]
+		}
+	)
+	view.sync_entities()
+	for index in range(10):
+		await process_frame
+	view.actors.other.interpolate(Time.get_ticks_msec(), 0)
+	assert(view.actors.me.position.y > 0.6)
+	assert(absf(view.actors.other.position.y - 0.9) < 0.00001)
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("user://jump-hub.png")
+	print("PASS graphical hub/two actors/camera/server-clock lighting/local and remote jumps")
 	quit()

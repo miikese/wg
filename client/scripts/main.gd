@@ -17,6 +17,7 @@ var email: LineEdit
 var password: LineEdit
 var address: LineEdit
 var busy := false
+var jump_queued := false
 var model
 var view
 var hud: Label
@@ -235,6 +236,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	if NetClient.status != "online":
 		model.stop_prediction()
+		jump_queued = false
 		return
 	var direction: Vector2 = view.direction()
 	if (
@@ -244,8 +246,13 @@ func _physics_process(_delta: float) -> void:
 		or is_instance_valid(modal)
 	):
 		direction = Vector2.ZERO
-	var intent: Dictionary = model.predict(direction)
+		jump_queued = false
+	if not get_window().has_focus():
+		direction = Vector2.ZERO
+		jump_queued = false
+	var intent: Dictionary = model.predict(direction, jump_queued)
 	if not intent.is_empty():
+		jump_queued = false
 		NetClient.send("input", intent)
 
 
@@ -253,7 +260,7 @@ func _process(_delta: float) -> void:
 	_layout()
 	if model != null and is_instance_valid(hud):
 		hud.text = (
-			"%s • %s • %s • %02d:%02d\nWASD move · Hold right mouse to orbit · Scroll to zoom"
+			"%s • %s • %s • %02d:%02d\nWASD move · Space jump · Hold right mouse to orbit · Scroll to zoom"
 			% [
 				NetClient.character.name,
 				model.zone_id,
@@ -291,6 +298,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	):
 		return
 	match event.keycode:
+		KEY_SPACE:
+			if not is_instance_valid(modal) and not is_instance_valid(wardrobe_ui):
+				jump_queued = model.can_move()
+				get_viewport().set_input_as_handled()
 		KEY_M:
 			_open_modal(MissionBoard)
 		KEY_F:

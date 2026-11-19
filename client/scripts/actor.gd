@@ -26,7 +26,10 @@ func receive(entity: Dictionary) -> void:
 	if entity.has("appearance") and int(entity.get("appearance_version", 0)) != appearance_version:
 		appearance_version = int(entity.get("appearance_version", 0))
 		geometry.apply(entity.appearance)
-	var point := Vector3(float(entity.position.x), 0, float(entity.position.z))
+	var point := Vector3(
+		float(entity.position.x), float(entity.get("flight", {}).get("height", 0)),
+		float(entity.position.z)
+	)
 	var now := Time.get_ticks_msec()
 	if samples.is_empty():
 		position = point
@@ -54,6 +57,7 @@ func interpolate(now_ms: int, delay_ms: int = 250) -> void:
 
 func _process(delta: float) -> void:
 	var displacement := position - _last_position
+	displacement.y = 0
 	if displacement.length() > 0.001:
 		rotation.y = lerp_angle(
 			rotation.y, atan2(-displacement.x, -displacement.z), minf(1, delta * 12)

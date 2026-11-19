@@ -81,14 +81,29 @@ func _build_stage() -> void:
 		var art: Dictionary = JSON.parse_string(
 			FileAccess.get_file_as_string("res://data/client_hub.json")
 		)
-		for building in art.buildings:
+		# Hub facade metadata moved into building content in the browser room phase.
+		# Native placeholder geometry reads the same authored dimensions.
+		if not art.has("buildings"):
+			art.buildings = []
+			for id in model.zone.get("building_ids", []):
+				var building: Dictionary = JSON.parse_string(
+					FileAccess.get_file_as_string("res://data/buildings/" + id + ".json")
+				)
+				art.buildings.append(
+					{
+						"position": [building.position.x, building.height / 2, building.position.z],
+						"size": [building.footprint.x, building.height, building.footprint.z],
+						"color": "#" + str(building.wall_color)
+					}
+				)
+		for building in art.get("buildings", []):
 			box(
 				stage,
 				Vector3(building.position[0], building.position[1], building.position[2]),
 				Vector3(building.size[0], building.size[1], building.size[2]),
 				Color(building.color)
 			)
-			for level in range(1, int(building.size[1] / 2)):
+			for level in range(1, maxi(2, int(building.size[1] / 2))):
 				for column in [-1, 0, 1]:
 					var window := box(
 						stage,
@@ -113,7 +128,7 @@ func _build_stage() -> void:
 		_sign(stage, "Mission board [M]", Vector3(board.x, 2.7, board.z))
 		for store in model.zone.get("clothing_stores", []):
 			_sign(stage, "Clothing store", Vector3(store.position.x, 2.4, store.position.z))
-		for point in art.trees:
+		for point in art.get("trees", []):
 			box(stage, Vector3(point[0], 1, point[1]), Vector3(0.5, 2, 0.5), Color("8c6b55"))
 			box(stage, Vector3(point[0], 3, point[1]), Vector3(2.5, 3, 2.5), Color("4f956e"))
 
@@ -149,7 +164,10 @@ func sync_entities() -> void:
 	if not model.mission.is_empty():
 		var own: Dictionary = model.public_self.duplicate(true)
 		own.merge(
-			{"id": model.self_id, "name": model.self_name, "position": model.mission.position}, true
+			{
+				"id": model.self_id, "name": model.self_name,
+				"position": model.mission.position, "flight": model.mission.get("flight", {})
+			}, true
 		)
 		visible[model.self_id] = own
 		for person in model.mission.get("participants", []):
@@ -157,7 +175,8 @@ func sync_entities() -> void:
 				visible[person.character_id] = {
 					"id": person.character_id,
 					"name": person.role + (" (downed)" if person.downed else ""),
-					"position": person.position
+					"position": person.position,
+					"flight": person.get("flight", {})
 				}
 	for id in actors.keys():
 		if not visible.has(id) or _generation != model.generation:
@@ -179,7 +198,7 @@ func _process(delta: float) -> void:
 	update_lighting(model.day_fraction())
 	for id in actors:
 		if id == model.self_id:
-			var target := Vector3(model.predicted.x, 0, model.predicted.y)
+			var target := Vector3(model.predicted.x, model.flight.x, model.predicted.y)
 			actors[id].position = actors[id].position.lerp(target, 1 - exp(-18 * delta))
 		else:
 			actors[id].interpolate(Time.get_ticks_msec())

@@ -10,6 +10,7 @@
   "briefing_ms": 500,
   "cleanup_ms": 30000,
   "zone": {
+    "jump": {"speed": 6, "gravity": 20},
     "bounds": {"min": {"x": -10, "z": -10}, "max": {"x": 10, "z": 10}},
     "spawn": {"x": 0, "z": 0},
     "speed": 4

@@ -1,5 +1,23 @@
 # Project Mission progress
 
+## Jumping and continuation
+
+Jumping is complete. The server now owns the jump arc in
+public zones, private houses, and solo/partner/group missions. Keyboard Space,
+phone Jump and browser controller R3 send sequenced input only. Jumping releases
+seats and retains horizontal collision; both clients reconcile flight and display
+nearby players' heights.
+
+Continued native export upkeep by refreshing stale world/hub data and including
+referenced building JSON. Native placeholder city/window lighting and graphical
+checks work with the current content. Backend normal checks for all six affected
+packages, focused jump race checks, Go vet/CI lint, native headless/graphical checks
+and GDScript lint pass. All 129 browser cases and live keyboard/touch/controller, solo and house jump
+acceptance pass. A second live run confirms continuous held WASD, two-finger
+movement plus jumping, no repeated jumps while holding Space, and chat focus
+suppression. The duplicate import from simultaneous edits is reconciled. See
+`docs/jumping-test.md`; software WebGL FPS does not establish the hardware target.
+
 ## Phases 11f and 11g
 
 | Phase | Status | Scope |

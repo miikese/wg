@@ -16,6 +16,7 @@ var seq := 0
 var last_seq := 0
 var pending: Array = []
 var predicted := Vector2.ZERO
+var flight := Vector2.ZERO
 var zone: Dictionary = {}
 var mission: Dictionary = {}
 var home: Dictionary = {}
@@ -58,7 +59,8 @@ func apply(frame: Dictionary) -> bool:
 				zone = (
 					{
 						"bounds": {"min": house.layout.min, "max": house.layout.max},
-						"speed": house.layout.speed
+						"speed": house.layout.speed,
+						"jump": _house_jump()
 					}
 					if house.has("layout")
 					else {}
@@ -81,7 +83,11 @@ func apply(frame: Dictionary) -> bool:
 				entities.erase(id)
 			for entity in frame.get("added", []) + frame.get("updated", []):
 				_merge_entity(entity)
-			_reconcile(int(frame.last_seq))
+			_reconcile(
+				int(frame.last_seq),
+				vector(frame.get("self_position", entities.get(self_id, {}).get("position", {}))),
+				frame.get("self_flight", entities.get(self_id, {}).get("flight", {}))
+			)
 		"world_time", "time_event":
 			set_clock(frame.time)
 		"wardrobe":
@@ -126,7 +132,7 @@ func apply(frame: Dictionary) -> bool:
 			mission_received_ms = Time.get_ticks_msec()
 			zone = mission.zone
 			set_clock(mission.time)
-			_reconcile(int(mission.last_seq), vector(mission.position))
+			_reconcile(int(mission.last_seq), vector(mission.position), mission.get("flight", {}))
 		"left":
 			zone_id = ""
 			entities.clear()
@@ -146,7 +152,33 @@ func _merge_entity(incoming: Dictionary) -> void:
 		public_self = merged.duplicate(true)
 
 
-func _reconcile(ack: int, authoritative: Vector2 = Vector2.INF) -> void:
+func _house_jump() -> Dictionary:
+	for definition in world.zones:
+		if definition.id == house.layout.zone_id:
+			return definition.get("jump", {})
+	return {}
+
+
+static func flight_vector(value: Dictionary) -> Vector2:
+	return Vector2(float(value.get("height", 0)), float(value.get("velocity", 0)))
+
+
+func advance_flight(value: Vector2, jump: bool = false) -> Vector2:
+	var config: Dictionary = zone.get("jump", {})
+	if config.is_empty() or float(config.speed) <= 0:
+		return Vector2.ZERO
+	if jump and value == Vector2.ZERO:
+		value.y = float(config.speed)
+	if value == Vector2.ZERO:
+		return value
+	value.x += value.y * STEP - 0.5 * float(config.gravity) * STEP * STEP
+	value.y -= float(config.gravity) * STEP
+	return Vector2.ZERO if value.x <= 0 else value
+
+
+func _reconcile(
+	ack: int, authoritative: Vector2 = Vector2.INF, observed_flight: Dictionary = {}
+) -> void:
 	last_seq = ack
 	seq = maxi(seq, ack)
 	pending = pending.filter(func(entry: Dictionary): return int(entry.seq) > ack)
@@ -154,9 +186,12 @@ func _reconcile(ack: int, authoritative: Vector2 = Vector2.INF) -> void:
 		if not entities.has(self_id):
 			return
 		authoritative = vector(entities[self_id].position)
+		observed_flight = entities[self_id].get("flight", {})
+	flight = flight_vector(observed_flight)
 	predicted = authoritative
 	for entry in pending:
 		predicted = advance(predicted, entry.move)
+		flight = advance_flight(flight, entry.get("jump", false))
 
 
 func advance(position: Vector2, direction: Vector2) -> Vector2:
@@ -186,14 +221,18 @@ func can_move() -> bool:
 	return true
 
 
-func predict(direction: Vector2) -> Dictionary:
+func predict(direction: Vector2, jump: bool = false) -> Dictionary:
 	if not can_move() or pending.size() >= MAX_PENDING:
 		return {}
 	seq += 1
 	var move := direction.limit_length(1.0)
-	pending.append({"seq": seq, "move": move})
+	pending.append({"seq": seq, "move": move, "jump": jump})
+	flight = advance_flight(flight, jump)
 	predicted = advance(predicted, move)
-	return {"move": {"x": move.x, "z": move.y}, "seq": seq}
+	var intent := {"move": {"x": move.x, "z": move.y}, "seq": seq}
+	if jump:
+		intent.jump = true
+	return intent
 
 
 func stop_prediction() -> void:

@@ -5,7 +5,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = ['world.json', 'items.json', 'client_hub.json', 'client_rig.json', 'social.json']
-for directory in ['houses', 'missions']:
+for directory in ['houses', 'missions', 'buildings']:
     SOURCES += [str(p.relative_to(ROOT / 'content')) for p in sorted((ROOT / 'content' / directory).glob('*.json'))]
 
 if __name__ == '__main__':
