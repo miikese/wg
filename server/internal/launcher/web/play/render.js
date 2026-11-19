@@ -4,8 +4,13 @@ import {SkyCycle} from './sky.js';
 import {CharacterLibrary} from './characters.js';
 import {colorFor, cameraDirection} from './model.js';
 import {colliderParts} from './collision.js';
+import {BuildingRooms} from './buildings.js';
+import {buildingAt,constrainCamera} from './building-layout.js';
 
 const QUALITY={low:{ratio:1,shadows:false,lamps:0},medium:{ratio:1.5,shadows:false,lamps:2},high:{ratio:2,shadows:true,lamps:4}};
+// Allow half a millisecond of RAF jitter so a 60 Hz display does not skip the
+// intended every-other frame at Low's 30 FPS cap.
+export const renderDue=(now,last,quality)=>now-last>=1000/(quality==='low'?30:60)-.5;
 
 export class Renderer {
   constructor(canvas,minimap,model,scene) {
@@ -76,13 +81,13 @@ export class Renderer {
   drop(group) {group.traverse(o=>{o.userData.label?.remove();if(o.isLight)o.dispose();});group.removeFromParent();}
   rebuild(house) {
     const interior=this.model.zoneID.startsWith('house:'),mission=this.model.mission,key=JSON.stringify([this.model.zoneID,this.model.zone.bounds,house?.home_id]);if(key===this.zoneKey)return;
-    this.zoneKey=key;this.city?.dispose();this.city=null;this.drop(this.world);this.world=new THREE.Group();this.root.add(this.world);this.lamps=[];
+    this.zoneKey=key;this.rooms?.dispose();this.rooms=null;this.city?.dispose();this.city=null;this.drop(this.world);this.world=new THREE.Group();this.root.add(this.world);this.lamps=[];
     this.rebuildColliderDebug();
     for(const entry of this.avatars.values()){entry.rig.dispose();this.drop(entry.group);}this.avatars.clear();for(const marker of this.markers.values())this.drop(marker);this.markers.clear();
     const b=this.model.zone.bounds,w=b.max.x-b.min.x,d=b.max.z-b.min.z,cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2;
     if(interior||mission)this.box(this.world,cx,-.15,cz,w,.3,d,interior?'#494a61':'#426a5b');
     if(interior){this.box(this.world,cx,1.8,b.min.z,w,3.6,.22,'#686279');this.box(this.world,b.min.x,1.8,cz,.22,3.6,d,'#686279');this.box(this.world,b.max.x,1.8,cz,.22,3.6,d,'#686279');}
-    else if(!mission){this.city=new City(this.scene,this.model.zone,house);this.world.add(this.city.root);}
+    else if(!mission){this.city=new City(this.scene,this.model.zone,house);this.world.add(this.city.root);this.rooms=new BuildingRooms(this.model.zone);this.world.add(this.rooms.root);}
     this.target.set(this.model.position.x,1,this.model.position.z);
   }
   marker(key,point,title,color,shape='board') {
@@ -116,9 +121,9 @@ export class Renderer {
     }
   }
   draw(house,now) {
-    if(this.canvas.dataset.context==='lost'||now-this.lastAt<1000/(this.quality==='low'?30:60))return;const rect=this.canvas.getBoundingClientRect();if(!rect.width||!rect.height||!this.model.zoneID)return;
+    if(this.canvas.dataset.context==='lost'||!renderDue(now,this.lastAt,this.quality))return;const rect=this.canvas.getBoundingClientRect();if(!rect.width||!rect.height||!this.model.zoneID)return;
     if(rect.width!==this.width||rect.height!==this.height){this.width=rect.width;this.height=rect.height;this.webgl.setSize(this.width,this.height,false);this.camera.aspect=this.width/this.height;this.camera.updateProjectionMatrix();}
-    this.rebuild(house);const dt=Math.min(.1,Math.max(.001,(now-this.lastAt)/1000));this.lastAt=now;
+    this.rebuild(house);const elapsed=Math.max(.001,(now-this.lastAt)/1000),dt=Math.min(.1,elapsed);this.lastAt=now;
     const clock=this.model.clock(),daylight=Math.max(0,Math.sin((clock.fraction-.25)*Math.PI*2)),interior=this.model.zoneID.startsWith('house:'),mission=this.model.mission;
     const lighting=this.skyCycle.update(clock,this.model.position);this.root.fog.color.copy(lighting.fog);this.canvas.dataset.sky=lighting.fog.getHexString();this.ambient.intensity=interior?1.7:lighting.ambient;this.sun.intensity=interior?.5:lighting.directional;this.city?.update(clock);this.skyCycle.root.visible=!interior;
     const p=this.model.position,angle=(clock.fraction-.25)*Math.PI*2;this.sun.position.set(p.x+Math.cos(angle)*30,8+daylight*35,p.z+Math.sin(angle)*30);this.sun.target.position.set(p.x,0,p.z);this.sun.target.updateMatrixWorld();
@@ -127,8 +132,15 @@ export class Renderer {
     this.target.lerp(this.follow.set(p.x,1,p.z),1-Math.exp(-dt*10));const aspect=this.width/this.height,reach=this.distance*1.2;
     Object.assign(this.overhead,{left:-reach*aspect,right:reach*aspect,top:reach,bottom:-reach});this.overhead.updateProjectionMatrix();this.overhead.position.set(this.target.x,60,this.target.z);this.overhead.up.set(0,0,-1);this.overhead.lookAt(this.target);
     this.camera.position.set(this.target.x+Math.sin(this.yaw)*this.distance,this.target.y+Math.tan(this.pitch)*this.distance,this.target.z+Math.cos(this.yaw)*this.distance);this.camera.lookAt(this.target);
-    const camera=this.topDown?this.overhead:this.camera;camera.updateMatrixWorld();this.canvas.dataset.cameraYaw=String(this.topDown?0:this.yaw);
+    const room=buildingAt(this.model.zone,p);
+    if(room){this.target.set(p.x,1,p.z);this.camera.position.set(p.x+Math.sin(this.yaw)*this.distance,1+Math.tan(this.pitch)*this.distance,p.z+Math.cos(this.yaw)*this.distance);}
+    if(this.rooms){const safe=constrainCamera(this.model.zone,p,this.target,this.camera.position,this.rooms.obstacles);this.camera.position.set(safe.x,safe.y,safe.z);this.camera.lookAt(this.target);}
+    const camera=this.topDown&&!room?this.overhead:this.camera;camera.updateMatrixWorld();this.canvas.dataset.cameraYaw=String(this.topDown?0:this.yaw);this.canvas.dataset.insideBuilding=room?.id||'';
+    this.canvas.dataset.cameraPosition=JSON.stringify({x:camera.position.x,y:camera.position.y,z:camera.position.z});
     for(const marker of this.markers.values())marker.userData.seen=false;
+    const doorEntities=[...this.model.entities.values()].map(e=>({position:e.id===this.model.selfID?p:this.model.renderPosition(e)}));
+    for(const hint of this.rooms?.update(clock,p,doorEntities,camera.position,elapsed,this.quality)||[])this.marker(`building:${hint.id}`,{position:hint.position,radius:.25},hint.title,'#ffe1a0','ring');
+    this.canvas.dataset.dynamicPointLights=String(this.rooms?.root.userData.dynamicLights||0);this.canvas.dataset.roofOpacity=String(this.rooms?.rooms.find(r=>r.definition===room)?.roof.material.opacity??1);
     if(mission){for(const o of mission.objectives||[])if(o.position)this.marker(`objective:${o.id}`,o,o.title||o.id,o.state==='complete'?'#65b69a':o.state==='locked'?'#697b96':'#f8cf8e','ring');for(const [i,ping] of (mission.pings||[]).entries())this.marker(`ping:${i}`,{position:ping.position,radius:1},'Ping','#e4afff','ring');}
     else if(interior&&house){this.marker('exit',house.layout.exit,'Exit · H','#91f1ce','door');this.marker('mirror',house.layout.mirror,'Mirror · E','#cfafff','mirror');}
     else if(!interior){if(house?.layout.zone_id===this.model.zoneID)this.marker('home',house.layout.door,'Home · H','#91f1ce','door');if(this.scene.board)this.marker('board',{position:this.scene.board,radius:1},'Missions · M','#f8ce85');for(const [i,store] of (this.model.zone.clothing_stores||[]).entries())this.marker(`store:${i}`,store,'Clothing store · E','#cfafff');}
@@ -152,6 +164,6 @@ export class Renderer {
   }
   dispose() {
     this.colliderGeometry?.dispose();this.colliderMaterial?.dispose();this.colliderWire?.removeFromParent();
-    this.city?.dispose();this.skyCycle.dispose();this.characters.dispose();this.events.abort();this.labels.remove();this.root.traverse(o=>{if(o.isLight)o.dispose();});for(const geometry of this.geometries.values())geometry.dispose();for(const material of this.materials.values())material.dispose();this.webgl.dispose();this.avatars.clear();this.markers.clear();
+    this.rooms?.dispose();this.city?.dispose();this.skyCycle.dispose();this.characters.dispose();this.events.abort();this.labels.remove();this.root.traverse(o=>{if(o.isLight)o.dispose();});for(const geometry of this.geometries.values())geometry.dispose();for(const material of this.materials.values())material.dispose();this.webgl.dispose();this.avatars.clear();this.markers.clear();
   }
 }

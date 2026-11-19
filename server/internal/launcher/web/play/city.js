@@ -14,6 +14,7 @@ export class City {
     for(const road of zone.roads||[])this.road(road);
     this.colliderObjects=zone.colliders||[];
     for(const c of this.colliderObjects){
+      if(c.source)continue;
       const {x,z}=c.position,color='#'+c.color;
       if(c.kind==='building')this.building(c);
       if(c.kind==='tree')this.tree(x,z,c.radius,c.height,color);

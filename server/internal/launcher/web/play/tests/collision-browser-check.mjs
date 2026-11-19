@@ -18,7 +18,7 @@ export async function verifyHubCollision(page,content,check){
     }
     throw new Error(`Could not reach ${JSON.stringify(target)}; actual ${JSON.stringify(position())}`);
   }
-  const b=zone.colliders.find(c=>c.id==='apartments_west');assert.ok(b&&!(b.yaw||0),'axis-aligned acceptance building');
+  const room=zone.buildings?.find(c=>c.id==='apartments_west'),b=room?{...room,size:room.footprint}:zone.colliders.find(c=>c.id==='apartments_west');assert.ok(b&&!(b.yaw||0),'axis-aligned acceptance building');
   const {x,z}=b.position,hx=b.size.x/2,hz=b.size.z/2,r=zone.player_radius;
   const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<.08,`${actual} expected ${expected}`);
   await page.eval(`document.getElementById('colliders-toggle').click()`);assert.equal(await page.eval(`document.getElementById('colliders-toggle').checked`),true);
@@ -29,7 +29,7 @@ export async function verifyHubCollision(page,content,check){
   await moveTo({x:x-hx-1.1,z});await moveTo({x:x-hx-1.1,z:z+hz+1.1});await moveTo({x:x-2,z:z+hz+1.1});await hold(['w'],600);near(position().z,z+hz+r);
   check('authoritative collision blocks a building from all four sides and slides along its wall');
   await moveTo({x:x-2,z:z+hz+1.1});await moveTo({x,z:z+hz+1.1});await hold(['w'],800);
-  assert.ok(position().z<z+hz-.4,'doorway gap permits passage');near(position().z,z+hz-b.gap.depth+r);
+  assert.ok(position().z<z+hz-.4,'doorway gap permits passage');if(!room)near(position().z,z+hz-b.gap.depth+r);
   const debug=await page.eval(`document.getElementById('fps-panel').textContent`),predicted=debug.match(/predicted: \((-?[\d.]+), (-?[\d.]+)\)/);assert.ok(predicted,'prediction debug');
   assert.ok(Math.hypot(Number(predicted[1])-position().x,Number(predicted[2])-position().z)<.1,'prediction rubber-banded at wall');
   for(const m of page.messages.filter(m=>m.self_position))assert.ok(grid.clear(m.self_position),'server path penetrated collider');

@@ -3,6 +3,7 @@ import {CharacterPreview} from './characters.js';
 import {Renderer} from './render.js';
 import {createGuest} from './guest.js';
 import {BrowserControls} from './controls.js';
+import {buildingAt} from './building-layout.js';
 
 const $=id=>document.getElementById(id);
 const keys=new Set();
@@ -303,10 +304,11 @@ setInterval(()=>{
 },5000);
 function frame(now) {
   controllerFrame(now);
+  const room=model?.zone?buildingAt(model.zone,model.position):null;
   if(model&&renderer&&!$('game').hidden){
     renderer.draw(insideHome || home,now);wardrobePreview?.draw(now);const clock=model.clock();$('clock').textContent=`Day ${clock.day} · ${clock.label}`;$('sun').style.left=`${clock.fraction*100}%`;
     if(!fpsPanel.hidden)fpsText.textContent=`FPS: ${$('world').dataset.fps||'…'}\n${movementDebug(keys,lastInput,renderer.topDown?0:renderer.yaw,model.position,model.serverPosition)}`;
-    $('zone-name').textContent=model.mission?'Private mission':insideHome?insideHome.layout.name:'Town';$('population').textContent=`${Math.max(0,model.entities.size-(model.entities.has(model.selfID)?1:0))} nearby · you ${model.position.x.toFixed(1)}, ${model.position.z.toFixed(1)}`;
+    $('zone-name').textContent=model.mission?'Private mission':insideHome?insideHome.layout.name:room?.title||'Town';$('population').textContent=`${Math.max(0,model.entities.size-(model.entities.has(model.selfID)?1:0))} nearby · you ${model.position.x.toFixed(1)}, ${model.position.z.toFixed(1)}`;
     const m=model.mission;
     $('touch-action').textContent=m?.lifecycle==='lobby'?'Ready':wardrobeAllowed()?'Outfit':'Use';
     if(m){const remaining=Math.max(0,m.remaining_ms-(['running','briefing','lobby'].includes(m.lifecycle)?now-missionAt:0));$('mission-timer').textContent=`${Math.floor(remaining/60000)}:${String(Math.floor(remaining/1000)%60).padStart(2,'0')} remaining${m.match_remaining_ms?' · partner '+Math.ceil(Math.max(0,m.match_remaining_ms-(now-missionAt))/1000)+'s':''}${m.downed_remaining_ms?' · REVIVE '+Math.ceil(Math.max(0,m.downed_remaining_ms-(now-missionAt))/1000)+'s':''}`;

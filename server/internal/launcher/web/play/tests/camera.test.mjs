@@ -17,7 +17,7 @@ function camera() {
 }
 test('default camera sits 5m behind and 2.2m above the ground, aimed at the chest',()=>{
   const {renderer}=camera();renderer.target=new THREE.Vector3(10,1,20);renderer.camera=new THREE.PerspectiveCamera();
-  const pose=source.slice(source.indexOf('this.camera.position.set(this.target.x+'),source.indexOf('const camera=this.topDown?'));
+  const pose=source.slice(source.indexOf('this.camera.position.set(this.target.x+'),source.indexOf('const room=buildingAt'));
   vm.runInNewContext(`(function(){${pose}}).call(renderer)`,{renderer,Math});
   assert.ok(renderer.camera.position.distanceTo(new THREE.Vector3(10,2.2,25))<1e-10);
   const aim=renderer.camera.getWorldDirection(new THREE.Vector3()),expected=renderer.target.clone().sub(renderer.camera.position).normalize();assert.ok(aim.distanceTo(expected)<1e-10);

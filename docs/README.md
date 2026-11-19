@@ -20,3 +20,8 @@ Use HTTPS when accessing the gateway from a phone or console browser. Browser
 WebGL and a standard-mapped Gamepad API are required for controller play. Native
 PlayStation/Xbox packages are outside this browser phase. Tests and device limits
 are recorded in [mobile acceptance](phase11-mobile-test.md).
+# Browser building phases
+
+Phase 11f adds five shared enterable hub buildings. Tests, locations and controls
+are in [phase11f-test.md](phase11f-test.md). Building content is under
+`content/buildings/`; browser assets must be rebuilt into the gateway after edits.
