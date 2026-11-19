@@ -113,7 +113,7 @@ export class Renderer {
     const seat=entity.pose&&this.furnishings?.targets.find(t=>t.id===entity.pose.target_id);
     const flight=this.model.renderFlight?.(entity)||{height:0,velocity:0};
     entry.group.position.set(position.x,flight.height,position.z);entry.rig.update(dt,speed,this.model.renderYaw?.(entity)??0,now,entity.pose?{...entity.pose,seatHeight:seat?.seatHeight,backOffset:seat?.backOffset}:null,flight);
-    entry.group.userData.label.textContent=`${entity.name}${entity.id===this.model.selfID?' · you':''}`;
+    entry.group.userData.label.textContent=entity.id===this.model.selfID?'You':/^Guest_[a-f0-9]{16}$/i.test(entity.name)?`Guest ${entity.name.slice(6,10)}`:entity.name;
     entry.last={...position};entry.seen=true;
   }
   wave(now) {this.avatars.get(this.model.selfID)?.rig.wave(now);}
@@ -145,7 +145,7 @@ export class Renderer {
     this.canvas.dataset.cameraPosition=JSON.stringify({x:camera.position.x,y:camera.position.y,z:camera.position.z});
     for(const marker of this.markers.values())marker.userData.seen=false;
     this.furnishings?.update(clock);
-    for(const target of this.furnishings?.targets||[])if(Math.hypot(p.x-target.position.x,p.z-target.position.z)<target.radius+1)this.marker(`furniture:${target.id}`,{position:target.position,radius:.2},target.kind==='seat'?'E · '+target.title:target.title,'#f9ddae','ring');
+    for(const target of this.furnishings?.targets||[])if(!(target.kind==='seat'&&self?.pose?.kind==='sit')&&Math.hypot(p.x-target.position.x,p.z-target.position.z)<target.radius+1)this.marker(`furniture:${target.id}`,{position:target.position,radius:.2},target.kind==='seat'?'E · Sit':target.title,'#f9ddae','ring');
     const doorEntities=[...this.model.entities.values()].map(e=>({position:e.id===this.model.selfID?p:this.model.renderPosition(e)}));
     for(const hint of this.rooms?.update(clock,p,doorEntities,camera.position,elapsed,this.quality)||[])this.marker(`building:${hint.id}`,{position:hint.position,radius:.25},hint.title,'#ffe1a0','ring');
     this.canvas.dataset.dynamicPointLights=String(this.rooms?.root.userData.dynamicLights||0);this.canvas.dataset.roofOpacity=String(this.rooms?.rooms.find(r=>r.definition===room)?.roof.material.opacity??1);

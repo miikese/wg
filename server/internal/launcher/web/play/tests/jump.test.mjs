@@ -62,7 +62,7 @@ test('renderer lifts the whole rig and its label without affecting horizontal sp
   const entry={key:'[{},null]',group:{position,userData:{label:{}}},rig,last:{x:1,z:2}};
   const renderer={model:{selfID:'self',renderFlight:()=>({height:.8,velocity:2}),renderYaw:()=>0},itemMetadata:null,avatars:new Map([['self',entry]]),characters:library};
   Renderer.prototype.avatar.call(renderer,{id:'self',name:'Jumper'}, {x:1,z:2},.05,1000);
-  assert.equal(position.y,.8);assert.equal(rig.args[1],0);assert.equal(entry.group.userData.label.textContent,'Jumper · you');
+  assert.equal(position.y,.8);assert.equal(rig.args[1],0);assert.equal(entry.group.userData.label.textContent,'You');
 });
 
 test('airborne rigs use a jump pose and restore their normal stance on landing',()=>{
