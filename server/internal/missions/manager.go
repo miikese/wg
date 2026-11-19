@@ -184,9 +184,9 @@ type Handle struct {
 // Messages delivers immutable private mission snapshots; closure releases the lease.
 func (h *Handle) Messages() <-chan State { return h.messages }
 
-// Input applies validated direction intent to this connection's private mission.
-func (h *Handle) Input(ctx context.Context, move protocol.Vector, seq uint64) error {
-	return h.request(command{ctx: ctx, kind: "input", handle: h, move: move, seq: seq}).err
+// Input applies validated direction and optional jump intent to this private mission.
+func (h *Handle) Input(ctx context.Context, move protocol.Vector, seq uint64, jump ...bool) error {
+	return h.request(command{ctx: ctx, kind: "input", handle: h, move: move, seq: seq, jump: len(jump) > 0 && jump[0]}).err
 }
 
 // Ready advances the lobby to its content-defined briefing.

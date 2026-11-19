@@ -5,6 +5,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/project-mission/project-mission/server/internal/locomotion"
 	"github.com/project-mission/project-mission/server/internal/protocol"
 )
 
@@ -69,6 +70,9 @@ func (w *World) applyFurniture(cmd command, now time.Time) result {
 	if cmd.kind == "furniture_stand" {
 		w.clearSeat(s)
 		return result{}
+	}
+	if p.entity.Flight != (locomotion.Flight{}) {
+		return result{err: ErrInput}
 	}
 	z.indexSeats()
 	target, ok := z.seatTargets[cmd.targetID]

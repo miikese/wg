@@ -6,20 +6,22 @@ import (
 	"slices"
 	"time"
 
+	"github.com/project-mission/project-mission/server/internal/locomotion"
 	"github.com/project-mission/project-mission/server/internal/protocol"
 )
 
 // Participant exposes only mission-local character identity and authoritative state.
 type Participant struct {
-	Squad        int             `json:"squad,omitempty"`
-	Contribution int64           `json:"contribution,omitempty"`
-	CharacterID  string          `json:"character_id"`
-	Role         string          `json:"role"`
-	Position     protocol.Vector `json:"position"`
-	NPC          bool            `json:"npc"`
-	Connected    bool            `json:"connected"`
-	Ready        bool            `json:"ready"`
-	Downed       bool            `json:"downed"`
+	Flight       locomotion.Flight `json:"flight"`
+	Squad        int               `json:"squad,omitempty"`
+	Contribution int64             `json:"contribution,omitempty"`
+	CharacterID  string            `json:"character_id"`
+	Role         string            `json:"role"`
+	Position     protocol.Vector   `json:"position"`
+	NPC          bool              `json:"npc"`
+	Connected    bool              `json:"connected"`
+	Ready        bool              `json:"ready"`
+	Downed       bool              `json:"downed"`
 }
 
 // Ping is an expiring, server-position marker shared only inside a team.
@@ -29,6 +31,7 @@ type Ping struct {
 	ExpiresUnixMS int64           `json:"expires_unix_ms"`
 }
 type partnerMember struct {
+	jumpHeld bool
 	Participant
 	player, run                               string
 	handle                                    *Handle
@@ -225,6 +228,10 @@ func (i *partnerInstance) apply(cmd command, now time.Time) result {
 		if !cmd.move.ValidDirection() || cmd.seq == 0 || cmd.seq <= p.seq {
 			return result{err: ErrSequence}
 		}
+		if cmd.jump && !p.jumpHeld {
+			p.Flight = i.definition.Zone.Jump.Launch(p.Flight)
+		}
+		p.jumpHeld = cmd.jump
 		p.move = cmd.move
 		p.seq = cmd.seq
 		p.inputAt = now
@@ -337,6 +344,9 @@ func (i *partnerInstance) complete(s Step, p *partnerMember, now time.Time) {
 	}
 }
 func (i *partnerInstance) advance(now time.Time) {
+	for _, p := range i.members {
+		p.Flight = i.definition.Zone.Jump.Advance(p.Flight, tickInterval.Seconds())
+	}
 	i.tick++
 	for n := len(i.pings) - 1; n >= 0; n-- {
 		if i.pings[n].ExpiresUnixMS <= now.UnixMilli() {
@@ -540,7 +550,7 @@ func (i *partnerInstance) detach(p *partnerMember, now time.Time) {
 	p.move = protocol.Vector{}
 }
 func (i *partnerInstance) snapshot(p *partnerMember, now time.Time) State {
-	s := State{RunID: i.id, MissionID: i.definition.ID, Lifecycle: i.state, Tick: i.tick, LastSeq: p.seq, Position: p.Position, Role: p.Role, Zone: i.definition.Zone, Failure: i.failure, Time: i.manager.clock.At(now), TeamworkBonus: i.bonus}
+	s := State{Flight: p.Flight, RunID: i.id, MissionID: i.definition.ID, Lifecycle: i.state, Tick: i.tick, LastSeq: p.seq, Position: p.Position, Role: p.Role, Zone: i.definition.Zone, Failure: i.failure, Time: i.manager.clock.At(now), TeamworkBonus: i.bonus}
 	if i.state == "lobby" && len(i.members) == 1 {
 		s.MatchRemainingMS = max(int64(0), int64(i.definition.Partner.MatchWaitMS)-now.Sub(i.phaseAt).Milliseconds())
 	}

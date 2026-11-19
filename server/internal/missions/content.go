@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 
+	"github.com/project-mission/project-mission/server/internal/locomotion"
 	"github.com/project-mission/project-mission/server/internal/protocol"
 	"github.com/project-mission/project-mission/server/internal/world"
 )
@@ -39,9 +40,10 @@ type Definition struct {
 
 // Zone declares private instance geometry and movement speed.
 type Zone struct {
-	Bounds world.Bounds    `json:"bounds"`
-	Spawn  protocol.Vector `json:"spawn"`
-	Speed  float64         `json:"speed"`
+	Jump   locomotion.JumpConfig `json:"jump,omitempty"`
+	Bounds world.Bounds          `json:"bounds"`
+	Spawn  protocol.Vector       `json:"spawn"`
+	Speed  float64               `json:"speed"`
 }
 
 // Step is a dependency-gated reach or proximity-validated interaction.
@@ -90,6 +92,9 @@ func contains(b world.Bounds, p protocol.Vector) bool {
 
 // Validate rejects unsupported mechanics, unsafe numbers, and cyclic graphs.
 func (d Definition) Validate() error {
+	if err := d.Zone.Jump.Validate(); err != nil {
+		return err
+	}
 	key := regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 	if !key.MatchString(d.ID) || d.Title == "" || len(d.Title) > 128 || d.MinLevel < 1 || d.MinLevel > 10000 {
 		return errors.New("invalid mission identity or level")

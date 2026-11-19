@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 
+	"github.com/project-mission/project-mission/server/internal/locomotion"
 	"github.com/project-mission/project-mission/server/internal/social"
 	"github.com/project-mission/project-mission/server/internal/strictjson"
 )
@@ -28,6 +29,7 @@ func (v Vector) ValidDirection() bool {
 
 // ClientMessage accepts only inputs; identity and positions are never supplied.
 type ClientMessage struct {
+	Jump        *bool           `json:"jump,omitempty"`
 	Social      json.RawMessage `json:"social,omitempty"`
 	RunID       string          `json:"run_id,omitempty"`
 	PlayerCount *int            `json:"player_count,omitempty"`
@@ -82,6 +84,12 @@ func DecodeClient(data []byte) (ClientMessage, error) {
 		}
 	case "input":
 		expected = 4
+		if _, ok := fields["jump"]; ok {
+			expected++
+			if m.Jump == nil {
+				return m, errors.New("invalid jump")
+			}
+		}
 		if m.Move == nil || m.Seq == nil || *m.Seq == 0 || !m.Move.ValidDirection() {
 			return m, errors.New("invalid input")
 		}
@@ -192,8 +200,9 @@ type Pose struct {
 	TargetID string `json:"target_id"`
 }
 
-// Entity contains server-derived identity, position, facing, pose, and appearance.
+// Entity contains server-derived identity, ground position, flight, facing, pose, and appearance.
 type Entity struct {
+	Flight            locomotion.Flight `json:"flight"`
 	encoding          *entityEncoding
 	ID                string      `json:"id"`
 	Name              string      `json:"name"`
@@ -206,6 +215,7 @@ type Entity struct {
 
 // entityEncoding is immutable so queued frames can safely share it across writers.
 type entityEncoding struct {
+	Flight            locomotion.Flight
 	ID                string
 	Name              string
 	Position          Vector
@@ -218,7 +228,7 @@ type entityEncoding struct {
 }
 
 func (e Entity) encodingMatches() bool {
-	return e.encoding != nil && e.encoding.ID == e.ID && e.encoding.Name == e.Name && e.encoding.Position == e.Position && e.encoding.Yaw == e.Yaw && samePose(e.encoding.Pose, e.Pose) && e.encoding.AppearanceVersion == e.AppearanceVersion && (e.Appearance == nil || e.encoding.Appearance != nil && *e.encoding.Appearance == *e.Appearance)
+	return e.encoding != nil && e.encoding.ID == e.ID && e.encoding.Name == e.Name && e.encoding.Position == e.Position && e.encoding.Flight == e.Flight && e.encoding.Yaw == e.Yaw && samePose(e.encoding.Pose, e.Pose) && e.encoding.AppearanceVersion == e.AppearanceVersion && (e.Appearance == nil || e.encoding.Appearance != nil && *e.encoding.Appearance == *e.Appearance)
 }
 
 func samePose(a, b *Pose) bool {
@@ -250,7 +260,7 @@ func (e Entity) WithCachedJSON() Entity {
 		value := *e.Pose
 		pose = &value
 	}
-	e.encoding = &entityEncoding{ID: e.ID, Name: e.Name, Position: e.Position, Yaw: e.Yaw, Pose: pose, AppearanceVersion: e.AppearanceVersion, Appearance: appearance, data: raw, withoutAppearance: withoutAppearance}
+	e.encoding = &entityEncoding{Flight: e.Flight, ID: e.ID, Name: e.Name, Position: e.Position, Yaw: e.Yaw, Pose: pose, AppearanceVersion: e.AppearanceVersion, Appearance: appearance, data: raw, withoutAppearance: withoutAppearance}
 	return e
 }
 
@@ -300,28 +310,29 @@ type HouseState struct {
 
 // ServerMessage carries initial snapshots, tick deltas, clock updates, and errors.
 type ServerMessage struct {
-	Social       json.RawMessage `json:"social,omitempty"`
-	Chat         json.RawMessage `json:"chat,omitempty"`
-	Mission      json.RawMessage `json:"mission,omitempty"`
-	House        *HouseState     `json:"house,omitempty"`
-	TargetID     string          `json:"target_id,omitempty"`
-	Version      int             `json:"version"`
-	Type         string          `json:"type"`
-	ZoneID       string          `json:"zone_id,omitempty"`
-	SnapshotHz   int             `json:"snapshot_hz,omitempty"`
-	SelfID       string          `json:"self_id,omitempty"`
-	SelfPosition *Vector         `json:"self_position,omitempty"`
-	Tick         uint64          `json:"tick"`
-	LastSeq      uint64          `json:"last_seq"`
-	Entities     []Entity        `json:"entities,omitempty"`
-	Added        []Entity        `json:"added,omitempty"`
-	Updated      []Entity        `json:"updated,omitempty"`
-	Removed      []string        `json:"removed,omitempty"`
-	Time         *WorldTime      `json:"time,omitempty"`
-	Event        string          `json:"event,omitempty"`
-	Error        *Error          `json:"error,omitempty"`
-	Action       string          `json:"action,omitempty"`
-	Wardrobe     json.RawMessage `json:"wardrobe,omitempty"`
+	SelfFlight   *locomotion.Flight `json:"self_flight,omitempty"`
+	Social       json.RawMessage    `json:"social,omitempty"`
+	Chat         json.RawMessage    `json:"chat,omitempty"`
+	Mission      json.RawMessage    `json:"mission,omitempty"`
+	House        *HouseState        `json:"house,omitempty"`
+	TargetID     string             `json:"target_id,omitempty"`
+	Version      int                `json:"version"`
+	Type         string             `json:"type"`
+	ZoneID       string             `json:"zone_id,omitempty"`
+	SnapshotHz   int                `json:"snapshot_hz,omitempty"`
+	SelfID       string             `json:"self_id,omitempty"`
+	SelfPosition *Vector            `json:"self_position,omitempty"`
+	Tick         uint64             `json:"tick"`
+	LastSeq      uint64             `json:"last_seq"`
+	Entities     []Entity           `json:"entities,omitempty"`
+	Added        []Entity           `json:"added,omitempty"`
+	Updated      []Entity           `json:"updated,omitempty"`
+	Removed      []string           `json:"removed,omitempty"`
+	Time         *WorldTime         `json:"time,omitempty"`
+	Event        string             `json:"event,omitempty"`
+	Error        *Error             `json:"error,omitempty"`
+	Action       string             `json:"action,omitempty"`
+	Wardrobe     json.RawMessage    `json:"wardrobe,omitempty"`
 }
 
 // MarshalJSON assembles frames from immutable entity JSON without reencoding each

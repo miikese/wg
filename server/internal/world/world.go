@@ -49,6 +49,7 @@ type Subscription struct {
 func (s *Subscription) Messages() <-chan protocol.ServerMessage { return s.messages }
 
 type player struct {
+	jumpHeld    bool
 	seatID      string
 	entity      protocol.Entity
 	sub         *Subscription
@@ -72,6 +73,7 @@ type result struct {
 	err      error
 }
 type command struct {
+	jump              bool
 	ctx               context.Context
 	homeID, targetID  string
 	kind              string
@@ -162,9 +164,9 @@ func (w *World) Join(ctx context.Context, c Character, zoneID string) (*Subscrip
 	return r.sub, r.err
 }
 
-// Input replaces a direction; sending more messages never increases distance per tick.
-func (w *World) Input(ctx context.Context, s *Subscription, move protocol.Vector, seq uint64) error {
-	return w.request(command{ctx: ctx, kind: "input", sub: s, move: move, seq: seq}).err
+// Input replaces direction and optional jump intent; more messages never increase movement per tick.
+func (w *World) Input(ctx context.Context, s *Subscription, move protocol.Vector, seq uint64, jump ...bool) error {
+	return w.request(command{ctx: ctx, kind: "input", sub: s, move: move, seq: seq, jump: len(jump) > 0 && jump[0]}).err
 }
 
 // Leave removes exactly this membership, allowing a later rejoin.
@@ -287,9 +289,13 @@ func (w *World) apply(cmd command, now time.Time) result {
 		if cmd.seq <= p.seq {
 			return result{err: ErrSequence}
 		}
-		if cmd.move.X != 0 || cmd.move.Z != 0 {
+		if cmd.move.X != 0 || cmd.move.Z != 0 || cmd.jump {
 			w.clearSeat(cmd.sub)
 		}
+		if cmd.jump && !p.jumpHeld {
+			p.entity.Flight = w.zones[cmd.sub.zone].cfg.Jump.Launch(p.entity.Flight)
+		}
+		p.jumpHeld = cmd.jump
 		p.move, p.seq, p.inputAt = cmd.move, cmd.seq, now
 		return result{}
 	case "leave":
@@ -324,6 +330,7 @@ func (w *World) step(now time.Time) {
 			z.collision = NewCollisionGrid(z.cfg.Colliders, radiusFor(z.cfg), z.cfg.CollisionCellSize)
 		}
 		for _, p := range z.players {
+			p.entity.Flight = z.cfg.Jump.Advance(p.entity.Flight, TickInterval.Seconds())
 			if p.seatID == "" && now.Sub(p.inputAt) <= inputLease {
 				direction := p.move
 				if magnitude := math.Hypot(direction.X, direction.Z); magnitude > 1 {
@@ -346,14 +353,15 @@ func (w *World) step(now time.Time) {
 		}
 		for _, p := range z.players {
 			position := p.entity.Position
-			msg := protocol.ServerMessage{Version: protocol.Version, Type: "delta", ZoneID: z.cfg.ID, Tick: w.tick, LastSeq: p.seq, SelfPosition: &position}
+			flight := p.entity.Flight
+			msg := protocol.ServerMessage{SelfFlight: &flight, Version: protocol.Version, Type: "delta", ZoneID: z.cfg.ID, Tick: w.tick, LastSeq: p.seq, SelfPosition: &position}
 			visible := p.nextVisible
 			clear(visible)
 			g.visit(p.entity.Position, z.cfg.InterestRadius, func(entity protocol.Entity) {
 				visible[entity.ID] = entity
 				if old, ok := p.visible[entity.ID]; !ok {
 					msg.Added = append(msg.Added, entity)
-				} else if old.ID != entity.ID || old.Name != entity.Name || old.Position != entity.Position || old.Yaw != entity.Yaw || old.Pose != entity.Pose || old.AppearanceVersion != entity.AppearanceVersion {
+				} else if old.ID != entity.ID || old.Name != entity.Name || old.Position != entity.Position || old.Yaw != entity.Yaw || old.Flight != entity.Flight || old.Pose != entity.Pose || old.AppearanceVersion != entity.AppearanceVersion {
 					if msg.Updated == nil {
 						msg.Updated = make([]protocol.Entity, 0, len(p.visible))
 					}

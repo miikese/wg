@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/project-mission/project-mission/server/internal/locomotion"
 	"github.com/project-mission/project-mission/server/internal/protocol"
 )
 
@@ -21,6 +22,7 @@ type ObjectiveState struct {
 
 // State is an immutable private snapshot, including server positions and reward receipt status.
 type State struct {
+	Flight            locomotion.Flight  `json:"flight"`
 	Group             *GroupProgress     `json:"group,omitempty"`
 	Participants      []Participant      `json:"participants,omitempty"`
 	Pings             []Ping             `json:"pings,omitempty"`
@@ -43,6 +45,7 @@ type State struct {
 }
 
 type command struct {
+	jump              bool
 	player, character string
 	ctx               context.Context
 	kind              string
@@ -58,6 +61,8 @@ type result struct {
 }
 
 type instance struct {
+	flight                                                  locomotion.Flight
+	jumpHeld                                                bool
 	manager                                                 *Manager
 	player, character, id                                   string
 	definition                                              Definition
@@ -195,6 +200,10 @@ func (i *instance) apply(cmd command, now time.Time) result {
 		if !cmd.move.ValidDirection() || cmd.seq == 0 || cmd.seq <= i.seq {
 			return result{err: ErrSequence}
 		}
+		if cmd.jump && !i.jumpHeld {
+			i.flight = i.definition.Zone.Jump.Launch(i.flight)
+		}
+		i.jumpHeld = cmd.jump
 		i.move = cmd.move
 		i.seq = cmd.seq
 		i.inputAt = now
@@ -243,6 +252,7 @@ func (i *instance) checkComplete() {
 	}
 }
 func (i *instance) advance(now time.Time) {
+	i.flight = i.definition.Zone.Jump.Advance(i.flight, tickInterval.Seconds())
 	i.tick++
 	if i.state == "success" || i.state == "fail" {
 		if now.Sub(i.finishedAt) >= time.Duration(i.definition.CleanupMS)*time.Millisecond {
@@ -335,7 +345,7 @@ func (i *instance) snapshot(now time.Time) State {
 	if i.state == "running" {
 		remaining = max(int64(0), int64(i.definition.FailConditions.TimeLimitMS)-now.Sub(i.startedAt).Milliseconds())
 	}
-	s := State{RunID: i.id, MissionID: i.definition.ID, Lifecycle: i.state, Tick: i.tick, LastSeq: i.seq, Position: i.position, Role: i.definition.Roles[0], Zone: i.definition.Zone, Objectives: make([]ObjectiveState, 0, len(i.definition.Steps)), RemainingMS: remaining, Failure: i.failure, Rewards: i.rewards, Time: i.manager.clock.At(now)}
+	s := State{Flight: i.flight, RunID: i.id, MissionID: i.definition.ID, Lifecycle: i.state, Tick: i.tick, LastSeq: i.seq, Position: i.position, Role: i.definition.Roles[0], Zone: i.definition.Zone, Objectives: make([]ObjectiveState, 0, len(i.definition.Steps)), RemainingMS: remaining, Failure: i.failure, Rewards: i.rewards, Time: i.manager.clock.At(now)}
 	for _, step := range i.definition.Steps {
 		step.Dependencies = append([]string{}, step.Dependencies...)
 		step.Roles = append([]string{}, step.Roles...)

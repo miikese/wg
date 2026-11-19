@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/project-mission/project-mission/server/internal/houses"
+	"github.com/project-mission/project-mission/server/internal/locomotion"
 	"github.com/project-mission/project-mission/server/internal/protocol"
 )
 
@@ -233,7 +234,8 @@ func (w *World) snapshot(p *player, now time.Time) {
 		p.visible[entity.ID] = entity
 	}
 	position := p.entity.Position
-	w.send(p.sub, protocol.ServerMessage{Version: protocol.Version, Type: "snapshot", ZoneID: p.sub.zone, SelfID: p.sub.character, SnapshotHz: z.cfg.SnapshotHz, Tick: w.tick, LastSeq: p.seq, Entities: entities, SelfPosition: &position})
+	flight := p.entity.Flight
+	w.send(p.sub, protocol.ServerMessage{SelfFlight: &flight, Version: protocol.Version, Type: "snapshot", ZoneID: p.sub.zone, SelfID: p.sub.character, SnapshotHz: z.cfg.SnapshotHz, Tick: w.tick, LastSeq: p.seq, Entities: entities, SelfPosition: &position})
 	clock := w.clock.At(now)
 	w.send(p.sub, protocol.ServerMessage{Version: protocol.Version, Type: "world_time", Tick: w.tick, Time: &clock})
 }
@@ -243,6 +245,8 @@ func (w *World) transfer(p *player, zoneID string, position protocol.Vector, act
 	delete(w.zones[old].players, p.sub.character)
 	p.sub.zone = zoneID
 	p.entity.Position = position
+	p.entity.Flight = locomotion.Flight{}
+	p.jumpHeld = false
 	p.move = protocol.Vector{}
 	p.inputAt = time.Time{}
 	w.zones[zoneID].players[p.sub.character] = p

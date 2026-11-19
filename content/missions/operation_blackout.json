@@ -17,6 +17,7 @@
   "briefing_ms": 500,
   "cleanup_ms": 30000,
   "zone": {
+    "jump": {"speed": 6, "gravity": 20},
     "bounds": {
       "min": {
         "x": -16,

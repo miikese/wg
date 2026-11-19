@@ -407,7 +407,7 @@ On the authenticated WebSocket:
 | --- | --- | --- |
 | `mission_start` | `mission_id` (1–64 bytes) | Start a board mission from a joined zone/house. Releases that membership, including normal house guest cleanup. |
 | `mission_ready` | none | Advance lobby to briefing; the server starts running after the content briefing timer. |
-| `input` | `move`, `seq` | During running, route existing direction intent to the private instance. Sequences increase within this run and survive reconnect. |
+| `input` | `move`, `seq`; optional `jump` | During running, route existing direction intent to the private instance. Sequences increase within this run and survive reconnect. |
 | `mission_interact` | `step_id` (1–64 bytes) | Complete an available interact step if the server position is within its radius and role/dependencies permit it. |
 | `mission_leave` | none | Abandon an unfinished run (no rewards), or release a terminal result. |
 
@@ -456,7 +456,7 @@ The authenticated board includes `operation_blackout` at night. Group commands r
 | `mission_group_create` | `mission_id`, `player_count` (integer 8–20) | Create a shared lobby with this exact roster size; the initiator occupies the first slot. |
 | `mission_group_join` | `run_id` (server-created group ID, 1–64 bytes) | Join an existing lobby with an open slot. Night and owned level are rechecked. |
 | `mission_ready` | none | Mark this connection's participant ready; briefing waits for the full connected, ready roster. |
-| `input` | `move`, `seq` | Supply direction intent to the participant's independent authoritative movement/acknowledgment. |
+| `input` | `move`, `seq`; optional `jump` | Supply direction intent to the participant's independent authoritative movement/acknowledgment. |
 | `mission_interact` | `step_id` | Request an eligible role task within its server-validated radius. |
 | `mission_leave` | none | Abandon the unfinished group or release a terminal group result for everyone. |
 
@@ -580,7 +580,7 @@ and retain all server checks. No phone/controller-specific protocol messages.
 
 ## Hub collision (Phase 11e, additive version 1)
 
-`input` remains exactly `{version:1,type:"input",move:{x,z},seq}`. Clients send direction intent only; collider IDs, hit claims, positions and collision bypass flags are never inputs. World `snapshot` and `delta` replies add owner-only `self_position:{x,z}` on every publication, including stationary wall contact and otherwise empty deltas. This is the current authoritative center position, acknowledged by the existing `last_seq`. The entity arrays/appearance/yaw, interest filtering, cadence, lease, sequence and speed rules remain in effect. Older clients may ignore the additive field. It lets roaming bots cheaply observe blocked movement; the browser reconciles from it and replays pending inputs through the same collision rules. Mission state shapes remain unchanged.
+`input` contains `{version:1,type:"input",move:{x,z},seq}` with an optional boolean `jump` intent (see Jumping below). Clients send direction intent only; collider IDs, hit claims, positions and collision bypass flags are never inputs. World `snapshot` and `delta` replies add owner-only `self_position:{x,z}` on every publication, including stationary wall contact and otherwise empty deltas. This is the current authoritative center position, acknowledged by the existing `last_seq`. The entity arrays/appearance/yaw, interest filtering, cadence, lease, sequence and speed rules remain in effect. Older clients may ignore the additive field. It lets roaming bots cheaply observe blocked movement; the browser reconciles from it and replays pending inputs through the same collision rules. Mission state shapes remain unchanged.
 
 The authenticated play-content response supplies these optional world-zone fields:
 
@@ -645,3 +645,41 @@ received value; `null` clears it. Old clients may ignore this additive field.
 Mission message shapes are unchanged. Failed valid intents keep the socket open
 and return `not_joined`, `invalid_input` (unknown target), `not_near_furniture`
 or `seat_occupied`. Malformed intents follow the existing strict-frame policy.
+
+
+## Jumping (additive version 1)
+
+```json
+{"version":1,"type":"input","seq":1,"move":{"x":0,"z":0},"jump":true}
+```
+
+The existing input envelope accepts one optional boolean `jump`. Omission or
+`false` releases the jump intent; `null`, numeric/string values and client-supplied
+height, velocity or position are rejected. Movement and jump share the increasing
+`seq` and input budget. A false-to-true press launches only a grounded character.
+Held intent cannot relaunch on landing, and airborne presses cannot boost velocity.
+Browser/native controls send a one-tick press, followed by ordinary movement input.
+
+Each world zone and mission `zone` publishes content-defined `jump:{speed,gravity}`
+in meters per second and meters per second squared. Omitted/all-zero configuration
+disables jumping. Enabled content must have finite positive speed/gravity, speed
+at most 20, gravity between 1 and 100, maximum height at most 2 m and duration at
+most 2 s. Shipped content uses speed 6 and gravity 20: a 0.9 m apex after 0.3 s,
+landing after approximately 0.6 s. Private houses inherit their public zone's
+configuration. Gravity advances at the existing fixed 20 Hz even when input
+expires or a mission participant disconnects; clients never supply vertical state.
+
+World entities always include `flight:{height,velocity}` and world snapshot/delta
+messages include owner-only `self_flight` alongside `self_position`. Explicit
+zero height/velocity publishes landing, including appearance-free cached updates.
+Mission snapshots include the recipient's `flight`, and each partner/group
+participant includes their own `flight`. Legacy readers may ignore these fields.
+Clients reconcile local flight from acknowledged server state and replay pending
+inputs; remote clients interpolate the published heights and freeze stale samples.
+
+Horizontal positions remain ground anchors and use existing bounds, speed,
+collision and objective checks. Jumping does not bypass walls or furniture or
+create new elevated walkable surfaces. Jumping releases an occupied seat; seating
+requires being grounded. World/house transfers and fresh joins reset flight.
+Mission lobby, briefing, terminal and downed states reject jump input through the
+same movement admission checks as walking. Jumping grants no inventory or reward.

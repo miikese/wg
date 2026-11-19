@@ -25,6 +25,7 @@ type GroupProgress struct {
 	MaxWorkMS         float64 `json:"max_work_ms"`
 }
 type groupMember struct {
+	jumpHeld bool
 	Participant
 	player, run             string
 	handle                  *Handle
@@ -235,6 +236,10 @@ func (i *groupInstance) apply(cmd command, now time.Time) result {
 		if !cmd.move.ValidDirection() || cmd.seq == 0 || cmd.seq <= p.seq {
 			return result{err: ErrSequence}
 		}
+		if cmd.jump && !p.jumpHeld {
+			p.Flight = i.definition.Zone.Jump.Launch(p.Flight)
+		}
+		p.jumpHeld = cmd.jump
 		p.move = cmd.move
 		p.seq = cmd.seq
 		p.inputAt = now
@@ -362,6 +367,9 @@ func (i *groupInstance) advancePower(now time.Time) {
 	}
 }
 func (i *groupInstance) advance(now time.Time) {
+	for _, p := range i.members {
+		p.Flight = i.definition.Zone.Jump.Advance(p.Flight, tickInterval.Seconds())
+	}
 	i.tick++
 	if i.state == "success" || i.state == "fail" {
 		if now.Sub(i.finishedAt) >= time.Duration(i.definition.CleanupMS)*time.Millisecond {
@@ -517,7 +525,7 @@ func (i *groupInstance) snapshot(p *groupMember, now time.Time) State {
 		seconds = max(0, end.Sub(i.startedAt).Seconds())
 	}
 	g := &GroupProgress{Stage: stage, PlayerCount: i.count, DistrictRequired: i.districts(), HoldRequiredMS: i.holdRequired(), HoldProgressMS: min(i.holdTicks*50, i.holdRequired()), ActionsRequired: i.count / 4, SimulationHz: 20, SnapshotHz: 5, RunningTicks: i.runningTicks, SimulationSeconds: seconds, MaxTickGapMS: float64(i.maxTickGap) / float64(time.Millisecond), MaxWorkMS: float64(i.maxWork) / float64(time.Millisecond)}
-	s := State{RunID: i.id, MissionID: i.definition.ID, Lifecycle: i.state, Tick: i.tick, LastSeq: p.seq, Position: p.Position, Role: p.Role, Zone: i.definition.Zone, Failure: i.failure, Time: i.manager.clock.At(now), Group: g}
+	s := State{Flight: p.Flight, RunID: i.id, MissionID: i.definition.ID, Lifecycle: i.state, Tick: i.tick, LastSeq: p.seq, Position: p.Position, Role: p.Role, Zone: i.definition.Zone, Failure: i.failure, Time: i.manager.clock.At(now), Group: g}
 	if i.state == "running" {
 		s.RemainingMS = max(0, int64(i.definition.FailConditions.TimeLimitMS)-now.Sub(i.startedAt).Milliseconds())
 	}
