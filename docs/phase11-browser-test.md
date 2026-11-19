@@ -18,7 +18,7 @@ Run the two-tab steps in [README.md](../README.md#browser-playtest-phase-11).
 - Full uncached sequential backend normal verification passes all 20 tested
   packages, including all existing bot/social/mission/persistence/migration flows.
   Exact CI golangci-lint 2.15.0/vet, Node syntax/model checks, native headless Godot
-  checks and saved gdtoolkit lint pass. Full race verification remains pending.
+  checks and saved gdtoolkit lint pass. Full uncached race verification passes all 20 tested backend packages with no data races.
 - Pinned govulncheck 1.1.4 with the repository toolchain reports zero reachable or
   affected imported-package vulnerabilities. It discloses 23 advisories in unused
   portions of required modules, consistent with the accepted launch scan.
@@ -77,3 +77,5 @@ screenshots include town views, the mirror, result, four clock phases, partner H
 group lobby and narrow layout. `BROWSER` selects another installed Chrome binary;
 `BROWSER_PLAY_URL` selects an already-running local gateway. The harness stops
 its browser, leaving that gateway under the caller's control.
+
+The final original-source race run passes in `/home/student/wg/.devdata/phase11-original-race.log`. Concurrent later-phase Three.js/character/city work is preserved in the shared workspace. The original dependency-free source is independently verified in `/tmp/project-mission-phase11-validation`, served at `http://127.0.0.1:18092/play` with private database/Redis ports 16543/16379. Its two-tab report/screenshots are archived under `/home/student/wg/.devdata/phase11-original-browser/`.

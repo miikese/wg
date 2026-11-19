@@ -15,7 +15,7 @@ Last updated: 2026-11-18
 | Phase 8 — Social systems | done | Friends/presence, four-player parties, private chat/moderation, families/ranks/vault/base/leaderboard complete; all normal/race checks, formatting, vet, and CI lint pass. |
 | Phase 9 — Godot 4 client | done | Native Godot accounts, third-person prediction/interpolation, server-clock lighting, modular wardrobe/houses, mission HUD/markers, and friends/parties/chat complete; client/backend tests, lint, and two independent graphical game clients pass. |
 | Phase 10 — Hardening and launch | done | Strict intent/admission hardening, private metrics/JSON logs, patched builds, VPS/TLS/export/backup docs, architecture and full load/restore acceptance complete; normal/race suites, CI lint, security scan and native client checks pass. |
-| Phase 11 — Browser playtest client | in progress | New embedded /play client: browser authentication, Canvas world/3D projection, houses/wardrobe, missions and social flows; implementation and acceptance pending. |
+| Phase 11 — Browser playtest client | done | Original embedded dependency-free Canvas /play client complete; all 20 normal/race backend packages, lint/security, native and real two-tab checks pass. Later-phase work is preserved; original acceptance source is isolated. |
 | Phase 11b: 3D browser view | done | Locally vendored Three.js, camera-relative movement/yaw, remote interpolation and quality controls pass live two-tab graphics/gameplay acceptance, including context recovery and logout/re-entry. Backend suites, model/syntax and vet checks pass; see docs/phase11b-completion.md. |
 
 | Phase 11c: Characters | done | Original outlined chunky human/bear/fox/cat rigs, blink/brows, breathing/walk/run/turn/hop/B-wave, catalog rarity styling, local GLB fallback and rotating confirmed-outfit preview. Ten rig/GLB tests, model/syntax/vet and live art/two-tab wardrobe acceptance pass; docs/art-spec.md and docs/phase11c-test.md. |
@@ -25,6 +25,8 @@ Last updated: 2026-11-18
 | Phase 11 follow-up: Mobile, controller and guest play | done | Responsive phone thumbstick/actions, standard browser gamepad movement/camera/menus and one-click guest entry; spawn avatar and HUD remain visible. All 23 browser unit cases, launcher/bot Go checks, vet and both live phone/mission guest acceptance runs pass. See docs/phase11-mobile-test.md for testing and device limits. |
 
 ## Notes
+
+- Phase 11 original-source completion: recovery commit a3a559d and the complete phase11 bundle preserve the verified dependency-free client. Full uncached original race verification passes all 20 backend packages with no data races (.devdata/phase11-original-race.log); normal checks, exact CI lint, security, native checks and two-tab accounts/movement/house/wardrobe/social/solo/partner/group-lobby acceptance pass. Concurrent later-phase changes were preserved by validating in /tmp/project-mission-phase11-validation on private ports 18092/16543/16379. Original screenshots/report are in .devdata/phase11-original-browser/. Normal .git remains read-only.
 
 - Phase 11b facing milestone: the authoritative world derives and publishes yaw,
   including stationary turns at bounds and cached appearance-free updates.
