@@ -284,7 +284,7 @@ On join the server sends an interest-filtered `snapshot`, then `world_time`:
 {"version":1,"type":"world_time","tick":42,"last_seq":0,"time":{"day":320,"fraction":0.25,"hour":6,"phase":"dawn","server_unix_ms":1794873600000,"day_length_ms":1440000}}
 ```
 
-Every 50 ms (20 Hz) the server advances positions by at most content-defined speed × 0.05 seconds and clamps to zone bounds. Interest queries and `delta` messages run at the zone's declared `snapshot_hz` (default 5 Hz, one update every 200 ms). The value must be a positive divisor of 20 and is included in the initial snapshot. Inputs and simulation remain at 20 Hz. Extra inputs never increase movement speed; delayed ticks do not catch up movement. Tick numbers increase globally within a gateway process and reset on restart. `last_seq` acknowledges the most recent applied direction. The spatial grid includes only entities within the receiver's content-defined interest radius, including self. An entity entering interest appears in `added`, a changed visible entity in `updated`, and an entity leaving interest or disconnecting in `removed`. Apply those lists to the snapshot. Empty lists may be omitted; even an empty delta confirms snapshot cadence. Tick numbers can therefore advance by multiple simulation steps between deltas.
+Every 50 ms (20 Hz) the server advances positions by at most content-defined speed × 0.05 seconds, resolves the swept player circle against zone colliders with wall sliding, and clamps the center to zone bounds. Interest queries and `delta` messages run at the zone's declared `snapshot_hz` (default 5 Hz, one update every 200 ms). The value must be a positive divisor of 20 and is included in the initial snapshot. Inputs and simulation remain at 20 Hz. Extra inputs never increase movement speed; delayed ticks do not catch up movement. Tick numbers increase globally within a gateway process and reset on restart. `last_seq` acknowledges the most recent applied direction. The spatial grid includes only entities within the receiver's content-defined interest radius, including self. An entity entering interest appears in `added`, a changed visible entity in `updated`, and an entity leaving interest or disconnecting in `removed`. Apply those lists to the snapshot. Empty lists may be omitted; even an empty delta confirms snapshot cadence. Tick numbers can therefore advance by multiple simulation steps between deltas.
 
 ```json
 {"version":1,"type":"delta","zone_id":"hub","tick":43,"last_seq":1,"updated":[{"id":"<character ID>","name":"NightRunner","position":{"x":0.3,"z":0}}],"removed":["<departed character ID>"]}
@@ -546,9 +546,10 @@ Requires `Authorization: Bearer <access JWT>` and no query parameters. Returns
 `{version:1,world:<configured WorldContent>,hub:<decoration JSON>,missions:[<Definition>]}`
 with `Cache-Control: no-store`. Invalid/missing/refresh credentials return 401 with
 the account error envelope; the existing shared versioned API quota applies.
-`world` includes the gateway's actual zone bounds/speeds/store circles and clock
-thresholds. `hub` comes from `BROWSER_HUB_CONTENT_PATH` (default
-`content/client_hub.json`); it contains visual board/building/tree/lamp placements.
+`world` includes the gateway's actual zone bounds/speeds/store circles, colliders,
+reserved roads/interaction points, collision settings, and clock thresholds. `hub` comes from `BROWSER_HUB_CONTENT_PATH` (default
+`content/client_hub.json`); it contains the mission-board marker. Solid-object
+placements and dimensions come from `world.zones[].colliders`, shared with the server.
 `missions` contains the loaded catalog graphs for rendering a running group after
 reconnect, even when the time-filtered board hides its definition after dawn.
 These are immutable metadata, with no player, occupancy, invitation, inventory,
@@ -575,3 +576,29 @@ tabs stop movement. Touch cancellation, controller disconnect/switch and zone
 transfers clear held inputs; after reset the controller must return to neutral.
 Touch/face-button interactions reuse existing home, wardrobe and mission commands
 and retain all server checks. No phone/controller-specific protocol messages.
+
+
+## Hub collision (Phase 11e, additive version 1)
+
+`input` remains exactly `{version:1,type:"input",move:{x,z},seq}`. Clients send direction intent only; collider IDs, hit claims, positions and collision bypass flags are never inputs. World `snapshot` and `delta` replies add owner-only `self_position:{x,z}` on every publication, including stationary wall contact and otherwise empty deltas. This is the current authoritative center position, acknowledged by the existing `last_seq`. The entity arrays/appearance/yaw, interest filtering, cadence, lease, sequence and speed rules remain in effect. Older clients may ignore the additive field. It lets roaming bots cheaply observe blocked movement; the browser reconciles from it and replays pending inputs through the same collision rules. Mission state shapes remain unchanged.
+
+The authenticated play-content response supplies these optional world-zone fields:
+
+Buildings, cars, crates and fences use boxes; trees, lamps and benches use circles.
+Content validation rejects a shape that does not match its renderer kind.
+
+| Field | Meaning |
+| --- | --- |
+| `player_radius` | Player-circle radius in metres; hub default 0.4. |
+| `collision_cell_size` | Static-collider spatial-grid cell size in metres; hub 8. Separate from the interest grid. |
+| `colliders[]` | `{id,kind,shape,position,size?,radius?,yaw?,height,color,gap?}`. IDs are unique within a zone. |
+| `roads[]` | `{position:{x,z},size:{x,z}}`, nonblocking axis-aligned road rectangles used by both renderer and validator. |
+| `interaction_points[]` | `{position:{x,z},radius}`, reserved approach space for M/H and other hub interactions; clothing stores retain their existing dedicated circles. |
+
+`shape` is `box` or `circle`. Box `size` is full x/z width/depth; circles use `radius`. `yaw` is radians with the Three.js Y rotation convention: local `(x,z)` becomes `(x*cos(yaw)+z*sin(yaw), -x*sin(yaw)+z*cos(yaw))`. `kind` identifies the procedural renderer object: `building`, `tree`, `lamp`, `bench`, `car`, `crate`, or `fence`. `height` is metres above ground; `color` is six hexadecimal digits. Heights/colours do not change horizontal collision. The same metadata renders every solid hub object; the board/store/home interaction markers remain nonblocking.
+
+A box building may declare `gap:{side,offset,width,depth}`. Side is local `front` (+z), `back` (-z), `left` (-x), or `right` (+x). Offset runs along that edge from its centre; width/depth carve a rectangular door recess from the footprint. Both solvers split the footprint into the same solid rectangles, and the renderer leaves the corresponding opening. The shipped gap width is 1.6 m, depth 1.8 m. This phase permits the doorway recess; shared rooms and through-building entry belong to Phase 11f.
+
+Movement normalizes intent, divides a tick into steps of at most half the player radius per axis, and sweeps X then Z against an exact circle/rounded-box boundary in stable content order. Swept contact prevents tunnelling through thin or rotated walls; the unblocked axis continues for sliding. Collision-enabled zone speeds are limited to 40 m/s at content validation; shipped hub speed remains 6 m/s. Circle radius, geometry, gaps and index dimensions are bounded and validated. Solid shapes must stay in bounds, clear spawn/interaction circles and house doors, and leave reserved roads clear with player-radius clearance. Hub colliders are immutable for a running gateway; content changes require restart. Private homes explicitly discard inherited public-hub colliders. There is no player-versus-player blocking in this phase.
+
+The browser owns a collision index per current zone and uses it for immediate prediction and pending-input replay. `~` shows the FPS diagnostics; its **Colliders** checkbox draws the same split footprints as wireframes. This is a local visualization and sends no gameplay command. Roaming bots choose another seeded direction after two seconds without meaningful authoritative movement; periodic direction changes remain available.

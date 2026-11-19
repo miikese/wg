@@ -276,27 +276,28 @@ type HouseState struct {
 
 // ServerMessage carries initial snapshots, tick deltas, clock updates, and errors.
 type ServerMessage struct {
-	Social     json.RawMessage `json:"social,omitempty"`
-	Chat       json.RawMessage `json:"chat,omitempty"`
-	Mission    json.RawMessage `json:"mission,omitempty"`
-	House      *HouseState     `json:"house,omitempty"`
-	TargetID   string          `json:"target_id,omitempty"`
-	Version    int             `json:"version"`
-	Type       string          `json:"type"`
-	ZoneID     string          `json:"zone_id,omitempty"`
-	SnapshotHz int             `json:"snapshot_hz,omitempty"`
-	SelfID     string          `json:"self_id,omitempty"`
-	Tick       uint64          `json:"tick"`
-	LastSeq    uint64          `json:"last_seq"`
-	Entities   []Entity        `json:"entities,omitempty"`
-	Added      []Entity        `json:"added,omitempty"`
-	Updated    []Entity        `json:"updated,omitempty"`
-	Removed    []string        `json:"removed,omitempty"`
-	Time       *WorldTime      `json:"time,omitempty"`
-	Event      string          `json:"event,omitempty"`
-	Error      *Error          `json:"error,omitempty"`
-	Action     string          `json:"action,omitempty"`
-	Wardrobe   json.RawMessage `json:"wardrobe,omitempty"`
+	Social       json.RawMessage `json:"social,omitempty"`
+	Chat         json.RawMessage `json:"chat,omitempty"`
+	Mission      json.RawMessage `json:"mission,omitempty"`
+	House        *HouseState     `json:"house,omitempty"`
+	TargetID     string          `json:"target_id,omitempty"`
+	Version      int             `json:"version"`
+	Type         string          `json:"type"`
+	ZoneID       string          `json:"zone_id,omitempty"`
+	SnapshotHz   int             `json:"snapshot_hz,omitempty"`
+	SelfID       string          `json:"self_id,omitempty"`
+	SelfPosition *Vector         `json:"self_position,omitempty"`
+	Tick         uint64          `json:"tick"`
+	LastSeq      uint64          `json:"last_seq"`
+	Entities     []Entity        `json:"entities,omitempty"`
+	Added        []Entity        `json:"added,omitempty"`
+	Updated      []Entity        `json:"updated,omitempty"`
+	Removed      []string        `json:"removed,omitempty"`
+	Time         *WorldTime      `json:"time,omitempty"`
+	Event        string          `json:"event,omitempty"`
+	Error        *Error          `json:"error,omitempty"`
+	Action       string          `json:"action,omitempty"`
+	Wardrobe     json.RawMessage `json:"wardrobe,omitempty"`
 }
 
 // MarshalJSON assembles frames from immutable entity JSON without reencoding each

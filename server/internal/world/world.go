@@ -57,8 +57,9 @@ type player struct {
 	nextVisible map[string]protocol.Entity
 }
 type zone struct {
-	cfg     ZoneConfig
-	players map[string]*player
+	cfg       ZoneConfig
+	collision *CollisionGrid
+	players   map[string]*player
 }
 type result struct {
 	audience *ChatAudience
@@ -113,7 +114,7 @@ func StartObserved(ctx context.Context, c Content, clock *Clock, observe func(ti
 	now := time.Now()
 	w := &World{observeTick: observe, commands: make(chan command, 256), done: make(chan struct{}), cancel: cancel, zones: make(map[string]*zone), active: make(map[string]*Subscription), clock: clock, lastTick: now, lastClock: now}
 	for _, cfg := range c.Zones {
-		w.zones[cfg.ID] = &zone{cfg: cfg, players: make(map[string]*player)}
+		w.zones[cfg.ID] = &zone{cfg: cfg, collision: NewCollisionGrid(cfg.Colliders, radiusFor(cfg), cfg.CollisionCellSize), players: make(map[string]*player)}
 	}
 	if len(houseContent) > 0 {
 		w.houses = houseContent[0]
@@ -309,6 +310,9 @@ func (w *World) step(now time.Time) {
 		if w.tick%publicationStep == 0 {
 			g = newGrid(z.cfg.CellSize)
 		}
+		if z.collision == nil {
+			z.collision = NewCollisionGrid(z.cfg.Colliders, radiusFor(z.cfg), z.cfg.CollisionCellSize)
+		}
 		for _, p := range z.players {
 			if now.Sub(p.inputAt) <= inputLease {
 				direction := p.move
@@ -320,8 +324,7 @@ func (w *World) step(now time.Time) {
 				if direction.X != 0 || direction.Z != 0 {
 					p.entity.Yaw = math.Atan2(-direction.X, -direction.Z)
 				}
-				p.entity.Position.X = max(z.cfg.Bounds.Min.X, min(z.cfg.Bounds.Max.X, p.entity.Position.X+direction.X*distance))
-				p.entity.Position.Z = max(z.cfg.Bounds.Min.Z, min(z.cfg.Bounds.Max.Z, p.entity.Position.Z+direction.Z*distance))
+				p.entity.Position = z.collision.Move(p.entity.Position, direction, distance, z.cfg.Bounds)
 			}
 			if g != nil {
 				p.entity = p.entity.WithCachedJSON()
@@ -332,7 +335,8 @@ func (w *World) step(now time.Time) {
 			continue
 		}
 		for _, p := range z.players {
-			msg := protocol.ServerMessage{Version: protocol.Version, Type: "delta", ZoneID: z.cfg.ID, Tick: w.tick, LastSeq: p.seq}
+			position := p.entity.Position
+			msg := protocol.ServerMessage{Version: protocol.Version, Type: "delta", ZoneID: z.cfg.ID, Tick: w.tick, LastSeq: p.seq, SelfPosition: &position}
 			visible := p.nextVisible
 			clear(visible)
 			g.visit(p.entity.Position, z.cfg.InterestRadius, func(entity protocol.Entity) {

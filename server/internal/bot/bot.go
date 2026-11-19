@@ -60,6 +60,7 @@ type Report struct {
 }
 
 type client struct {
+	motion       motionFeedback
 	token        string
 	conn         *websocket.Conn
 	self         string
@@ -186,6 +187,7 @@ func provision(ctx context.Context, cfg Config, httpClient *http.Client, index i
 		return nil, fmt.Errorf("join rejected: %+v", m)
 	}
 	c.tick = m.Tick
+	c.motion.sample(m.SelfPosition)
 	c.snapshotHz = m.SnapshotHz
 	if c.snapshotHz < 1 || c.snapshotHz > 20 {
 		return nil, fmt.Errorf("invalid snapshot cadence")
@@ -212,16 +214,17 @@ func read(ctx context.Context, conn *websocket.Conn) (protocol.ServerMessage, er
 		return protocol.ServerMessage{}, err
 	}
 	var metadata struct {
-		Mission    json.RawMessage     `json:"mission"`
-		Version    int                 `json:"version"`
-		Type       string              `json:"type"`
-		SnapshotHz int                 `json:"snapshot_hz"`
-		SelfID     string              `json:"self_id"`
-		Tick       uint64              `json:"tick"`
-		LastSeq    uint64              `json:"last_seq"`
-		Time       *protocol.WorldTime `json:"time"`
-		Event      string              `json:"event"`
-		Error      *protocol.Error     `json:"error"`
+		Mission      json.RawMessage     `json:"mission"`
+		Version      int                 `json:"version"`
+		Type         string              `json:"type"`
+		SnapshotHz   int                 `json:"snapshot_hz"`
+		SelfID       string              `json:"self_id"`
+		SelfPosition *protocol.Vector    `json:"self_position"`
+		Tick         uint64              `json:"tick"`
+		LastSeq      uint64              `json:"last_seq"`
+		Time         *protocol.WorldTime `json:"time"`
+		Event        string              `json:"event"`
+		Error        *protocol.Error     `json:"error"`
 	}
 	if kind != websocket.MessageText {
 		return protocol.ServerMessage{}, fmt.Errorf("non-text response")
@@ -229,7 +232,7 @@ func read(ctx context.Context, conn *websocket.Conn) (protocol.ServerMessage, er
 	if err := json.Unmarshal(raw, &metadata); err != nil {
 		return protocol.ServerMessage{}, err
 	}
-	m := protocol.ServerMessage{Mission: metadata.Mission, Version: metadata.Version, Type: metadata.Type, SelfID: metadata.SelfID, SnapshotHz: metadata.SnapshotHz, Tick: metadata.Tick, LastSeq: metadata.LastSeq, Time: metadata.Time, Event: metadata.Event, Error: metadata.Error}
+	m := protocol.ServerMessage{Mission: metadata.Mission, Version: metadata.Version, Type: metadata.Type, SelfID: metadata.SelfID, SelfPosition: metadata.SelfPosition, SnapshotHz: metadata.SnapshotHz, Tick: metadata.Tick, LastSeq: metadata.LastSeq, Time: metadata.Time, Event: metadata.Event, Error: metadata.Error}
 	if m.Version != protocol.Version {
 		return m, fmt.Errorf("unsupported server version")
 	}
@@ -265,6 +268,7 @@ func consume(ctx context.Context, c *client, o *observations, count *atomic.Bool
 		}
 		switch m.Type {
 		case "delta":
+			c.motion.sample(m.SelfPosition)
 			if m.Tick <= c.tick {
 				return fmt.Errorf("non-increasing tick")
 			}
@@ -297,8 +301,8 @@ func wander(ctx context.Context, c *client, index int) error {
 		select {
 		case <-ctx.Done():
 			return nil
-		case <-ticker.C:
-			if seq%40 == 0 {
+		case now := <-ticker.C:
+			if c.motion.blocked(now, direction) || seq%100 == 0 {
 				angle := rng.Float64() * 2 * math.Pi
 				direction = protocol.Vector{X: math.Cos(angle), Z: math.Sin(angle)}
 			}

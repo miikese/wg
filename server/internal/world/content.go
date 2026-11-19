@@ -21,15 +21,20 @@ type Bounds struct {
 
 // ZoneConfig defines a zone entirely through content.
 type ZoneConfig struct {
-	ClothingStores []houses.Point  `json:"clothing_stores,omitempty"`
-	ID             string          `json:"id"`
-	Bounds         Bounds          `json:"bounds"`
-	Spawn          protocol.Vector `json:"spawn"`
-	Speed          float64         `json:"speed"`
-	CellSize       float64         `json:"cell_size"`
-	InterestRadius float64         `json:"interest_radius"`
-	SnapshotHz     int             `json:"snapshot_hz"`
-	MaxPlayers     int             `json:"max_players"`
+	Colliders         []Collider      `json:"colliders,omitempty"`
+	Roads             []Road          `json:"roads,omitempty"`
+	InteractionPoints []houses.Point  `json:"interaction_points,omitempty"`
+	PlayerRadius      float64         `json:"player_radius,omitempty"`
+	CollisionCellSize float64         `json:"collision_cell_size,omitempty"`
+	ClothingStores    []houses.Point  `json:"clothing_stores,omitempty"`
+	ID                string          `json:"id"`
+	Bounds            Bounds          `json:"bounds"`
+	Spawn             protocol.Vector `json:"spawn"`
+	Speed             float64         `json:"speed"`
+	CellSize          float64         `json:"cell_size"`
+	InterestRadius    float64         `json:"interest_radius"`
+	SnapshotHz        int             `json:"snapshot_hz"`
+	MaxPlayers        int             `json:"max_players"`
 }
 
 // ClockConfig gives ordered fractions for time-of-day transitions.
@@ -89,6 +94,9 @@ func (c Content) Validate() error {
 			}
 		}
 		seen[z.ID] = true
+		if err := z.validateCollision(); err != nil {
+			return err
+		}
 	}
 	cc := c.Clock
 	if !(0 < cc.Dawn && cc.Dawn < cc.Day && cc.Day < cc.Dusk && cc.Dusk < cc.Night && cc.Night < 1) {

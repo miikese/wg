@@ -1,0 +1,2143 @@
+{
+  "tolerance": 1e-06,
+  "cases": [
+    {
+      "name": "free_0_-1",
+      "colliders": [],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": 0
+      },
+      "move": {
+        "x": 0,
+        "z": -1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 0.0,
+        "z": -6.0
+      }
+    },
+    {
+      "name": "free_0_1",
+      "colliders": [],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": 0
+      },
+      "move": {
+        "x": 0,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 0.0,
+        "z": 6.0
+      }
+    },
+    {
+      "name": "free_-1_0",
+      "colliders": [],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": 0
+      },
+      "move": {
+        "x": -1,
+        "z": 0
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -6.0,
+        "z": 0.0
+      }
+    },
+    {
+      "name": "free_1_0",
+      "colliders": [],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": 0
+      },
+      "move": {
+        "x": 1,
+        "z": 0
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 6.0,
+        "z": 0.0
+      }
+    },
+    {
+      "name": "free_-1_-1",
+      "colliders": [],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": 0
+      },
+      "move": {
+        "x": -1,
+        "z": -1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -4.242640687119285,
+        "z": -4.242640687119285
+      }
+    },
+    {
+      "name": "free_1_-1",
+      "colliders": [],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": 0
+      },
+      "move": {
+        "x": 1,
+        "z": -1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 4.242640687119285,
+        "z": -4.242640687119285
+      }
+    },
+    {
+      "name": "free_-1_1",
+      "colliders": [],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": 0
+      },
+      "move": {
+        "x": -1,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -4.242640687119285,
+        "z": 4.242640687119285
+      }
+    },
+    {
+      "name": "free_1_1",
+      "colliders": [],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": 0
+      },
+      "move": {
+        "x": 1,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 4.242640687119285,
+        "z": 4.242640687119285
+      }
+    },
+    {
+      "name": "wall_west",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": -2,
+        "z": 0
+      },
+      "move": {
+        "x": 1,
+        "z": 0
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -1.4,
+        "z": 0
+      }
+    },
+    {
+      "name": "wall_east",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 2,
+        "z": 0
+      },
+      "move": {
+        "x": -1,
+        "z": 0
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 1.4,
+        "z": 0
+      }
+    },
+    {
+      "name": "wall_north",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": -6
+      },
+      "move": {
+        "x": 0,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 0,
+        "z": -5.4
+      }
+    },
+    {
+      "name": "wall_south",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": 6
+      },
+      "move": {
+        "x": 0,
+        "z": -1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 0,
+        "z": 5.4
+      }
+    },
+    {
+      "name": "wall_slide_-1_-1",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": -1.4,
+        "z": 0
+      },
+      "move": {
+        "x": 1,
+        "z": -1
+      },
+      "speed": 6,
+      "steps": 10,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -1.4,
+        "z": -2.1213203435596424
+      }
+    },
+    {
+      "name": "wall_slide_-1_1",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": -1.4,
+        "z": 0
+      },
+      "move": {
+        "x": 1,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 10,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -1.4,
+        "z": 2.1213203435596424
+      }
+    },
+    {
+      "name": "wall_slide_1_-1",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 1.4,
+        "z": 0
+      },
+      "move": {
+        "x": -1,
+        "z": -1
+      },
+      "speed": 6,
+      "steps": 10,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 1.4,
+        "z": -2.1213203435596424
+      }
+    },
+    {
+      "name": "wall_slide_1_1",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 1.4,
+        "z": 0
+      },
+      "move": {
+        "x": -1,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 10,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 1.4,
+        "z": 2.1213203435596424
+      }
+    },
+    {
+      "name": "rotated90_west",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 1.5707963267948966,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": -6,
+        "z": 0
+      },
+      "move": {
+        "x": 1,
+        "z": 0
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -5.4,
+        "z": 0
+      }
+    },
+    {
+      "name": "rotated90_east",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 1.5707963267948966,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 6,
+        "z": 0
+      },
+      "move": {
+        "x": -1,
+        "z": 0
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 5.4,
+        "z": 0
+      }
+    },
+    {
+      "name": "rotated90_north",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 1.5707963267948966,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": -2
+      },
+      "move": {
+        "x": 0,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 0,
+        "z": -1.4
+      }
+    },
+    {
+      "name": "rotated90_south",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 1.5707963267948966,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": 2
+      },
+      "move": {
+        "x": 0,
+        "z": -1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 0,
+        "z": 1.4
+      }
+    },
+    {
+      "name": "rotated45_west",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 0.7853981633974483,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": -4,
+        "z": 0
+      },
+      "move": {
+        "x": 1,
+        "z": 0
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -1.9798989873223332,
+        "z": 0
+      }
+    },
+    {
+      "name": "rotated45_east",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 0.7853981633974483,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 4,
+        "z": 0
+      },
+      "move": {
+        "x": -1,
+        "z": 0
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 1.9798989873223332,
+        "z": 0
+      }
+    },
+    {
+      "name": "rotated45_north",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 0.7853981633974483,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": -4
+      },
+      "move": {
+        "x": 0,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 0,
+        "z": -1.9798989873223332
+      }
+    },
+    {
+      "name": "rotated45_south",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 0.7853981633974483,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": 4
+      },
+      "move": {
+        "x": 0,
+        "z": -1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 0,
+        "z": 1.9798989873223332
+      }
+    },
+    {
+      "name": "doorway_pass_0",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 8,
+            "z": 0.2
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c",
+          "gap": {
+            "side": "front",
+            "offset": 0,
+            "width": 1.6,
+            "depth": 0.2
+          }
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": -1
+      },
+      "move": {
+        "x": 0,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 10,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 0,
+        "z": 2
+      }
+    },
+    {
+      "name": "doorway_pass_0.35",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 8,
+            "z": 0.2
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c",
+          "gap": {
+            "side": "front",
+            "offset": 0,
+            "width": 1.6,
+            "depth": 0.2
+          }
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0.35,
+        "z": -1
+      },
+      "move": {
+        "x": 0,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 10,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 0.35,
+        "z": 2
+      }
+    },
+    {
+      "name": "doorway_pass_-0.35",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 8,
+            "z": 0.2
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c",
+          "gap": {
+            "side": "front",
+            "offset": 0,
+            "width": 1.6,
+            "depth": 0.2
+          }
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": -0.35,
+        "z": -1
+      },
+      "move": {
+        "x": 0,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 10,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -0.35,
+        "z": 2
+      }
+    },
+    {
+      "name": "doorway_jamb",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 8,
+            "z": 0.2
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c",
+          "gap": {
+            "side": "front",
+            "offset": 0,
+            "width": 1.6,
+            "depth": 0.2
+          }
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0.5,
+        "z": -1
+      },
+      "move": {
+        "x": 0,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 0.5,
+        "z": -0.3645751311064591
+      }
+    },
+    {
+      "name": "narrow_doorway",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 8,
+            "z": 0.2
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c",
+          "gap": {
+            "side": "front",
+            "offset": 0,
+            "width": 0.6,
+            "depth": 0.2
+          }
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": -1
+      },
+      "move": {
+        "x": 0,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 0,
+        "z": -0.3645751311064591
+      }
+    },
+    {
+      "name": "door_recess_stops_at_back",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 8,
+            "z": 6
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c",
+          "gap": {
+            "side": "front",
+            "offset": 0,
+            "width": 1.6,
+            "depth": 1.8
+          }
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": 5
+      },
+      "move": {
+        "x": 0,
+        "z": -1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 0,
+        "z": 1.6
+      }
+    },
+    {
+      "name": "corner",
+      "colliders": [
+        {
+          "id": "xwall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 0.2,
+            "z": 10
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        },
+        {
+          "id": "zwall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 10,
+            "z": 0.2
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": -1,
+        "z": -1
+      },
+      "move": {
+        "x": 1,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -0.5,
+        "z": -0.5
+      }
+    },
+    {
+      "name": "fast_diagonal_slide",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": -2,
+        "z": -2
+      },
+      "move": {
+        "x": 1,
+        "z": 1
+      },
+      "speed": 40,
+      "steps": 1,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -1.4,
+        "z": -0.5857864376269049
+      }
+    },
+    {
+      "name": "fast_thin_wall",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 0.01,
+            "z": 10
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": -1,
+        "z": 0
+      },
+      "move": {
+        "x": 1,
+        "z": 0
+      },
+      "speed": 40,
+      "steps": 1,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -0.405,
+        "z": 0
+      }
+    },
+    {
+      "name": "fast_diagonal_thin_wall",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 0.01,
+            "z": 10
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": -1,
+        "z": -1
+      },
+      "move": {
+        "x": 1,
+        "z": 1
+      },
+      "speed": 40,
+      "steps": 1,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -0.405,
+        "z": 0.41421356237309515
+      }
+    },
+    {
+      "name": "circle_west",
+      "colliders": [
+        {
+          "id": "prop",
+          "kind": "tree",
+          "shape": "circle",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "radius": 0.6,
+          "height": 2,
+          "color": "4d9875"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": -2,
+        "z": 0
+      },
+      "move": {
+        "x": 1,
+        "z": 0
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -1,
+        "z": 0
+      }
+    },
+    {
+      "name": "circle_east",
+      "colliders": [
+        {
+          "id": "prop",
+          "kind": "tree",
+          "shape": "circle",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "radius": 0.6,
+          "height": 2,
+          "color": "4d9875"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 2,
+        "z": 0
+      },
+      "move": {
+        "x": -1,
+        "z": 0
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 1,
+        "z": 0
+      }
+    },
+    {
+      "name": "circle_north",
+      "colliders": [
+        {
+          "id": "prop",
+          "kind": "tree",
+          "shape": "circle",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "radius": 0.6,
+          "height": 2,
+          "color": "4d9875"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": -2
+      },
+      "move": {
+        "x": 0,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 0,
+        "z": -1
+      }
+    },
+    {
+      "name": "circle_south",
+      "colliders": [
+        {
+          "id": "prop",
+          "kind": "tree",
+          "shape": "circle",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "radius": 0.6,
+          "height": 2,
+          "color": "4d9875"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": 2
+      },
+      "move": {
+        "x": 0,
+        "z": -1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 0,
+        "z": 1
+      }
+    },
+    {
+      "name": "circle_graze",
+      "colliders": [
+        {
+          "id": "prop",
+          "kind": "tree",
+          "shape": "circle",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "radius": 0.6,
+          "height": 2,
+          "color": "4d9875"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": -2,
+        "z": 0.6
+      },
+      "move": {
+        "x": 1,
+        "z": 0
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -0.8,
+        "z": 0.6
+      }
+    },
+    {
+      "name": "circle_tangent",
+      "colliders": [
+        {
+          "id": "prop",
+          "kind": "tree",
+          "shape": "circle",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "radius": 0.6,
+          "height": 2,
+          "color": "4d9875"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": -2,
+        "z": 1
+      },
+      "move": {
+        "x": 1,
+        "z": 0
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 4,
+        "z": 1
+      }
+    },
+    {
+      "name": "circle_move_away",
+      "colliders": [
+        {
+          "id": "prop",
+          "kind": "tree",
+          "shape": "circle",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "radius": 0.6,
+          "height": 2,
+          "color": "4d9875"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": -1,
+        "z": 0
+      },
+      "move": {
+        "x": -1,
+        "z": 0
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -7,
+        "z": 0
+      }
+    },
+    {
+      "name": "circle_contact_stop",
+      "colliders": [
+        {
+          "id": "prop",
+          "kind": "tree",
+          "shape": "circle",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "radius": 0.6,
+          "height": 2,
+          "color": "4d9875"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": -1,
+        "z": 0
+      },
+      "move": {
+        "x": 1,
+        "z": 0
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -1,
+        "z": 0
+      }
+    },
+    {
+      "name": "one_metre_passage",
+      "colliders": [
+        {
+          "id": "left",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": -1.5,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 4
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        },
+        {
+          "id": "right",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 1.5,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 4
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": -3
+      },
+      "move": {
+        "x": 0,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 0,
+        "z": 3
+      }
+    },
+    {
+      "name": "narrow_passage",
+      "colliders": [
+        {
+          "id": "left",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": -1.3,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 4
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        },
+        {
+          "id": "right",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 1.3,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 4
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": -3
+      },
+      "move": {
+        "x": 0,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 0,
+        "z": -2.2645751311064592
+      }
+    },
+    {
+      "name": "bounds_diagonal",
+      "colliders": [],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": 0
+      },
+      "move": {
+        "x": 1,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -1,
+          "z": -1
+        },
+        "max": {
+          "x": 1,
+          "z": 1
+        }
+      },
+      "expected": {
+        "x": 1,
+        "z": 1
+      }
+    },
+    {
+      "name": "wall_stop_idle",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": 0,
+            "z": 0
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": -1.4,
+        "z": 0
+      },
+      "move": {
+        "x": 0,
+        "z": 0
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -1.4,
+        "z": 0
+      }
+    },
+    {
+      "name": "grid_negative_coordinates",
+      "colliders": [
+        {
+          "id": "wall",
+          "kind": "building",
+          "shape": "box",
+          "position": {
+            "x": -20,
+            "z": -20
+          },
+          "size": {
+            "x": 2,
+            "z": 10
+          },
+          "yaw": 0,
+          "height": 3,
+          "color": "64788c"
+        }
+      ],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": -22,
+        "z": -20
+      },
+      "move": {
+        "x": 1,
+        "z": 0
+      },
+      "speed": 6,
+      "steps": 20,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": -21.4,
+        "z": -20
+      }
+    },
+    {
+      "name": "non_unit_diagonal_speed_cap",
+      "colliders": [],
+      "player_radius": 0.4,
+      "cell_size": 8,
+      "start": {
+        "x": 0,
+        "z": 0
+      },
+      "move": {
+        "x": 1,
+        "z": 1
+      },
+      "speed": 6,
+      "steps": 10,
+      "bounds": {
+        "min": {
+          "x": -100,
+          "z": -100
+        },
+        "max": {
+          "x": 100,
+          "z": 100
+        }
+      },
+      "expected": {
+        "x": 2.1213203435596424,
+        "z": 2.1213203435596424
+      }
+    }
+  ]
+}

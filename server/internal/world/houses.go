@@ -43,6 +43,12 @@ func (w *World) validateHouses() error {
 		if id != l.ID || l.Validate() != nil || z == nil || !z.cfg.contains(l.Door.Position) {
 			return ErrHouse
 		}
+		if z.collision == nil {
+			z.collision = NewCollisionGrid(z.cfg.Colliders, radiusFor(z.cfg), z.cfg.CollisionCellSize)
+		}
+		if !z.collision.Clear(l.Door.Position, l.Door.Radius) {
+			return ErrHouse
+		}
 	}
 	return nil
 }
@@ -116,6 +122,9 @@ func (w *World) applyHouse(cmd command, now time.Time) result {
 			cfg.Speed = h.layout.Speed
 			cfg.MaxPlayers = maxHouseVisitors + 1
 			cfg.ClothingStores = nil
+			cfg.Colliders = nil
+			cfg.Roads = nil
+			cfg.InteractionPoints = nil
 			w.zones[zoneID] = &zone{cfg: cfg, players: make(map[string]*player)}
 		}
 		s.returnZone, s.returnPosition = s.zone, p.entity.Position
@@ -221,7 +230,8 @@ func (w *World) snapshot(p *player, now time.Time) {
 	for _, entity := range entities {
 		p.visible[entity.ID] = entity
 	}
-	w.send(p.sub, protocol.ServerMessage{Version: protocol.Version, Type: "snapshot", ZoneID: p.sub.zone, SelfID: p.sub.character, SnapshotHz: z.cfg.SnapshotHz, Tick: w.tick, LastSeq: p.seq, Entities: entities})
+	position := p.entity.Position
+	w.send(p.sub, protocol.ServerMessage{Version: protocol.Version, Type: "snapshot", ZoneID: p.sub.zone, SelfID: p.sub.character, SnapshotHz: z.cfg.SnapshotHz, Tick: w.tick, LastSeq: p.seq, Entities: entities, SelfPosition: &position})
 	clock := w.clock.At(now)
 	w.send(p.sub, protocol.ServerMessage{Version: protocol.Version, Type: "world_time", Tick: w.tick, Time: &clock})
 }
