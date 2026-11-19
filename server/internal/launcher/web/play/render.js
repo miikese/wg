@@ -111,14 +111,15 @@ export class Renderer {
     }
     const speed=Math.hypot(position.x-entry.last.x,position.z-entry.last.z)/Math.max(.001,dt);
     const seat=entity.pose&&this.furnishings?.targets.find(t=>t.id===entity.pose.target_id);
-    entry.group.position.set(position.x,0,position.z);entry.rig.update(dt,speed,this.model.renderYaw?.(entity)??0,now,entity.pose?{...entity.pose,seatHeight:seat?.seatHeight,backOffset:seat?.backOffset}:null);
+    const flight=this.model.renderFlight?.(entity)||{height:0,velocity:0};
+    entry.group.position.set(position.x,flight.height,position.z);entry.rig.update(dt,speed,this.model.renderYaw?.(entity)??0,now,entity.pose?{...entity.pose,seatHeight:seat?.seatHeight,backOffset:seat?.backOffset}:null,flight);
     entry.group.userData.label.textContent=`${entity.name}${entity.id===this.model.selfID?' · you':''}`;
     entry.last={...position};entry.seen=true;
   }
   wave(now) {this.avatars.get(this.model.selfID)?.rig.wave(now);}
   updateLabels(camera) {
     for(const group of [...this.avatars.values()].map(e=>e.group).concat([...this.markers.values()])){
-      const label=group.userData.label;this.projected.copy(group.position);this.projected.y=2.8;this.projected.project(camera);
+      const label=group.userData.label;this.projected.copy(group.position);this.projected.y+=2.8;this.projected.project(camera);
       const visible=this.projected.z>-1&&this.projected.z<1&&Math.abs(this.projected.x)<1&&Math.abs(this.projected.y)<1;label.hidden=!visible;
       if(visible)label.style.transform=`translate(${(this.projected.x*.5+.5)*this.width}px,${(-this.projected.y*.5+.5)*this.height}px) translate(-50%,-100%)`;
     }
@@ -156,7 +157,7 @@ export class Renderer {
     for(const entry of this.avatars.values())entry.seen=false;for(const entity of entities)this.avatar(entity,this.model.renderPosition(entity),dt,now);
     for(const [id,entry] of this.avatars)if(!entry.seen){entry.rig.dispose();this.drop(entry.group);this.avatars.delete(id);}
     this.webgl.render(this.root,camera);this.updateLabels(camera);this.drawMap(house,entities);
-    this.canvas.dataset.drawCalls=String(this.webgl.info.render.calls);this.canvas.dataset.triangles=String(this.webgl.info.render.triangles);this.canvas.dataset.cityInstances=String(this.city?.stats().instances||0);this.canvas.dataset.lampsOn=String(this.city?.root.userData.lampsOn||false);this.canvas.dataset.avatars=String(this.avatars.size);this.canvas.dataset.characterTriangles=String(Math.max(0,...[...this.avatars.values()].map(e=>e.rig.root.userData.triangles)));this.canvas.dataset.animation=this.avatars.get(this.model.selfID)?.rig.root.userData.animation||'idle';this.canvas.dataset.renderFrames=String(++this.renderFrames);this.frames++;
+    this.canvas.dataset.drawCalls=String(this.webgl.info.render.calls);this.canvas.dataset.triangles=String(this.webgl.info.render.triangles);this.canvas.dataset.cityInstances=String(this.city?.stats().instances||0);this.canvas.dataset.lampsOn=String(this.city?.root.userData.lampsOn||false);this.canvas.dataset.avatars=String(this.avatars.size);this.canvas.dataset.characterTriangles=String(Math.max(0,...[...this.avatars.values()].map(e=>e.rig.root.userData.triangles)));this.canvas.dataset.jumpHeight=String(this.model.renderFlight?.(this.model.entities.get(this.model.selfID)||{id:this.model.selfID})?.height||0);this.canvas.dataset.animation=this.avatars.get(this.model.selfID)?.rig.root.userData.animation||'idle';this.canvas.dataset.renderFrames=String(++this.renderFrames);this.frames++;
     if(now-this.fpsAt>=1000){this.canvas.dataset.fps=String(Math.round(this.frames*1000/(now-this.fpsAt)));this.frames=0;this.fpsAt=now;}
   }
   drawMap(house,entities) {

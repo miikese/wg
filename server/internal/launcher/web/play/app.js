@@ -3,12 +3,13 @@ import {CharacterPreview} from './characters.js';
 import {Renderer} from './render.js';
 import {createGuest} from './guest.js';
 import {BrowserControls} from './controls.js';
+import {bindPressAction} from './press-action.js';
 import {buildingAt} from './building-layout.js';
 import {nearbyFurniture} from './furniture-layout.js';
 
 const $=id=>document.getElementById(id);
 const keys=new Set();
-let lastInput={x:0,z:0};
+let lastInput={x:0,z:0},jumpQueued=false;
 const fpsPanel=document.createElement('output');fpsPanel.id='fps-panel';fpsPanel.hidden=true;
 Object.assign(fpsPanel.style,{position:'absolute',top:'56px',left:'16px',zIndex:'3',maxWidth:'calc(100% - 32px)',padding:'6px 9px',background:'#101a2eea',color:'#e5efff',font:'11px monospace',whiteSpace:'pre-wrap',pointerEvents:'auto'});
 const fpsText=document.createElement('span'),colliderLabel=document.createElement('label'),colliderToggle=document.createElement('input');colliderToggle.type='checkbox';colliderToggle.id='colliders-toggle';colliderLabel.append(colliderToggle,' Colliders');fpsPanel.append(fpsText,document.createElement('br'),colliderLabel);
@@ -21,7 +22,8 @@ let character=null,content=null,model=null,renderer=null,home=null,insideHome=nu
 const homes=new Map(),graphs=new Map();
 const controls=new BrowserControls($('touch-stick'),stopMovement);
 let controlAt=0;
-function clearInputs(){keys.clear();controls.reset();}
+function clearInputs(){keys.clear();controls.reset();jumpQueued=false;}
+function queueJump(){if(model?.canMove()&&!transition&&!panelKind&&$('result').hidden&&!isTextInput(document.activeElement))jumpQueued=true;}
 
 function node(tag,text,cls) {const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function button(text,fn,cls) {const b=node('button',text,cls);b.type='button';b.addEventListener('click',()=>guard(fn));return b;}
@@ -228,7 +230,7 @@ $('copy-character').onclick=()=>guard(()=>copy(character?.id));$('copy-social').
 $('chat-channel').onchange=()=>{$('whisper-target').hidden=$('chat-channel').value!=='whisper';};
 $('chat-form').onsubmit=e=>{e.preventDefault();guard(()=>{const text=$('chat-text').value.trim();if(!text||[...text].length>500||/[\p{Cc}]/u.test(text))throw new Error('Use 1–500 characters of plain text.');const channel=$('chat-channel').value;const fields={channel,text};if(channel==='whisper')fields.target_id=validID($('whisper-target').value);socialCommand('chat',fields);$('chat-text').value='';$('world').focus();});};
 function helpPanel() {
-  const body=openPanel('help','How to play');const list=node('ul',undefined,'help-list');for(const line of ['Phone: drag the left thumbstick to walk, drag the world with another finger to look, and use + / − to zoom. Home uses your door; Use opens nearby doors/outfits or interacts. Use becomes Ready in a mission lobby.','Controller: left stick walks; right stick looks; triggers zoom. A / Cross uses or confirms, B / Circle closes, X / Square uses Home, Y / Triangle opens Missions. D-pad or left stick navigates menus.','Controller: LB / L1 revives, RB / R1 pings, View changes camera, Menu opens help, and clicking the left stick waves. Press a controller button to connect, then release sticks and buttons to neutral.','WASD or arrow keys: move relative to the camera. Drag the world to orbit and scroll to zoom.','B: wave. Your character breathes, blinks, turns and swings its limbs as you move.', 'V: switch between third-person 3D and north-up top-down. Low quality caps rendering at 30 FPS with no shadows. Minimap dots show nearby players and destinations.','H: enter your home at its mint door, or exit near the interior door. E: use a wardrobe mirror or mission briefing table, sit near a chair or sofa, or stand again. Move to stand; mission checkpoints also use E.','M: open the filtered mission board. Start First Delivery, press Ready, walk to each amber checkpoint and press E. The return checkpoint completes automatically.','Night Delivery: invite a character or queue. Both humans press Ready; an NPC fills an empty queue after 30 seconds. Coordinate support/handoff, R revives and P pings.','Operation Blackout: create an 8–20-player lobby and share its run ID. Every player must join and press Ready. Follow your role and squad objectives.','F: friends and parties. Enter: focus chat. Select Zone, Party or Whisper; whisper targets use social IDs.','Esc: close panels. Changing tabs or losing focus stops movement. Return controller sticks to neutral before resuming. Two tabs need separate accounts or separate guest sessions.','Buildings and solid props block movement. Walk along a wall to slide, and walk through sliding doors into furnished shared rooms. Press ~ and enable Colliders to view the blocking geometry. The server decides access, objectives, inventory and rewards.'])list.append(node('li',line));body.append(list,button('Back to world',closePanel,'primary'));
+  const body=openPanel('help','How to play');const list=node('ul',undefined,'help-list');for(const line of ['Phone: drag the left thumbstick to walk, drag the world with another finger to look, and use + / − to zoom. Home uses your door; Use opens nearby doors/outfits or interacts. Use becomes Ready in a mission lobby.','Controller: left stick walks; right stick looks; triggers zoom. A / Cross uses or confirms, B / Circle closes, X / Square uses Home, Y / Triangle opens Missions. D-pad or left stick navigates menus.','Controller: LB / L1 revives, RB / R1 pings, View changes camera, Menu opens help, left-stick click waves, and right-stick click jumps. Press a controller button to connect, then release sticks and buttons to neutral.','Space / phone Jump / controller right-stick click: jump. Release and press again for another jump. Jumping also stands up from a seat.','WASD or arrow keys: move relative to the camera. Drag the world to orbit and scroll to zoom.','B: wave. Your character breathes, blinks, turns and swings its limbs as you move.', 'V: switch between third-person 3D and north-up top-down. Low quality caps rendering at 30 FPS with no shadows. Minimap dots show nearby players and destinations.','H: enter your home at its mint door, or exit near the interior door. E: use a wardrobe mirror or mission briefing table, sit near a chair or sofa, or stand again. Move to stand; mission checkpoints also use E.','M: open the filtered mission board. Start First Delivery, press Ready, walk to each amber checkpoint and press E. The return checkpoint completes automatically.','Night Delivery: invite a character or queue. Both humans press Ready; an NPC fills an empty queue after 30 seconds. Coordinate support/handoff, R revives and P pings.','Operation Blackout: create an 8–20-player lobby and share its run ID. Every player must join and press Ready. Follow your role and squad objectives.','F: friends and parties. Enter: focus chat. Select Zone, Party or Whisper; whisper targets use social IDs.','Esc: close panels. Changing tabs or losing focus stops movement. Return controller sticks to neutral before resuming. Two tabs need separate accounts or separate guest sessions.','Buildings and solid props block movement. Walk along a wall to slide, and walk through sliding doors into furnished shared rooms. Press ~ and enable Colliders to view the blocking geometry. The server decides access, objectives, inventory and rewards.'])list.append(node('li',line));body.append(list,button('Back to world',closePanel,'primary'));
 }
 $('missions-button').onclick=()=>guard(()=>missionPanel());$('social-button').onclick=()=>guard(()=>{socialPanel();socialCommand('list');});$('home-button').onclick=()=>guard(homePanel);$('wardrobe-button').onclick=()=>guard(wardrobePanel);$('help-button').onclick=helpPanel;$('close-panel').onclick=closePanel;
 function toggleView() {renderer.topDown=!renderer.topDown;$('view-button').firstChild.textContent=renderer.topDown?'3D view ':'Top-down ';}
@@ -247,6 +249,7 @@ function useAction(){
   else if(content.hub.board&&distance(model.position,content.hub.board)<=2)missionPanel();
   else notice('Walk to a marked door, mirror, store or mission checkpoint.');
 }
+bindPressAction($('touch-jump'),queueJump);
 $('touch-action').onclick=()=>guard(useAction);$('touch-home').onclick=()=>guard(homeAction);$('touch-wave').onclick=()=>renderer?.wave(performance.now());
 $('zoom-in').onclick=()=>renderer?.zoom(-2);$('zoom-out').onclick=()=>renderer?.zoom(2);
 function menuRoot(){return !$('result').hidden?$('result'):panelKind?$('panel'):!$('accounts').hidden?$('accounts'):!$('characters').hidden?$('characters'):null;}
@@ -259,7 +262,7 @@ function focusMenu(step){
 function controllerFrame(now){
   const seconds=Math.min(.05,Math.max(0,(now-controlAt)/1000));controlAt=now;
   const pad=controls.poll(!document.hidden&&document.hasFocus()&&!transition,now);
-  $('controller-status').hidden=!pad.connected;$('controller-status').textContent='Controller · A / ✕ Use · Y / △ Missions';
+  $('controller-status').hidden=!pad.connected;$('controller-status').textContent='Controller · A / ✕ Use · R3 Jump';
   const menu=menuRoot(),typing=isTextInput(document.activeElement);
   if(menu&&pad.connected&&!menu.contains(document.activeElement))focusMenu(0);
   if(model&&!menu&&!typing){renderer.orbit(pad.look.x,pad.look.z,seconds);renderer.zoom(pad.zoom*seconds*12);}
@@ -272,7 +275,7 @@ function controllerFrame(now){
     }
     if(!model||typing)continue;
     guard(()=>{
-      if(action==='confirm')useAction();if(action==='home')homeAction();if(action==='missions')missionPanel();if(action==='menu')helpPanel();if(action==='view')toggleView();if(action==='wave')renderer.wave(now);
+      if(action==='jump')queueJump();if(action==='confirm')useAction();if(action==='home')homeAction();if(action==='missions')missionPanel();if(action==='menu')helpPanel();if(action==='view')toggleView();if(action==='wave')renderer.wave(now);
       if(action==='revive'&&model.mission)send('mission_revive');if(action==='ping'&&model.mission)send('mission_ping');
     });
   }
@@ -284,6 +287,7 @@ document.addEventListener('keydown',e=>{
   if(typing)return;
   const moveKey=movementKey(e);
   if(movement.has(moveKey)){e.preventDefault();if(!panelKind&&$('result').hidden)keys.add(moveKey);return;}
+  if(e.code==='Space'||key===' '){if(panelKind||!$('result').hidden)return;e.preventDefault();if(!e.repeat)queueJump();return;}
   if(e.repeat)return;
   if(e.code==='Backquote'||key==='~'||key==='`'){e.preventDefault();fpsPanel.hidden=!fpsPanel.hidden;return;}
   if(key==='enter'){e.preventDefault();stopMovement();$('chat-text').focus();return;}
@@ -301,7 +305,8 @@ setInterval(()=>{
   const {x,z}=keyboardDirection(keys);
   const blocked=document.hidden||!document.hasFocus()||panelKind||!$('result').hidden||isTextInput(document.activeElement);
   const move=blocked?{x:0,z:0}:controls.movement(x,z);
-  sendInput(model.input(renderer.movement(move.x,move.z)));
+  const input=model.input(renderer.movement(move.x,move.z),!blocked&&jumpQueued);
+  if(input){jumpQueued=false;sendInput(input);}
 },50);
 setInterval(()=>{
   if(!model||!tokens||socket?.readyState!==WebSocket.OPEN)return;
@@ -321,7 +326,7 @@ function frame(now) {
     $('touch-action').textContent=m?.lifecycle==='lobby'?'Ready':sitting?'Stand':furniture?.kind==='seat'?'Sit':wardrobeAllowed()?'Outfit':'Use';
     if(m){const remaining=Math.max(0,m.remaining_ms-(['running','briefing','lobby'].includes(m.lifecycle)?now-missionAt:0));$('mission-timer').textContent=`${Math.floor(remaining/60000)}:${String(Math.floor(remaining/1000)%60).padStart(2,'0')} remaining${m.match_remaining_ms?' · partner '+Math.ceil(Math.max(0,m.match_remaining_ms-(now-missionAt))/1000)+'s':''}${m.downed_remaining_ms?' · REVIVE '+Math.ceil(Math.max(0,m.downed_remaining_ms-(now-missionAt))/1000)+'s':''}`;
       const nearest=m.objectives.filter(o=>o.state==='available'&&o.position&&(!o.roles?.length||o.roles.includes(m.role))).sort((a,b)=>distance(model.position,a.position)-distance(model.position,b.position))[0];$('context').textContent=nearest?`${nearest.title || nearest.id} · ${distance(model.position,nearest.position).toFixed(1)}m${nearest.kind==='interact'?' · E to interact':''}`:'Follow the mission HUD · wait for your team';
-    }else $('context').textContent=sitting?'E · Stand up · Move to stand':furniture?.kind==='seat'?'E · Sit down':furniture?.kind==='missions'?'E · Open mission briefing':wardrobeAllowed()?'E · Open wardrobe mirror/store':insideHome?'H · Exit at the mint door':home&&inCircle(model.position,home.layout.door)?'H · Enter your private home · M · Missions':'WASD / arrows · H home · M missions · F friends';
+    }else $('context').textContent=sitting?'E · Stand up · Move to stand':furniture?.kind==='seat'?'E · Sit down':furniture?.kind==='missions'?'E · Open mission briefing':wardrobeAllowed()?'E · Open wardrobe mirror/store':insideHome?'H · Exit at the mint door':home&&inCircle(model.position,home.layout.door)?'H · Enter your private home · M · Missions':'WASD / arrows · Space jump · H home · M missions';
     if(panelKind==='wardrobe'&&!wardrobeAllowed()){closePanel();notice('Return to the mirror or clothing store to change outfits.');}
     if(now-pollAt>1000){pollAt=now;$('wardrobe-button').disabled=!wardrobeAllowed();}
   }

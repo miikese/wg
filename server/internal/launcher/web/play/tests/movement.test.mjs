@@ -19,9 +19,12 @@ function harness(yaw=0,topDown=false) {
   const renderer={yaw,topDown,movement:Renderer.prototype.movement};
   const socket={readyState:1,bufferedAmount:0,send:raw=>sent.push(JSON.parse(raw))};
   const controls={reset(){},movement:(x,z)=>({x,z})};
-  vm.runInNewContext(keyboard,{...modelExports,document,window:{addEventListener:(name,fn)=>windowHandlers[name]=fn},keys,model,renderer,socket,controls,lastInput:{x:0,z:0},WebSocket:{OPEN:1},panelKind:'',transition:false,$:id=>elements[id],setInterval:fn=>poll=fn,clearInputs:()=>keys.clear(),toggleView:()=>renderer.topDown=!renderer.topDown,closePanel(){},guard:fn=>fn()});
+  const context={...modelExports,document,window:{addEventListener:(name,fn)=>windowHandlers[name]=fn},keys,model,renderer,socket,controls,lastInput:{x:0,z:0},WebSocket:{OPEN:1},panelKind:'',transition:false,$:id=>elements[id],setInterval:fn=>poll=fn,clearInputs:()=>keys.clear(),toggleView:()=>renderer.topDown=!renderer.topDown,closePanel(){},guard:fn=>fn(),jumpQueued:false};
+  context.queueJump=()=>{if(model.canMove()&&!context.panelKind&&!modelExports.isTextInput(document.activeElement))context.jumpQueued=true;};
+  context.clearInputs=()=>{keys.clear();context.jumpQueued=false;};
+  vm.runInNewContext(keyboard,context);
   const event=(code,key)=>({code,key,preventDefault(){}});
-  return {model,renderer,keys,press:(code,key)=>handlers.keydown(event(code,key)),release:(code,key)=>handlers.keyup(event(code,key)),focus(tagName){document.activeElement={tagName,isContentEditable:tagName==='DIV'};handlers.focusin?.({target:document.activeElement});},blur:()=>windowHandlers.blur(),hide(){document.hidden=true;handlers.visibilitychange();},poll(){poll();return sent.at(-1);}};
+  return {model,renderer,keys,press:(code,key,repeat=false)=>handlers.keydown({...event(code,key),repeat}),release:(code,key)=>handlers.keyup(event(code,key)),focus(tagName){document.activeElement={tagName,isContentEditable:tagName==='DIV'};handlers.focusin?.({target:document.activeElement});},blur:()=>windowHandlers.blur(),hide(){document.hidden=true;handlers.visibilitychange();},poll(){poll();return sent.at(-1);}};
 }
 function vector(actual,expected,label) {
   assert.ok(Math.abs(actual.x-expected[0])<1e-10&&Math.abs(actual.z-expected[1])<1e-10,`${label}: got (${actual.x}, ${actual.z}), expected (${expected})`);
@@ -71,4 +74,14 @@ test('debug distinguishes the last server sample from prediction and reports mov
   assert.match(line,/Keys: w/);assert.match(line,/input: \(-1.00, -?0.00\)/);assert.match(line,/yaw: 90.0°/);
   assert.match(line,/predicted: \(-0.30, -?0.00\)/);assert.match(line,/server: \(0.00, 0.00\)/);
   h.model.reconcile({x:-.6,z:0},input.seq);vector(h.model.serverPosition,[-.6,0],'new server sample');h.model.disconnect();assert.equal(h.model.serverPosition,null);
+});
+
+test('Space queues exactly one jump per press, preserves movement and clears on typing/blur',()=>{
+  const h=harness();h.press('KeyW','w');h.press('Space',' ');
+  const input=h.poll();assert.equal(input.jump,true);vector(input.move,[0,-1],'jump while walking');
+  h.model.reconcile({x:0,z:0},input.seq);
+  h.press('Space',' ',true);assert.equal(h.poll().jump,undefined);
+  h.press('Space',' ');h.focus('INPUT');assert.equal(h.poll().jump,undefined);
+  h.focus('CANVAS');h.press('Space',' ');h.blur();assert.equal(h.poll().jump,undefined);
+  h.focus('TEXTAREA');h.press('Space',' ');assert.equal(h.poll().jump,undefined);
 });

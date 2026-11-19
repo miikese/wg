@@ -8,7 +8,7 @@ export function stick(x = 0, z = 0, deadzone = .18) {
   return {x:x / length * strength, z:z / length * strength};
 }
 
-const BUTTONS = {0:'confirm', 1:'back', 2:'home', 3:'missions', 4:'revive', 5:'ping', 8:'view', 9:'menu', 10:'wave', 12:'previous', 13:'next', 14:'previous', 15:'next'};
+const BUTTONS = {0:'confirm', 1:'back', 2:'home', 3:'missions', 4:'revive', 5:'ping', 8:'view', 9:'menu', 10:'wave', 11:'jump', 12:'previous', 13:'next', 14:'previous', 15:'next'};
 
 export class PadState {
   constructor() {this.id = '';this.reset();}

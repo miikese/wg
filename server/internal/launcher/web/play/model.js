@@ -1,5 +1,15 @@
 import {collisionFor} from './collision.js';
 export const STEP = 0.05;
+export const groundedFlight=()=>({height:0,velocity:0});
+export function advanceFlight(flight, jump, config, seconds=STEP) {
+  if(!config?.speed)return groundedFlight();
+  let {height=0,velocity=0}=flight||groundedFlight();
+  if(jump&&height===0&&velocity===0)velocity=config.speed;
+  if(height===0&&velocity===0)return groundedFlight();
+  height+=velocity*seconds-.5*config.gravity*seconds*seconds;
+  velocity-=config.gravity*seconds;
+  return height<=0?groundedFlight():{height,velocity};
+}
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const inCircle = (p, circle) => !!circle && distance(p, circle.position) <= circle.radius;
 export function direction(x, z) { const length = Math.hypot(x, z); return length > 1 ? {x: x / length, z: z / length} : {x, z}; }
@@ -42,9 +52,9 @@ export function objectiveGraph(state, definition) {
 }
 export class WorldModel {
   constructor(content, now = () => performance.now()) {
-    this.content = content; this.now = now; this.entities = new Map(); this.selfID = ''; this.zoneID = ''; this.seq = 0; this.pending = []; this.position = {x:0,z:0}; this.serverPosition = null; this.mission = null; this.zone = content.world.zones[0]; this.tick = -1; this.time = null; this.timeAt = 0; this.updatedAt = 0;
+    this.content = content; this.now = now; this.entities = new Map(); this.selfID = ''; this.zoneID = ''; this.seq = 0; this.pending = []; this.position = {x:0,z:0}; this.serverPosition = null; this.flight=groundedFlight(); this.flightAt=this.now(); this.mission = null; this.zone = content.world.zones[0]; this.tick = -1; this.time = null; this.timeAt = 0; this.updatedAt = 0;
   }
-  disconnect() { this.pending = []; this.entities.clear(); this.seq = 0; this.tick = -1; this.zoneID = ''; this.mission = null; this.serverPosition = null; }
+  disconnect() { this.pending = []; this.entities.clear(); this.seq = 0; this.tick = -1; this.zoneID = ''; this.mission = null; this.serverPosition = null; this.flight=groundedFlight(); }
   observeTime(time) { if (time) { this.time = time; this.timeAt = this.now(); } }
   clock() { return clockAt(this.time, this.timeAt, this.now(), this.content.world.clock); }
   sample(e) {
@@ -56,21 +66,23 @@ export class WorldModel {
       entity.appearance = previous.appearance; entity.appearance_version = previous.appearance_version;
     } else if (e.appearance === undefined) entity.appearance = previous?.appearance || {};
     entity.yaw = Number.isFinite(e.yaw)?e.yaw:facing({x:e.position.x-(previous?.position.x??e.position.x),z:e.position.z-(previous?.position.z??e.position.z)},previous?.yaw||0);
-    entity.samples = [...(previous?.samples || []), {at, position: {...e.position},yaw:entity.yaw}].slice(-12);
+    entity.samples = [...(previous?.samples || []), {at, position: {...e.position},yaw:entity.yaw,flight:e.flight||groundedFlight()}].slice(-12);
     this.entities.set(e.id, entity);
   }
   snapshot(m, house) {
     const transfer = this.zoneID && this.zoneID !== m.zone_id;
     this.entities.clear(); this.pending = []; this.mission = null; this.zoneID = m.zone_id; this.selfID = m.self_id; this.tick = m.tick; this.seq = transfer ? Math.max(this.seq, m.last_seq) : m.last_seq;
-    this.zone = m.zone_id.startsWith('house:') && house ? {bounds:{min:house.layout.min,max:house.layout.max},speed:house.layout.speed} : this.content.world.zones.find(z => z.id === m.zone_id) || this.content.world.zones[0];
+    this.zone = m.zone_id.startsWith('house:') && house ? {bounds:{min:house.layout.min,max:house.layout.max},speed:house.layout.speed,jump:this.content.world.zones.find(z=>z.id===house.layout.zone_id)?.jump} : this.content.world.zones.find(z => z.id === m.zone_id) || this.content.world.zones[0];
     this.collision=collisionFor(this.zone);
     for (const e of m.entities || []) this.sample(e);
     const self = this.entities.get(this.selfID);
     this.serverPosition = self ? {...self.position} : null;
     if (self) this.position = {...self.position};
+    this.flight={...(m.self_flight||self?.flight||groundedFlight())};this.flightAt=this.now();
     this.updatedAt = this.now();
   }
-  reconcile(position, ack) {
+  reconcile(position, ack, flight=groundedFlight()) {
+    this.flight=this.pending.filter(p=>p.seq>ack).reduce((f,input)=>advanceFlight(f,input.jump,this.zone.jump),{...flight});this.flightAt=this.now();
     this.serverPosition = {...position};
     this.pending = this.pending.filter(p => p.seq > ack);
     this.seq = Math.max(this.seq, ack);
@@ -83,7 +95,7 @@ export class WorldModel {
     for (const id of m.removed || []) this.entities.delete(id);
     for (const e of [...(m.added || []), ...(m.updated || [])]) this.sample(e);
     const self = this.entities.get(this.selfID);
-    if (m.self_position || self) this.reconcile(m.self_position || self.position, m.last_seq);
+    if (m.self_position || self) this.reconcile(m.self_position || self.position, m.last_seq, m.self_flight || self?.flight);
   }
   missionState(state, definition) {
     const changed = this.mission?.run_id !== state.run_id;
@@ -93,17 +105,27 @@ export class WorldModel {
     this.observeTime(state.time);
     const active=new Set([this.selfID,...(state.participants||[]).map(p=>p.character_id)]);
     for(const id of this.entities.keys())if(!active.has(id))this.entities.delete(id);
-    for (const p of state.participants || []) this.sample({id:p.character_id,name:p.npc?'NPC partner':p.role,position:p.position,appearance:this.entities.get(p.character_id)?.appearance || {}});
-    if(!(state.participants||[]).some(p=>p.character_id===this.selfID))this.sample({id:this.selfID,name:this.entities.get(this.selfID)?.name||'You',position:state.position,appearance:this.entities.get(this.selfID)?.appearance||{}});
+    for (const p of state.participants || []) this.sample({id:p.character_id,name:p.npc?'NPC partner':p.role,position:p.position,flight:p.flight,appearance:this.entities.get(p.character_id)?.appearance || {}});
+    if(!(state.participants||[]).some(p=>p.character_id===this.selfID))this.sample({id:this.selfID,name:this.entities.get(this.selfID)?.name||'You',position:state.position,flight:state.flight,appearance:this.entities.get(this.selfID)?.appearance||{}});
     const movable = state.lifecycle === 'running' && !(state.participants || []).find(p => p.character_id === this.selfID)?.downed && !(state.objectives || []).every(o => o.state === 'complete');
     if (!movable) this.pending = [];
-    this.reconcile(state.position, state.last_seq);
+    this.reconcile(state.position, state.last_seq, state.flight);
   }
   canMove() { return this.zoneID && (!this.mission || this.mission.lifecycle === 'running' && !this.mission.participants?.find(p => p.character_id === this.selfID)?.downed && !this.mission.objectives.every(o => o.state === 'complete')); }
-  input(move) {
+  input(move, jump=false) {
     if (!this.canMove() || this.pending.length >= 8 || this.now() - this.updatedAt > 1000) return null;
-    const input = {version:1,type:'input',move:direction(move.x,move.z),seq:++this.seq};
+    const input = {version:1,type:'input',move:direction(move.x,move.z),seq:++this.seq,...(jump?{jump:true}:{})};
+    this.flight=advanceFlight(this.flight,jump,this.zone.jump);this.flightAt=this.now();
     this.pending.push(input); this.position = advance(this.position, input.move, this.zone,this.collision); return input;
+  }
+  renderFlight(e,delay=100) {
+    if(e.id===this.selfID)return advanceFlight(this.flight,false,this.zone.jump,Math.min(STEP,Math.max(0,(this.now()-this.flightAt)/1000)));
+    const samples=e.samples||[];if(!samples.length)return e.flight||groundedFlight();
+    const target=this.now()-delay;if(target<=samples[0].at)return samples[0].flight;
+    for(let i=1;i<samples.length;i++){
+      const a=samples[i-1],b=samples[i];if(target<=b.at){const t=(target-a.at)/Math.max(1,b.at-a.at);return {height:a.flight.height+(b.flight.height-a.flight.height)*t,velocity:a.flight.velocity+(b.flight.velocity-a.flight.velocity)*t};}
+    }
+    return samples.at(-1).flight;
   }
   renderPosition(e, delay = 100) {
     if (e.id === this.selfID) return this.position;

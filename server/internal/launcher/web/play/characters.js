@@ -136,9 +136,10 @@ export class CharacterRig {
     this.loaded.push(object);const mixer=new THREE.AnimationMixer(object);const actions=Object.fromEntries(asset.animations.map(clip=>[clip.name.toLowerCase(),mixer.clipAction(clip)]));actions.idle?.play();this.actions.push({mixer,actions,current:'idle',fullBody:slot==='full_skin',object,bindPosition:object.position.clone(),arm:object.getObjectByName('arm_right'),armBindZ:object.getObjectByName('arm_right')?.rotation.z||0});this.root.userData.asset=key;this.root.userData.triangles=triangleCount(this.root);
   }
   wave(now=performance.now()) {this.waveUntil=now+1800;}
-  update(dt,speed,yaw,now,pose=null) {
+  update(dt,speed,yaw,now,pose=null,flight=null) {
     dt=Math.min(.1,Math.max(0,dt));this.speed+= (Math.min(12,speed)-this.speed)*(1-Math.exp(-dt*12));
-    const sitting=pose?.kind==='sit';if(sitting)this.speed=0;
+    const jumping=(flight?.height||0)>0||(flight?.velocity||0)>0;
+    const sitting=!jumping&&pose?.kind==='sit';if(sitting)this.speed=0;
     const moving=this.speed>.3;if(moving!==this.moving){this.hopAge=0;this.moving=moving;}this.hopAge+=dt;
     this.stride+=this.speed*dt*(this.speed>4?3:2.3);const swing=Math.sin(this.stride)*(this.speed>4?.7:.45)*Math.min(1,this.speed);
     this.root.rotation.y=lerpYaw(this.root.rotation.y,yaw,1-Math.exp(-dt*12));
@@ -148,14 +149,15 @@ export class CharacterRig {
     this.body.position.z=sitting?(pose.backOffset??.84):0;
     for(let i=0;i<2;i++){this.parts.knees[i].rotation.x=sitting?-1.35:0;this.parts.calves[i].visible=sitting;}
     if(sitting){this.body.position.y=(pose.seatHeight??.6)-.65+Math.sin(now*.0025)*.015;for(let i=0;i<2;i++){this.parts.legs[i].rotation.x=1.35;this.parts.arms[i].rotation.x=.5;}}
+    if(jumping){this.body.position.y=0;for(let i=0;i<2;i++){this.parts.legs[i].rotation.x=.25;this.parts.arms[i].rotation.x=-.5;}}
     const wave=now<this.waveUntil;if(wave){this.parts.arms[1].rotation.z=-2.25+Math.sin(now*.018)*.25;this.parts.arms[1].rotation.x=-.25;}
     const blink=(now+this.seed%3100)%4300;for(const eye of this.eyes)eye.scale.y=blink<130?Math.max(.08,Math.abs(blink-65)/65):1;
     for(let i=0;i<2;i++)this.brows[i].rotation.z=(wave?.18:moving?-.13:.07)*(i?1:-1);
     if(this.tail)this.tail.rotation.z=Math.sin(now*.005)*.18;
     if(this.rim&&this.rarity==='mythic')this.rim.scale.set(1.6+Math.sin(now*.005)*.08,2.75,1.45);
     if(this.particles){for(let i=0;i<12;i++){const t=now*.001+i*Math.PI/6;this.matrix.makeScale(.07,.07,.07);this.matrix.setPosition(Math.cos(t)*.75,1.1+Math.sin(t*1.7)*1.05,Math.sin(t)*.75);this.particles.setMatrixAt(i,this.matrix);}this.particles.instanceMatrix.needsUpdate=true;}
-    const gait=sitting?'sit':this.speed>4?'run':moving?'walk':'idle';for(const entry of this.actions){const name=sitting?(entry.actions.sit?'sit':'idle'):wave&&entry.actions.wave?'wave':gait;if(entry.fullBody){const fallback=sitting&&!entry.actions.sit||wave&&!entry.actions.wave&&!entry.arm;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm&&!wave)entry.arm.rotation.z=entry.armBindZ;}if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.15);entry.actions[name]?.reset().fadeIn(.15).play();entry.current=name;}entry.mixer.update(dt);if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y:0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
-    this.root.userData.animation=sitting?'sit':wave?'wave':gait;
+    const gait=sitting?'sit':jumping?'jump':this.speed>4?'run':moving?'walk':'idle';for(const entry of this.actions){const name=sitting?(entry.actions.sit?'sit':'idle'):wave&&entry.actions.wave?'wave':jumping&&!entry.actions.jump?'idle':gait;if(entry.fullBody){const fallback=sitting&&!entry.actions.sit||wave&&!entry.actions.wave&&!entry.arm;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm&&!wave)entry.arm.rotation.z=entry.armBindZ;}if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.15);entry.actions[name]?.reset().fadeIn(.15).play();entry.current=name;}entry.mixer.update(dt);if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y:0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
+    this.root.userData.animation=sitting?'sit':jumping?'jump':wave?'wave':gait;
   }
   dispose() {if(this.disposed)return;this.disposed=true;for(const entry of this.actions){entry.mixer.stopAllAction();entry.mixer.uncacheRoot(entry.mixer.getRoot());}this.effectMaterial?.dispose();this.root.removeFromParent();this.library.rigs.delete(this);}
 }

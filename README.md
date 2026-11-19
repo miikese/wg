@@ -27,7 +27,7 @@ To play with two tabs:
    memory, so reloading requires login.
 3. Both characters spawn at the shared town entrance. Click a world's canvas and
    use **WASD / arrow keys** to move relative to the camera; the other tab sees you
-   nearby. **Drag** to orbit, **scroll** to zoom, and **V** to toggle the top-down
+   nearby. Press **Space** to jump. **Drag** to orbit, **scroll** to zoom, and **V** to toggle the top-down
    view (north stays up). **Quality** selects Low, Medium or High; Medium is the
    default and only High enables shadows. WebGL must be available.
    A background/unfocused tab stops movement. The minimap shows nearby
@@ -76,7 +76,7 @@ The five shared buildings now have furnished interiors: clothing racks and a
 wardrobe mirror, a mission briefing table, cafe seating and coffee equipment,
 and apartment lounges. Walk through the sliding doors. Press **E** at the store
 mirror to change owned outfits or at the briefing table to open the mission
-board. Near a chair or sofa, **E** sits; press **E** again or move to stand.
+board. Near a chair or sofa, **E** sits; press **E** again, move, or jump to stand.
 Phone **Use** and controller **A / Cross** perform the same nearby action.
 Other players see the confirmed seated pose, and each sofa has two independent
 seats. Reconnect, leaving the world or entering a mission releases your seat.
@@ -87,6 +87,17 @@ Furniture placement, colours, collision and interaction anchors come from
 gateway after changing content or embedded browser assets. Reproduction and
 validation are documented in [`docs/phase11g-test.md`](docs/phase11g-test.md).
 The 30 FPS target still needs measurement on actual graphics hardware.
+
+Jump with **Space** on keyboard (browser and native Godot), the phone **Jump**
+button, or **right-stick click / R3** on a standard browser controller. Release
+and press again to jump again. Jumping works in town, private homes and running
+missions; nearby players see the server-controlled takeoff and landing. Chat and
+menus suppress jumps. Authored speed/gravity produce a 0.9 m jump and retain wall
+collision and the normal horizontal speed cap.
+
+With the gateway running, `node server/internal/launcher/web/play/tests/jump-smoke.mjs`
+checks two browser guests, keyboard/touch/controller jumps, chat focus, solo missions
+and private homes. Results are saved in `.devdata/jump-browser/`.
 
 ## Architecture and launch
 
@@ -345,7 +356,7 @@ The bot waits for join acknowledgments, uses a 20 Hz input timer with at most fo
 
 Import `client/project.godot` in Godot 4.3 or newer and run the main scene. Start the gateway with `make dev`, then register/log in and create your character. The native desktop client supplies bearer headers to HTTP and WebSocket requests; tokens stay in memory. Set `PROJECT_MISSION_URL` or edit the address on the login screen. Godot browser exports still need adaptation to the browser handshake used by `/play`.
 
-Use WASD to roam, hold the right mouse button to orbit, and scroll to zoom. The hub uses placeholder primitives and authoritative content bounds. Validate the client with `python3 client/tools/check.py`; set `GODOT` if the engine is not on PATH. `python3 client/tools/live_check.py` builds and owns a development gateway, tests two native clients, and shuts down its dependencies. It needs free ports 18089, 5432, and 6379. After editing server content, run `python3 client/tools/sync_content.py`.
+Use WASD to roam and Space to jump, hold the right mouse button to orbit, and scroll to zoom. The hub uses placeholder primitives and authoritative content bounds. Validate the client with `python3 client/tools/check.py`; set `GODOT` if the engine is not on PATH. `python3 client/tools/live_check.py` builds and owns a development gateway, tests two native clients, and shuts down its dependencies. It needs free ports 18089, 5432, and 6379. After editing server content, run `python3 client/tools/sync_content.py`.
 
 The sun, procedural sky, ambient light, and emissive windows follow the gateway's shared clock. Try `WORLD_DAY_LENGTH=20s make dev` for an accelerated visual cycle. Clients interpolate server observations with monotonic elapsed time between updates.
 

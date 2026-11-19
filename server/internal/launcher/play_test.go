@@ -26,7 +26,7 @@ func TestPlayAssets(t *testing.T) {
 			t.Fatalf("missing client control/asset %s", fragment)
 		}
 	}
-	for _, asset := range []string{"app.js", "model.js", "render.js", "collision.js", "city.js", "play.css"} {
+	for _, asset := range []string{"app.js", "model.js", "render.js", "collision.js", "city.js", "press-action.js", "play.css"} {
 		res := httptest.NewRecorder()
 		PlayAssets().ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/play/assets/"+asset, nil))
 		if res.Code != http.StatusOK || res.Body.Len() == 0 {
