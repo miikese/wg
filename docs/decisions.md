@@ -283,3 +283,8 @@ A run persists a frozen definition. Success locks the run and player, reads thos
   camera sees a player standing at the initial door rather than the back of an
   opaque door panel. The server door position/radius and visual ring stay exact.
 
+
+
+### 2026-11-19 — Browser movement key tracking and camera framing
+
+The automated keyboard-to-input regression reproduced two client defects: movement tracked printable `event.key`, so physical WASD keys could stop working under a different keyboard layout, and clicking into chat/inputs retained held movement keys, allowing an old W/S state to cancel later movement on the forward/back axis. Track and release movement by `event.code` (with a printable-key fallback when code is absent), clear keyboard/touch/controller intent on editable focus as well as blur and visibility changes, and share the normalized keyboard vector between input generation and tests. The existing camera-relative rotation sign, authoritative X/Z bounds and prediction/reconciliation passed the standard-key quarter-turn checks; no server or wire-message change was needed. Mouse and single-finger drags now share the controller orbit path and release pointer capture on blur. Third-person distance measures horizontal ground distance, defaults to 5 m behind/2.2 m above ground aimed at the 1 m chest target, and all zoom controls clamp to 3–12 m. The `~` FPS overlay reports held keys, the last successfully sent input vector, active camera yaw, prediction and a separately retained authoritative position. Chrome checks measure actual outgoing-input duration to distinguish delayed browser events from a movement-speed fault.

@@ -5,6 +5,17 @@ export function direction(x, z) { const length = Math.hypot(x, z); return length
 export function cameraDirection(x,z,yaw) {
   return direction(x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw));
 }
+const MOVEMENT_CODES={KeyW:'w',KeyS:'s',KeyA:'a',KeyD:'d',ArrowUp:'arrowup',ArrowDown:'arrowdown',ArrowLeft:'arrowleft',ArrowRight:'arrowright'};
+export function movementKey(event) {return event.code?MOVEMENT_CODES[event.code] || '':event.key?.toLowerCase() || '';}
+export function keyboardDirection(keys) {
+  return direction(Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup')));
+}
+export function isTextInput(target) {return ['INPUT','SELECT','TEXTAREA'].includes(target?.tagName)||!!target?.isContentEditable;}
+export function movementDebug(keys,move,yaw,predicted,server) {
+  const position=p=>p?`${p.x.toFixed(2)}, ${p.z.toFixed(2)}`:'waiting';
+  const degrees=((yaw*180/Math.PI)%360+360)%360;
+  return `Keys: ${[...keys].sort().join('+')||'none'} · input: (${position(move)}) · yaw: ${degrees.toFixed(1)}° · predicted: (${position(predicted)}) · server: (${position(server)})`;
+}
 export function facing(move,previous=0) {return Math.hypot(move.x,move.z)>1e-6?Math.atan2(-move.x,-move.z):previous;}
 export function lerpYaw(a,b,t) {return a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;}
 export function advance(p, move, zone) {
@@ -30,9 +41,9 @@ export function objectiveGraph(state, definition) {
 }
 export class WorldModel {
   constructor(content, now = () => performance.now()) {
-    this.content = content; this.now = now; this.entities = new Map(); this.selfID = ''; this.zoneID = ''; this.seq = 0; this.pending = []; this.position = {x:0,z:0}; this.mission = null; this.zone = content.world.zones[0]; this.tick = -1; this.time = null; this.timeAt = 0; this.updatedAt = 0;
+    this.content = content; this.now = now; this.entities = new Map(); this.selfID = ''; this.zoneID = ''; this.seq = 0; this.pending = []; this.position = {x:0,z:0}; this.serverPosition = null; this.mission = null; this.zone = content.world.zones[0]; this.tick = -1; this.time = null; this.timeAt = 0; this.updatedAt = 0;
   }
-  disconnect() { this.pending = []; this.entities.clear(); this.seq = 0; this.tick = -1; this.zoneID = ''; this.mission = null; }
+  disconnect() { this.pending = []; this.entities.clear(); this.seq = 0; this.tick = -1; this.zoneID = ''; this.mission = null; this.serverPosition = null; }
   observeTime(time) { if (time) { this.time = time; this.timeAt = this.now(); } }
   clock() { return clockAt(this.time, this.timeAt, this.now(), this.content.world.clock); }
   sample(e) {
@@ -52,10 +63,12 @@ export class WorldModel {
     this.zone = m.zone_id.startsWith('house:') && house ? {bounds:{min:house.layout.min,max:house.layout.max},speed:house.layout.speed} : this.content.world.zones.find(z => z.id === m.zone_id) || this.content.world.zones[0];
     for (const e of m.entities || []) this.sample(e);
     const self = this.entities.get(this.selfID);
+    this.serverPosition = self ? {...self.position} : null;
     if (self) this.position = {...self.position};
     this.updatedAt = this.now();
   }
   reconcile(position, ack) {
+    this.serverPosition = {...position};
     this.pending = this.pending.filter(p => p.seq > ack);
     this.seq = Math.max(this.seq, ack);
     this.position = this.pending.reduce((p, input) => advance(p, input.move, this.zone), {...position});

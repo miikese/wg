@@ -1,4 +1,4 @@
-import {WorldModel, inCircle, colorFor, distance} from './model.js';
+import {WorldModel, inCircle, colorFor, distance, movementKey, keyboardDirection, isTextInput, movementDebug} from './model.js';
 import {CharacterPreview} from './characters.js';
 import {Renderer} from './render.js';
 import {createGuest} from './guest.js';
@@ -6,6 +6,10 @@ import {BrowserControls} from './controls.js';
 
 const $=id=>document.getElementById(id);
 const keys=new Set();
+let lastInput={x:0,z:0};
+const fpsPanel=document.createElement('output');fpsPanel.id='fps-panel';fpsPanel.hidden=true;
+Object.assign(fpsPanel.style,{position:'absolute',top:'8px',left:'16px',zIndex:'3',maxWidth:'calc(100% - 32px)',padding:'6px 9px',background:'#101a2eea',color:'#e5efff',font:'11px monospace',whiteSpace:'pre-wrap',pointerEvents:'none'});
+$('world').parentElement.append(fpsPanel);
 let wardrobePreview=null;
 let register=false,tokens=null,expiresAt=0,refreshing=null,refreshTimer=0,socket=null,connectionEpoch=0,sessionEpoch=0,reconnectTimer=0,joinTimer=0,noticeTimer=0;
 let character=null,content=null,model=null,renderer=null,home=null,insideHome=null,wardrobe=null,social=null,panelKind='',boardBusy=false,board=null,missionAt=0,readyRun='',lastMissionRun='',resultSeen='',pollAt=0,transition=false,terminalAt=0,lastError=null;
@@ -244,7 +248,7 @@ function controllerFrame(now){
   const seconds=Math.min(.05,Math.max(0,(now-controlAt)/1000));controlAt=now;
   const pad=controls.poll(!document.hidden&&document.hasFocus()&&!transition,now);
   $('controller-status').hidden=!pad.connected;$('controller-status').textContent='Controller · A / ✕ Use · Y / △ Missions';
-  const menu=menuRoot(),typing=['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName);
+  const menu=menuRoot(),typing=isTextInput(document.activeElement);
   if(menu&&pad.connected&&!menu.contains(document.activeElement))focusMenu(0);
   if(model&&!menu&&!typing){renderer.orbit(pad.look.x,pad.look.z,seconds);renderer.zoom(pad.zoom*seconds*12);}
   for(const action of pad.actions){
@@ -263,25 +267,29 @@ function controllerFrame(now){
 }
 const movement=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
 document.addEventListener('keydown',e=>{
-  if(!model)return;const key=e.key.toLowerCase();const typing=['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName);
+  if(!model)return;const key=e.key.toLowerCase();const typing=isTextInput(document.activeElement);
   if(key==='escape'){closePanel();document.activeElement?.blur();return;}
   if(typing)return;
-  if(movement.has(key)){e.preventDefault();if(!panelKind&&$('result').hidden)keys.add(key);return;}
+  const moveKey=movementKey(e);
+  if(movement.has(moveKey)){e.preventDefault();if(!panelKind&&$('result').hidden)keys.add(moveKey);return;}
   if(e.repeat)return;
+  if(e.code==='Backquote'||key==='~'||key==='`'){e.preventDefault();fpsPanel.hidden=!fpsPanel.hidden;return;}
   if(key==='enter'){e.preventDefault();stopMovement();$('chat-text').focus();return;}
   if(key==='b')renderer.wave(performance.now());
   if(key==='m')guard(()=>missionPanel());if(key==='f')guard(()=>{socialPanel();socialCommand('list');});if(key==='h')guard(homeAction);if(key==='v')toggleView();
   if(key==='e')guard(()=>model.mission?missionInteract():wardrobePanel());if(key==='r'&&model.mission)guard(()=>send('mission_revive'));if(key==='p'&&model.mission)guard(()=>send('mission_ping'));
 });
-document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-function stopMovement(){clearInputs();if(model?.canMove()&&socket?.readyState===WebSocket.OPEN){const input=model.input({x:0,z:0});if(input)socket.send(JSON.stringify(input));}}
+document.addEventListener('keyup',e=>keys.delete(movementKey(e)));
+document.addEventListener('focusin',e=>{if(isTextInput(e.target))stopMovement();});
+function sendInput(input){if(input){socket.send(JSON.stringify(input));lastInput={...input.move};}}
+function stopMovement(){clearInputs();if(model?.canMove()&&socket?.readyState===WebSocket.OPEN)sendInput(model.input({x:0,z:0}));}
 window.addEventListener('blur',stopMovement);document.addEventListener('visibilitychange',stopMovement);$('world').addEventListener('pointerdown',()=>{$('world').focus();});
 setInterval(()=>{
   if(!model||transition||!socket||socket.readyState!==WebSocket.OPEN||socket.bufferedAmount>16384)return;
-  const x=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')),z=Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));
-  const blocked=document.hidden||!document.hasFocus()||panelKind||!$('result').hidden||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName);
+  const {x,z}=keyboardDirection(keys);
+  const blocked=document.hidden||!document.hasFocus()||panelKind||!$('result').hidden||isTextInput(document.activeElement);
   const move=blocked?{x:0,z:0}:controls.movement(x,z);
-  const input=model.input(renderer.movement(move.x,move.z));if(input)socket.send(JSON.stringify(input));
+  sendInput(model.input(renderer.movement(move.x,move.z)));
 },50);
 setInterval(()=>{
   if(!model||!tokens||socket?.readyState!==WebSocket.OPEN)return;
@@ -293,6 +301,7 @@ function frame(now) {
   controllerFrame(now);
   if(model&&renderer&&!$('game').hidden){
     renderer.draw(insideHome || home,now);wardrobePreview?.draw(now);const clock=model.clock();$('clock').textContent=`Day ${clock.day} · ${clock.label}`;$('sun').style.left=`${clock.fraction*100}%`;
+    if(!fpsPanel.hidden)fpsPanel.textContent=`FPS: ${$('world').dataset.fps||'…'}\n${movementDebug(keys,lastInput,renderer.topDown?0:renderer.yaw,model.position,model.serverPosition)}`;
     $('zone-name').textContent=model.mission?'Private mission':insideHome?insideHome.layout.name:'Town';$('population').textContent=`${Math.max(0,model.entities.size-(model.entities.has(model.selfID)?1:0))} nearby · you ${model.position.x.toFixed(1)}, ${model.position.z.toFixed(1)}`;
     const m=model.mission;
     $('touch-action').textContent=m?.lifecycle==='lobby'?'Ready':wardrobeAllowed()?'Outfit':'Use';

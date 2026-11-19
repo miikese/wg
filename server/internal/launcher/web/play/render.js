@@ -9,7 +9,7 @@ const QUALITY={low:{ratio:1,shadows:false,lamps:0},medium:{ratio:1.5,shadows:fal
 export class Renderer {
   constructor(canvas,minimap,model,scene) {
     this.canvas=canvas;this.map=minimap;this.model=model;this.scene=scene;
-    this.topDown=false;this.yaw=0;this.pitch=.52;this.distance=17;this.width=0;this.height=0;this.zoneKey='';this.lastAt=0;this.frames=0;this.fpsAt=0;this.renderFrames=0;
+    this.topDown=false;this.yaw=0;this.pitch=Math.atan2(1.2,5);this.distance=5;this.width=0;this.height=0;this.zoneKey='';this.lastAt=0;this.frames=0;this.fpsAt=0;this.renderFrames=0;
     this.characters=new CharacterLibrary();this.geometries=new Map();this.materials=new Map();this.avatars=new Map();this.markers=new Map();this.lamps=[];
     this.root=new THREE.Scene();this.root.background=null;this.root.fog=new THREE.Fog('#b8dfe8',45,115);this.skyCycle=new SkyCycle(model.content.world.clock);this.root.add(this.skyCycle.root);this.city=null;
     this.world=new THREE.Group();this.root.add(this.world);
@@ -23,11 +23,12 @@ export class Renderer {
     this.labels=document.createElement('div');this.labels.className='world-labels';canvas.after(this.labels);
     this.events=new AbortController();const options={signal:this.events.signal};this.drag=null;
     canvas.addEventListener('pointerdown',e=>{if(this.drag||e.button!==0&&e.button!==2)return;this.drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);},options);
-    canvas.addEventListener('pointermove',e=>{if(!this.drag||this.drag.id!==e.pointerId||this.topDown)return;this.yaw-=(e.clientX-this.drag.x)*.006;this.pitch=THREE.MathUtils.clamp(this.pitch+(e.clientY-this.drag.y)*.004,.2,1.15);this.drag.x=e.clientX;this.drag.y=e.clientY;},options);
-    for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(this.drag?.id===e.pointerId)this.drag=null;},options);
-    window.addEventListener('blur',()=>{this.drag=null;},options);
+    canvas.addEventListener('pointermove',e=>{if(!this.drag||this.drag.id!==e.pointerId)return;this.orbit((e.clientX-this.drag.x)*.0025,(e.clientY-this.drag.y)*.0025,1);this.drag.x=e.clientX;this.drag.y=e.clientY;},options);
+    const endDrag=()=>{const drag=this.drag;this.drag=null;if(drag&&canvas.hasPointerCapture(drag.id))canvas.releasePointerCapture(drag.id);};
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(this.drag?.id===e.pointerId)endDrag();},options);
+    window.addEventListener('blur',endDrag,options);
     canvas.addEventListener('contextmenu',e=>e.preventDefault(),options);
-    canvas.addEventListener('wheel',e=>{e.preventDefault();this.distance=THREE.MathUtils.clamp(this.distance+e.deltaY*.015,8,32);},{...options,passive:false});
+    canvas.addEventListener('wheel',e=>{e.preventDefault();this.zoom(e.deltaY*.015);},{...options,passive:false});
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();canvas.dataset.context='lost';},options);
     canvas.addEventListener('webglcontextrestored',()=>{canvas.dataset.context='ready';},options);
     this.setQuality('medium');canvas.dataset.context='ready';
@@ -39,7 +40,7 @@ export class Renderer {
   }
   movement(x,z) {return cameraDirection(x,z,this.topDown?0:this.yaw);}
   orbit(x,z,seconds) {if(this.topDown)return;this.yaw-=x*seconds*2.4;this.pitch=THREE.MathUtils.clamp(this.pitch+z*seconds*1.6,.2,1.15);}
-  zoom(amount) {this.distance=THREE.MathUtils.clamp(this.distance+amount,8,32);}
+  zoom(amount) {this.distance=THREE.MathUtils.clamp(this.distance+amount,3,12);}
   geometry(kind) {
     if(!this.geometries.has(kind))this.geometries.set(kind,kind==='ring'?new THREE.RingGeometry(.85,1,24):new THREE.BoxGeometry(1,1,1));return this.geometries.get(kind);
   }
@@ -106,7 +107,7 @@ export class Renderer {
     for(const material of this.materials.values())if(material.emissive.getHex())material.emissiveIntensity=.08+(1-daylight)*.9;
     this.target.lerp(this.follow.set(p.x,1,p.z),1-Math.exp(-dt*10));const aspect=this.width/this.height,reach=this.distance*1.2;
     Object.assign(this.overhead,{left:-reach*aspect,right:reach*aspect,top:reach,bottom:-reach});this.overhead.updateProjectionMatrix();this.overhead.position.set(this.target.x,60,this.target.z);this.overhead.up.set(0,0,-1);this.overhead.lookAt(this.target);
-    this.camera.position.set(this.target.x+Math.sin(this.yaw)*Math.cos(this.pitch)*this.distance,this.target.y+Math.sin(this.pitch)*this.distance,this.target.z+Math.cos(this.yaw)*Math.cos(this.pitch)*this.distance);this.camera.lookAt(this.target);
+    this.camera.position.set(this.target.x+Math.sin(this.yaw)*this.distance,this.target.y+Math.tan(this.pitch)*this.distance,this.target.z+Math.cos(this.yaw)*this.distance);this.camera.lookAt(this.target);
     const camera=this.topDown?this.overhead:this.camera;camera.updateMatrixWorld();this.canvas.dataset.cameraYaw=String(this.topDown?0:this.yaw);
     for(const marker of this.markers.values())marker.userData.seen=false;
     if(mission){for(const o of mission.objectives||[])if(o.position)this.marker(`objective:${o.id}`,o,o.title||o.id,o.state==='complete'?'#65b69a':o.state==='locked'?'#697b96':'#f8cf8e','ring');for(const [i,ping] of (mission.pings||[]).entries())this.marker(`ping:${i}`,{position:ping.position,radius:1},'Ping','#e4afff','ring');}
