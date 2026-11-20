@@ -74,3 +74,7 @@ browser-test:
 
 browser-smoke:
 	node server/internal/launcher/tests/smoke.mjs
+
+.PHONY: native-build
+native-build:
+	python3 client/tools/build_native.py $(or $(PLATFORM),all)

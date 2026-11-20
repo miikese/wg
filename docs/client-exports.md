@@ -1,4 +1,4 @@
-# Godot Android and web export notes
+# Godot native export notes
 
 Use Godot 4.3 stable with its matching export templates, the compatibility renderer
 in `client/project.godot`, and synchronized JSON (`python3 client/tools/sync_content.py
@@ -8,10 +8,9 @@ import paths are described in [client/ASSETS.md](../client/ASSETS.md).
 ## Android (native playable client)
 
 Install the matching Android export templates, JDK 17 and Android SDK/build-tools
-supported by Godot 4.3. Configure SDK/JDK paths in Editor Settings, add an Android
-export preset named `Android`, choose a unique package ID, portrait/landscape policy
-(the current controls are desktop keyboard/mouse), supported ABIs (arm64 recommended),
-and enable INTERNET permission. Keep release keystores/passwords outside the repo;
+supported by Godot 4.3. Configure SDK/JDK paths in Editor Settings, use the tracked `Android`
+preset in `client/export_presets.cfg` (arm64, Internet permission, immersive landscape).
+The tracked `Windows` preset exports x86_64 with an embedded PCK. Keep release keystores/passwords outside the repo;
 use environment/secure editor settings for signing and record an independent recovery
 copy of the keystore. Custom Gradle build is optional unless a plugin requires it.
 
@@ -30,9 +29,9 @@ use trusted CA certificates and never bypass TLS verification. A physical device
 prefer local TLS instead of weakening release network policy.
 
 Test install, login/refresh/reconnect after backgrounding, two-player visibility,
-house/wardrobe, missions, chat focus and performance on physical devices. Current
-desktop controls need a keyboard/mouse; touch navigation/action UI and store-specific
-requirements need separate acceptance before advertising a touch-only mobile release.
+house/wardrobe, missions, chat focus and performance on physical devices. Native gameplay now includes independent touch movement/look/fire/aim, sprint,
+tactical sprint, crouch/slide, dodge, jump and reload. Account/menu navigation and
+store requirements still need device acceptance before a public mobile release.
 This machine's native Godot checks do not constitute Android-device/store acceptance.
 
 ## Godot web (export build only; handshake adaptation pending)
@@ -58,3 +57,23 @@ in [protocol.md](protocol.md#browser-playtest-phase-11-additive-version-1). The 
 selects only `mission.v1`, requires a matching browser Origin and rejects URL tokens.
 The existing Godot NetClient still uses native headers; adapting its web export is
 separate work. Use `/play` for browser playtests without export templates or downloads.
+
+## Reproducible Windows and Android build
+
+```sh
+python3 client/tools/build_native.py Windows
+JAVA_HOME=/path/to/jdk17 ANDROID_HOME=/path/to/android-sdk \
+  python3 client/tools/build_native.py Android
+```
+
+The script uses the actual Godot/GDScript project, verifies synchronized JSON,
+keeps tool settings and the public debug-signing keystore under ignored `.devdata`,
+and writes `.devdata/exports/windows/ProjectMission.exe` and
+`.devdata/exports/android/ProjectMission-debug.apk`. Matching official Godot 4.3
+export templates must be installed in the tool's configured XDG data directory.
+For Android non-Gradle export, provide SDK build-tools 34.0.0 and platform-tools.
+The debug APK uses a local Android debug key; it is not a store release. The
+Windows release export is unsigned. No private release key or credentials are tracked.
+
+Godot remains the primary native engine. Browser playtesting continues to use the
+existing Three.js `/play` client and the same authoritative Go backend.
