@@ -206,5 +206,7 @@ while len(blob)%4:blob.append(0)
 glb=struct.pack('<III',0x46546c67,2,12+8+len(raw)+8+len(blob))+struct.pack('<II',len(raw),0x4e4f534a)+raw+struct.pack('<II',len(blob),0x004e4942)+blob
 for path in ['server/internal/launcher/web/play/assets/characters/operators/outrider.glb','client/assets/operators/outrider.glb']:
     out=ROOT/path;out.parent.mkdir(parents=True,exist_ok=True);out.write_bytes(glb)
+# Godot's Extract Textures importer uses this derived, original PNG.
+(ROOT/'client/assets/operators/outrider_0.png').write_bytes(texture)
 triangles=sum(accessors[p['indices']]['count']//3 for p in primitives)
 print(f'Outrider: {triangles} triangles, {len(joints)} joints, {len(animations)} clips, {len(glb)} bytes')
