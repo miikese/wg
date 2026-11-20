@@ -22,6 +22,7 @@ type ObjectiveState struct {
 
 // State is an immutable private snapshot, including server positions and reward receipt status.
 type State struct {
+	Movement          locomotion.State   `json:"movement"`
 	Flight            locomotion.Flight  `json:"flight"`
 	Group             *GroupProgress     `json:"group,omitempty"`
 	Participants      []Participant      `json:"participants,omitempty"`
@@ -45,6 +46,7 @@ type State struct {
 }
 
 type command struct {
+	movement          *locomotion.Intent
 	jump              bool
 	player, character string
 	ctx               context.Context
@@ -61,6 +63,8 @@ type result struct {
 }
 
 type instance struct {
+	movement                                                *locomotion.Intent
+	locomotion                                              locomotion.State
 	flight                                                  locomotion.Flight
 	jumpHeld                                                bool
 	manager                                                 *Manager
@@ -197,12 +201,13 @@ func (i *instance) apply(cmd command, now time.Time) result {
 		if i.state != "running" || i.completionPending {
 			return result{err: ErrState}
 		}
-		if !cmd.move.ValidDirection() || cmd.seq == 0 || cmd.seq <= i.seq {
+		if !cmd.move.ValidDirection() || cmd.movement != nil && (!cmd.movement.Valid() || i.definition.Zone.Movement == nil) || cmd.seq == 0 || cmd.seq <= i.seq {
 			return result{err: ErrSequence}
 		}
 		if cmd.jump && !i.jumpHeld {
 			i.flight = i.definition.Zone.Jump.Launch(i.flight)
 		}
+		i.movement = locomotion.MergeIntent(i.movement, cmd.movement)
 		i.jumpHeld = cmd.jump
 		i.move = cmd.move
 		i.seq = cmd.seq
@@ -304,18 +309,11 @@ func (i *instance) advance(now time.Time) {
 			}
 			return
 		}
-		if i.attached != nil && now.Sub(i.inputAt) <= 250*time.Millisecond {
-			move := i.move
-			length := math.Hypot(move.X, move.Z)
-			if length > 1 {
-				move.X /= length
-				move.Z /= length
-			}
-			distance := i.definition.Zone.Speed * tickInterval.Seconds()
-			b := i.definition.Zone.Bounds
-			i.position.X = max(b.Min.X, min(b.Max.X, i.position.X+move.X*distance))
-			i.position.Z = max(b.Min.Z, min(b.Max.Z, i.position.Z+move.Z*distance))
+		i.position, i.locomotion = advanceMovement(i.definition.Zone, i.position, i.locomotion, i.move, i.movement, i.flight, i.attached != nil && now.Sub(i.inputAt) <= 250*time.Millisecond)
+		if i.movement != nil {
+			i.movement.Dodge = nil
 		}
+
 		// Evaluate from the previous tick's completed graph so a chain cannot collapse in one tick.
 		ready := []string{}
 		for _, s := range i.definition.Steps {
@@ -345,7 +343,7 @@ func (i *instance) snapshot(now time.Time) State {
 	if i.state == "running" {
 		remaining = max(int64(0), int64(i.definition.FailConditions.TimeLimitMS)-now.Sub(i.startedAt).Milliseconds())
 	}
-	s := State{Flight: i.flight, RunID: i.id, MissionID: i.definition.ID, Lifecycle: i.state, Tick: i.tick, LastSeq: i.seq, Position: i.position, Role: i.definition.Roles[0], Zone: i.definition.Zone, Objectives: make([]ObjectiveState, 0, len(i.definition.Steps)), RemainingMS: remaining, Failure: i.failure, Rewards: i.rewards, Time: i.manager.clock.At(now)}
+	s := State{Movement: i.locomotion, Flight: i.flight, RunID: i.id, MissionID: i.definition.ID, Lifecycle: i.state, Tick: i.tick, LastSeq: i.seq, Position: i.position, Role: i.definition.Roles[0], Zone: i.definition.Zone, Objectives: make([]ObjectiveState, 0, len(i.definition.Steps)), RemainingMS: remaining, Failure: i.failure, Rewards: i.rewards, Time: i.manager.clock.At(now)}
 	for _, step := range i.definition.Steps {
 		step.Dependencies = append([]string{}, step.Dependencies...)
 		step.Roles = append([]string{}, step.Roles...)

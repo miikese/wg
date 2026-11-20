@@ -176,7 +176,7 @@ export class CharacterRig {
     const basicGait=sitting?'sit':jumping?'jump':this.speed>4?'run':moving?'walk':'idle';let gait=basicGait;
     const move=this.operatorState?.move;if(moving&&!sitting&&!jumping&&move&&(this.operatorState.aim||this.operatorState.fire)){const side=move.x<-.2?'left':move.x>.2?'right':'';gait=move.z>.2?(side?'backward_'+side:'backward'):Math.abs(move.z)<.2&&side?'strafe_'+side:move.z<-.2&&side?'forward_'+side:basicGait;}
     for(const entry of this.actions){let name=sitting?(entry.actions.sit?'sit':'idle'):wave&&entry.actions.wave?'wave':jumping&&!entry.actions.jump?'idle':gait;
-      if(!sitting&&!jumping&&this.operatorState){const state=this.operatorState;name=state.reload?'reload':state.fire?'fire':state.aim?'aim':state.crouch?'crouch':moving&&state.sprint?'sprint':wave&&entry.actions.wave?'wave':gait;}
+      if(!sitting&&!jumping&&this.operatorState){const state=this.operatorState;name=state.slide?'slide':state.dodge?'dodge':state.reload?'reload':state.fire?'fire':state.aim?'aim':state.crouch?'crouch':moving&&state.sprint?'sprint':wave&&entry.actions.wave?'wave':gait;}
       if(!entry.actions[name])name=basicGait;
       if(entry.fullBody){const fallback=sitting&&!entry.actions.sit||wave&&!entry.actions.wave&&!entry.arm;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm&&!wave)entry.arm.rotation.z=entry.armBindZ;}
       if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.18);entry.actions[name]?.reset().fadeIn(.18).play();entry.current=name;}const layered=entry.fullBody&&this.operatorState&&!sitting&&!jumping&&['aim','fire','reload','wave'].includes(name);

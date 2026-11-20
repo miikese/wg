@@ -30,7 +30,8 @@ test('jump uses input intent and reconciles flight with unacknowledged movement'
   model.input({x:1,z:0});
   model.delta({zone_id:'hub',tick:1,last_seq:jump.seq,self_position:{x:.3,z:0},self_flight:{height:.275,velocity:5}});
   assert.equal(model.pending.length,1);assert.ok(Math.abs(model.flight.height-.5)<1e-9);
-  assert.ok(Math.abs(model.position.x-.6)<1e-9);
+  // Enabled tactical zones restrict airborne legacy movement to the run cap.
+  assert.ok(Math.abs(model.position.x-.54)<1e-9);
   time(1025);assert.ok(model.renderFlight(model.entities.get('self')).height>model.flight.height);
   model.delta({zone_id:'hub',tick:2,last_seq:model.seq,self_position:{x:.6,z:0},self_flight:groundedFlight()});
   assert.deepEqual(model.flight,groundedFlight());

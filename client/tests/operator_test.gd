@@ -33,6 +33,16 @@ func _run() -> void:
 	touch.pressed = false
 	controls._input(touch)
 	assert(controls.held("fire") and controls.movement == Vector2(0, -1))
+	var evasions: Array = []
+	controls.dodged.connect(func(value: Vector2): evasions.append(value))
+	touch.index = 4
+	touch.position = controls.buttons.dodge_l.get_center()
+	touch.pressed = true
+	controls._input(touch)
+	assert(evasions == [Vector2.LEFT])
+	assert(controls.held("fire") and controls.movement == Vector2(0, -1))
+	touch.pressed = false
+	controls._input(touch)
 	touch.index = 1
 	controls._input(touch)
 	assert(controls.movement == Vector2.ZERO and controls.held("fire"))

@@ -1,7 +1,11 @@
 extends RefCounted
 ## Server state plus bounded, disposable prediction. Never sent as position.
+const TacticalMovement = preload("res://scripts/tactical_movement.gd")
+const PredictionCollision = preload("res://scripts/prediction_collision.gd")
 const STEP := 0.05
 const MAX_PENDING := 32
+var collision = PredictionCollision.new()
+var movement: Dictionary = {}
 var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
 var policy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/social.json"))
 var entities: Dictionary = {}
@@ -60,7 +64,8 @@ func apply(frame: Dictionary) -> bool:
 					{
 						"bounds": {"min": house.layout.min, "max": house.layout.max},
 						"speed": house.layout.speed,
-						"jump": _house_jump()
+						"jump": _house_jump(),
+						"movement": world.zones[0].get("movement", {})
 					}
 					if house.has("layout")
 					else {}
@@ -69,12 +74,13 @@ func apply(frame: Dictionary) -> bool:
 				for definition in world.zones:
 					if definition.id == zone_id:
 						zone = definition
+			collision.configure(zone)
 			pending.clear()
 			if transferring:
 				generation += 1
 			if joining:
 				seq = int(frame.last_seq)
-			_reconcile(int(frame.last_seq))
+			_reconcile(int(frame.last_seq), Vector2.INF, {}, frame.get("self_movement", {}))
 		"delta":
 			if frame.zone_id != zone_id or int(frame.tick) < tick or not mission.is_empty():
 				return false
@@ -86,7 +92,8 @@ func apply(frame: Dictionary) -> bool:
 			_reconcile(
 				int(frame.last_seq),
 				vector(frame.get("self_position", entities.get(self_id, {}).get("position", {}))),
-				frame.get("self_flight", entities.get(self_id, {}).get("flight", {}))
+				frame.get("self_flight", entities.get(self_id, {}).get("flight", {})),
+				frame.get("self_movement", entities.get(self_id, {}).get("movement", {}))
 			)
 		"world_time", "time_event":
 			set_clock(frame.time)
@@ -131,8 +138,14 @@ func apply(frame: Dictionary) -> bool:
 			mission = incoming
 			mission_received_ms = Time.get_ticks_msec()
 			zone = mission.zone
+			collision.configure(zone)
 			set_clock(mission.time)
-			_reconcile(int(mission.last_seq), vector(mission.position), mission.get("flight", {}))
+			_reconcile(
+				int(mission.last_seq),
+				vector(mission.position),
+				mission.get("flight", {}),
+				mission.get("movement", {})
+			)
 		"left":
 			zone_id = ""
 			entities.clear()
@@ -177,7 +190,10 @@ func advance_flight(value: Vector2, jump: bool = false) -> Vector2:
 
 
 func _reconcile(
-	ack: int, authoritative: Vector2 = Vector2.INF, observed_flight: Dictionary = {}
+	ack: int,
+	authoritative: Vector2 = Vector2.INF,
+	observed_flight: Dictionary = {},
+	observed_movement: Dictionary = {}
 ) -> void:
 	last_seq = ack
 	seq = maxi(seq, ack)
@@ -187,19 +203,19 @@ func _reconcile(
 			return
 		authoritative = vector(entities[self_id].position)
 		observed_flight = entities[self_id].get("flight", {})
+	if observed_movement.is_empty():
+		observed_movement = entities.get(self_id, {}).get("movement", {})
+	movement = observed_movement.duplicate(true)
 	flight = flight_vector(observed_flight)
 	predicted = authoritative
 	for entry in pending:
-		predicted = advance(predicted, entry.move)
-		flight = advance_flight(flight, entry.get("jump", false))
+		_predict_step(entry)
 
 
 func advance(position: Vector2, direction: Vector2) -> Vector2:
 	if zone.is_empty():
 		return position
-	var next := position + direction.limit_length(1.0) * float(zone.speed) * STEP
-	var bounds: Dictionary = zone.bounds
-	return next.clamp(vector(bounds.min), vector(bounds.max))
+	return collision.move(position, direction.limit_length() * float(zone.speed), STEP, zone.bounds)
 
 
 func can_move() -> bool:
@@ -221,15 +237,37 @@ func can_move() -> bool:
 	return true
 
 
-func predict(direction: Vector2, jump: bool = false) -> Dictionary:
-	if not can_move() or pending.size() >= MAX_PENDING:
+func _predict_step(entry: Dictionary) -> void:
+	flight = advance_flight(flight, entry.get("jump", false))
+	movement = TacticalMovement.advance(
+		movement,
+		entry.move,
+		entry.get("movement", {}),
+		float(zone.speed),
+		zone.get("movement", {}),
+		flight.x == 0
+	)
+	var previous := predicted
+	predicted = collision.move(predicted, vector(movement.velocity), STEP, zone.bounds)
+	movement.velocity = TacticalMovement.packed((predicted - previous) / STEP)
+
+
+func predict(direction: Vector2, jump: bool = false, request: Dictionary = {}) -> Dictionary:
+	if not can_move():
+		return {}
+	if pending.size() >= MAX_PENDING:
+		if direction == Vector2.ZERO and not jump:
+			seq += 1
+			return {"move": {"x": 0, "z": 0}, "seq": seq}
 		return {}
 	seq += 1
 	var move := direction.limit_length(1.0)
-	pending.append({"seq": seq, "move": move, "jump": jump})
-	flight = advance_flight(flight, jump)
-	predicted = advance(predicted, move)
+	var entry := {"seq": seq, "move": move, "jump": jump, "movement": request.duplicate(true)}
+	pending.append(entry)
+	_predict_step(entry)
 	var intent := {"move": {"x": move.x, "z": move.y}, "seq": seq}
+	if not request.is_empty():
+		intent.movement = request
 	if jump:
 		intent.jump = true
 	return intent

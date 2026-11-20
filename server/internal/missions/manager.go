@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/project-mission/project-mission/server/internal/locomotion"
 	"github.com/project-mission/project-mission/server/internal/protocol"
 )
 
@@ -187,6 +188,11 @@ func (h *Handle) Messages() <-chan State { return h.messages }
 // Input applies validated direction and optional jump intent to this private mission.
 func (h *Handle) Input(ctx context.Context, move protocol.Vector, seq uint64, jump ...bool) error {
 	return h.request(command{ctx: ctx, kind: "input", handle: h, move: move, seq: seq, jump: len(jump) > 0 && jump[0]}).err
+}
+
+// InputMovement uses the same tactical rules as the public world.
+func (h *Handle) InputMovement(ctx context.Context, move protocol.Vector, seq uint64, jump bool, movement *locomotion.Intent) error {
+	return h.request(command{ctx: ctx, kind: "input", handle: h, move: move, seq: seq, jump: jump, movement: movement}).err
 }
 
 // Ready advances the lobby to its content-defined briefing.

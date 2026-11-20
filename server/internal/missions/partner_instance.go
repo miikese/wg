@@ -12,6 +12,7 @@ import (
 
 // Participant exposes only mission-local character identity and authoritative state.
 type Participant struct {
+	Movement     locomotion.State  `json:"movement"`
 	Flight       locomotion.Flight `json:"flight"`
 	Squad        int               `json:"squad,omitempty"`
 	Contribution int64             `json:"contribution,omitempty"`
@@ -31,6 +32,7 @@ type Ping struct {
 	ExpiresUnixMS int64           `json:"expires_unix_ms"`
 }
 type partnerMember struct {
+	movement *locomotion.Intent
 	jumpHeld bool
 	Participant
 	player, run                               string
@@ -225,12 +227,13 @@ func (i *partnerInstance) apply(cmd command, now time.Time) result {
 		if i.state != "running" || i.completionPending || p.Downed {
 			return result{err: ErrState}
 		}
-		if !cmd.move.ValidDirection() || cmd.seq == 0 || cmd.seq <= p.seq {
+		if !cmd.move.ValidDirection() || cmd.movement != nil && (!cmd.movement.Valid() || i.definition.Zone.Movement == nil) || cmd.seq == 0 || cmd.seq <= p.seq {
 			return result{err: ErrSequence}
 		}
 		if cmd.jump && !p.jumpHeld {
 			p.Flight = i.definition.Zone.Jump.Launch(p.Flight)
 		}
+		p.movement = locomotion.MergeIntent(p.movement, cmd.movement)
 		p.jumpHeld = cmd.jump
 		p.move = cmd.move
 		p.seq = cmd.seq
@@ -439,8 +442,11 @@ func (i *partnerInstance) advance(now time.Time) {
 			i.closeTicks++
 		}
 		for _, p := range i.members {
-			if !p.NPC && !p.Downed && p.Connected && now.Sub(p.inputAt) <= 250*time.Millisecond {
-				i.moveMember(p, p.move)
+			if !p.NPC {
+				p.Position, p.Movement = advanceMovement(i.definition.Zone, p.Position, p.Movement, p.move, p.movement, p.Flight, !p.Downed && p.Connected && now.Sub(p.inputAt) <= 250*time.Millisecond)
+				if p.movement != nil {
+					p.movement.Dodge = nil
+				}
 			}
 		}
 		for _, p := range i.members {
@@ -550,7 +556,7 @@ func (i *partnerInstance) detach(p *partnerMember, now time.Time) {
 	p.move = protocol.Vector{}
 }
 func (i *partnerInstance) snapshot(p *partnerMember, now time.Time) State {
-	s := State{Flight: p.Flight, RunID: i.id, MissionID: i.definition.ID, Lifecycle: i.state, Tick: i.tick, LastSeq: p.seq, Position: p.Position, Role: p.Role, Zone: i.definition.Zone, Failure: i.failure, Time: i.manager.clock.At(now), TeamworkBonus: i.bonus}
+	s := State{Movement: p.Movement, Flight: p.Flight, RunID: i.id, MissionID: i.definition.ID, Lifecycle: i.state, Tick: i.tick, LastSeq: p.seq, Position: p.Position, Role: p.Role, Zone: i.definition.Zone, Failure: i.failure, Time: i.manager.clock.At(now), TeamworkBonus: i.bonus}
 	if i.state == "lobby" && len(i.members) == 1 {
 		s.MatchRemainingMS = max(int64(0), int64(i.definition.Partner.MatchWaitMS)-now.Sub(i.phaseAt).Milliseconds())
 	}

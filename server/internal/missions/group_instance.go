@@ -2,10 +2,10 @@ package missions
 
 import (
 	"context"
-	"math"
 	"slices"
 	"time"
 
+	"github.com/project-mission/project-mission/server/internal/locomotion"
 	"github.com/project-mission/project-mission/server/internal/protocol"
 )
 
@@ -25,6 +25,7 @@ type GroupProgress struct {
 	MaxWorkMS         float64 `json:"max_work_ms"`
 }
 type groupMember struct {
+	movement *locomotion.Intent
 	jumpHeld bool
 	Participant
 	player, run             string
@@ -233,12 +234,13 @@ func (i *groupInstance) apply(cmd command, now time.Time) result {
 		if i.state != "running" || i.completionPending {
 			return result{err: ErrState}
 		}
-		if !cmd.move.ValidDirection() || cmd.seq == 0 || cmd.seq <= p.seq {
+		if !cmd.move.ValidDirection() || cmd.movement != nil && (!cmd.movement.Valid() || i.definition.Zone.Movement == nil) || cmd.seq == 0 || cmd.seq <= p.seq {
 			return result{err: ErrSequence}
 		}
 		if cmd.jump && !p.jumpHeld {
 			p.Flight = i.definition.Zone.Jump.Launch(p.Flight)
 		}
+		p.movement = locomotion.MergeIntent(p.movement, cmd.movement)
 		p.jumpHeld = cmd.jump
 		p.move = cmd.move
 		p.seq = cmd.seq
@@ -437,20 +439,12 @@ func (i *groupInstance) advance(now time.Time) {
 		i.maxTickGap = max(i.maxTickGap, now.Sub(i.lastTick))
 		i.lastTick = now
 		for _, p := range i.members {
-			if !p.Connected || now.Sub(p.inputAt) > 250*time.Millisecond {
-				continue
+			p.Position, p.Movement = advanceMovement(i.definition.Zone, p.Position, p.Movement, p.move, p.movement, p.Flight, p.Connected && now.Sub(p.inputAt) <= 250*time.Millisecond)
+			if p.movement != nil {
+				p.movement.Dodge = nil
 			}
-			move := p.move
-			length := math.Hypot(move.X, move.Z)
-			if length > 1 {
-				move.X /= length
-				move.Z /= length
-			}
-			b := i.definition.Zone.Bounds
-			amount := i.definition.Zone.Speed * tickInterval.Seconds()
-			p.Position.X = max(b.Min.X, min(b.Max.X, p.Position.X+move.X*amount))
-			p.Position.Z = max(b.Min.Z, min(b.Max.Z, p.Position.Z+move.Z*amount))
 		}
+
 		i.advancePower(now)
 		// Use the graph from the previous tick for extraction gates.
 		type reached struct {
@@ -525,7 +519,7 @@ func (i *groupInstance) snapshot(p *groupMember, now time.Time) State {
 		seconds = max(0, end.Sub(i.startedAt).Seconds())
 	}
 	g := &GroupProgress{Stage: stage, PlayerCount: i.count, DistrictRequired: i.districts(), HoldRequiredMS: i.holdRequired(), HoldProgressMS: min(i.holdTicks*50, i.holdRequired()), ActionsRequired: i.count / 4, SimulationHz: 20, SnapshotHz: 5, RunningTicks: i.runningTicks, SimulationSeconds: seconds, MaxTickGapMS: float64(i.maxTickGap) / float64(time.Millisecond), MaxWorkMS: float64(i.maxWork) / float64(time.Millisecond)}
-	s := State{Flight: p.Flight, RunID: i.id, MissionID: i.definition.ID, Lifecycle: i.state, Tick: i.tick, LastSeq: p.seq, Position: p.Position, Role: p.Role, Zone: i.definition.Zone, Failure: i.failure, Time: i.manager.clock.At(now), Group: g}
+	s := State{Movement: p.Movement, Flight: p.Flight, RunID: i.id, MissionID: i.definition.ID, Lifecycle: i.state, Tick: i.tick, LastSeq: p.seq, Position: p.Position, Role: p.Role, Zone: i.definition.Zone, Failure: i.failure, Time: i.manager.clock.At(now), Group: g}
 	if i.state == "running" {
 		s.RemainingMS = max(0, int64(i.definition.FailConditions.TimeLimitMS)-now.Sub(i.startedAt).Milliseconds())
 	}

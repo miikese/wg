@@ -507,7 +507,7 @@ func (h *Handler) session(ctx context.Context, conn *websocket.Conn, playerID st
 				}
 			case "input":
 				if mission != nil {
-					if err := mission.Input(ctx, *in.message.Move, *in.message.Seq, in.message.Jump != nil && *in.message.Jump); err != nil {
+					if err := mission.InputMovement(ctx, *in.message.Move, *in.message.Seq, in.message.Jump != nil && *in.message.Jump, in.message.Movement); err != nil {
 						m := missionError(err)
 						response = &m
 					}
@@ -518,7 +518,7 @@ func (h *Handler) session(ctx context.Context, conn *websocket.Conn, playerID st
 					response = &m
 					break
 				}
-				if err := h.world.Input(ctx, sub, *in.message.Move, *in.message.Seq, in.message.Jump != nil && *in.message.Jump); err != nil {
+				if err := h.world.InputMovement(ctx, sub, *in.message.Move, *in.message.Seq, in.message.Jump != nil && *in.message.Jump, in.message.Movement); err != nil {
 					m := worldError(err)
 					response = &m
 				}

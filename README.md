@@ -389,3 +389,10 @@ size/placement, graphics and frame caps. See the [implementation and remaining
 limitations](docs/shooter-upgrade.md), including actual validation and performance
 limits. This is an original stylized upgrade; combat currently targets practice
 silhouettes and awards no persistent rewards.
+
+The [tactical movement upgrade](docs/tactical-movement.md) adds shared Go-owned
+acceleration, stamina, tactical sprint, directional dodge and sprint-to-slide,
+with Godot/Three.js prediction and replicated animation states. Hold **Z** for
+tactical sprint, **Q/G** to dodge left/right, **X** to evade in the held direction,
+and **Ctrl** while sprinting to slide. The detailed roadmap and acceptance status
+are in [PROGRESS.md](PROGRESS.md).

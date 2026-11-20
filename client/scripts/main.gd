@@ -19,6 +19,7 @@ var password: LineEdit
 var address: LineEdit
 var busy := false
 var jump_queued := false
+var dodge_queued := Vector2.ZERO
 var model
 var view
 var hud: Label
@@ -43,6 +44,7 @@ func _ready() -> void:
 	operator_controls = OperatorControls.new()
 	canvas.add_child(operator_controls)
 	operator_controls.jumped.connect(func(): jump_queued = true)
+	operator_controls.dodged.connect(func(direction: Vector2): dodge_queued = direction)
 	operator_controls.reloaded.connect(
 		func(): NetClient.send("combat", {"combat": {"action": "reload"}})
 	)
@@ -70,6 +72,16 @@ func _ready() -> void:
 		axis.axis_value = binding[2]
 		InputMap.action_add_event(binding[0], axis)
 		InputMap.action_set_deadzone(binding[0], 0.18)
+	for binding in [
+		["operator_dodge", JOY_BUTTON_LEFT_SHOULDER],
+		["operator_sprint", JOY_BUTTON_LEFT_STICK],
+		["operator_crouch", JOY_BUTTON_B]
+	]:
+		if not InputMap.has_action(binding[0]):
+			InputMap.add_action(binding[0])
+		var button := InputEventJoypadButton.new()
+		button.button_index = binding[1]
+		InputMap.action_add_event(binding[0], button)
 	InputMap.add_action("operator_jump")
 	var jump_button := InputEventJoypadButton.new()
 	jump_button.button_index = JOY_BUTTON_A
@@ -237,6 +249,14 @@ func _enter_world(connect: bool = true) -> void:
 	canvas.add_child(mission_hud)
 	_layout()
 	if connect:
+		var joining_model = model
+		var content: Dictionary = await NetClient.request("/api/v1/play/content")
+		if model != joining_model:
+			return
+		if not content.ok:
+			_show_message("Could not load world collision: " + str(content.get("message", "retry login")))
+			return
+		model.world = content.world
 		NetClient.connect_world()
 
 
@@ -291,8 +311,16 @@ func _physics_process(_delta: float) -> void:
 		not pads.is_empty() and Input.get_joy_axis(pads[0], JOY_AXIS_TRIGGER_RIGHT) > 0.4
 	)
 	var pad_aim := not pads.is_empty() and Input.get_joy_axis(pads[0], JOY_AXIS_TRIGGER_LEFT) > 0.4
-	var crouch: bool = Input.is_physical_key_pressed(KEY_CTRL) or operator_controls.held("crouch")
-	var sprint: bool = Input.is_physical_key_pressed(KEY_SHIFT) or operator_controls.held("sprint")
+	var crouch: bool = (
+		Input.is_physical_key_pressed(KEY_CTRL)
+		or operator_controls.held("crouch")
+		or Input.is_action_pressed("operator_crouch")
+	)
+	var sprint: bool = (
+		Input.is_physical_key_pressed(KEY_SHIFT)
+		or operator_controls.held("sprint")
+		or Input.is_action_pressed("operator_sprint")
+	)
 	var aim: bool = (
 		Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 		or operator_controls.held("aim")
@@ -308,7 +336,25 @@ func _physics_process(_delta: float) -> void:
 			else "sprint" if sprint else "walk" if Input.is_physical_key_pressed(KEY_ALT) else "run"
 		)
 	)
-	direction = move * float(movement_config[mode])
+	var tactical: bool = Input.is_physical_key_pressed(KEY_Z) or operator_controls.held("tactical")
+	var request := {
+		"stance":
+		(
+			"crouch"
+			if crouch
+			else (
+				"tactical"
+				if tactical
+				else (
+					"sprint"
+					if sprint
+					else "walk" if Input.is_physical_key_pressed(KEY_ALT) else "run"
+				)
+			)
+		),
+		"aim": aim
+	}
+	direction = move if model.zone.has("movement") else move * float(movement_config[mode])
 	view.operator_state = {
 		"yaw": view.yaw,
 		"move": move.rotated(view.yaw),
@@ -317,6 +363,8 @@ func _physics_process(_delta: float) -> void:
 		"sprint": sprint,
 		"reload": Time.get_ticks_msec() < combat_reload
 	}
+	for key in model.TacticalMovement.presentation(model.movement):
+		view.operator_state[key] = model.TacticalMovement.presentation(model.movement)[key]
 	if (
 		get_viewport().gui_get_focus_owner() is LineEdit
 		or get_viewport().gui_get_focus_owner() is TextEdit
@@ -336,6 +384,14 @@ func _physics_process(_delta: float) -> void:
 	)
 	if operator_controls.enabled and Input.is_action_just_pressed("operator_jump"):
 		jump_queued = true
+	if not operator_controls.enabled:
+		dodge_queued = Vector2.ZERO
+		request = {}
+	elif Input.is_action_just_pressed("operator_dodge"):
+		dodge_queued = move.rotated(view.yaw).normalized() if move.length() > 0.1 else Vector2.UP
+	if dodge_queued != Vector2.ZERO and model.zone.has("movement"):
+		request.dodge = model.TacticalMovement.packed(dodge_queued.rotated(-view.yaw))
+	operator_controls.locomotion = model.movement
 	operator_controls.combat = combat_state
 	var now := Time.get_ticks_msec()
 	if (
@@ -376,9 +432,12 @@ func _physics_process(_delta: float) -> void:
 			}
 		)
 		view.operator_state.fire = true
-	var intent: Dictionary = model.predict(direction, jump_queued)
+	var intent: Dictionary = model.predict(
+		direction, jump_queued, request if model.zone.has("movement") else {}
+	)
 	if not intent.is_empty():
 		jump_queued = false
+		dodge_queued = Vector2.ZERO
 		NetClient.send("input", intent)
 
 
@@ -444,6 +503,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not is_instance_valid(modal) and not is_instance_valid(wardrobe_ui):
 				jump_queued = model.can_move()
 				get_viewport().set_input_as_handled()
+		KEY_Q:
+			dodge_queued = Vector2.LEFT
+		KEY_G:
+			dodge_queued = Vector2.RIGHT
+		KEY_X:
+			var move: Vector2 = view.direction().rotated(view.yaw)
+			dodge_queued = move.normalized() if move.length() > 0.1 else Vector2.UP
 		KEY_M:
 			_open_modal(MissionBoard)
 		KEY_F:

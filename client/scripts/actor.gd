@@ -23,6 +23,9 @@ func _ready() -> void:
 
 
 func receive(entity: Dictionary) -> void:
+	operator_state = preload("res://scripts/tactical_movement.gd").presentation(
+		entity.get("movement", {})
+	)
 	label.text = entity.get("name", "Partner")
 	if entity.has("appearance") and int(entity.get("appearance_version", 0)) != appearance_version:
 		appearance_version = int(entity.get("appearance_version", 0))
@@ -72,7 +75,7 @@ func _process(delta: float) -> void:
 			rotation.y, float(operator_state.get("yaw", rotation.y)), minf(1, delta * 12)
 		)
 	if operator_state.get("crouch", false) and position.y <= 0.01:
-		visual_height -= 0.22
+		visual_height -= 0.5 if operator_state.get("slide", false) else 0.22
 	geometry.position.y = lerpf(geometry.position.y, visual_height, minf(1, delta * 12))
 	geometry.animate(displacement.length() / maxf(delta, 0.001), position.y > 0.01, operator_state)
 	_last_position = position

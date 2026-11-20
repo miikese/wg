@@ -16,7 +16,7 @@
   ],
   "briefing_ms": 500,
   "cleanup_ms": 30000,
-  "zone": {
+  "zone": {"movement":{"run":0.8,"walk":0.45,"sprint":1,"tactical":1.2,"crouch":0.32,"aim":0.48,"acceleration":32,"braking":40,"air_control":0.3,"dodge_speed":1.7,"dodge_duration":0.35,"dodge_cooldown":1.2,"dodge_cost":24,"slide_speed":1.35,"slide_duration":0.75,"slide_friction":7,"slide_cooldown":1.5,"slide_cost":15,"stamina":100,"recovery":20,"sprint_drain":14,"tactical_drain":24},
     "jump": {"speed": 6, "gravity": 20},
     "bounds": {
       "min": {

@@ -345,3 +345,15 @@ the hardware 30 FPS target and earlier phase timing status remain unchanged.
   docs/shooter-upgrade.md. This is a tested original stylized foundation; AAA
   visual parity, full combat missions, vertical physics and device acceptance
   remain open. Existing unrelated local documentation edits are preserved.
+
+## Tactical movement and architecture preservation (2026-11-20)
+
+Godot 4.3/GDScript stays primary; Three.js r160 remains the browser client; the
+existing Go gateway remains authoritative. Shared stance/acceleration/stamina,
+bounded dodge, sprint-to-slide and replication/prediction are implemented across
+world and missions. Native collision prediction loads expanded server metadata.
+Six cross-client fixtures, packet-overwrite regression, thin walls, replay/flood
+rejection, exhaustion and portal cooldown retention are tested. Full Go suite,
+149 Node checks, native import/unit/render checks and both linters passed, with
+19 browser live checks and native multiplayer movement acceptance. Build/device
+and art limits remain explicit in root PROGRESS.md and docs/tactical-movement.md.

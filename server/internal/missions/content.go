@@ -40,10 +40,11 @@ type Definition struct {
 
 // Zone declares private instance geometry and movement speed.
 type Zone struct {
-	Jump   locomotion.JumpConfig `json:"jump,omitempty"`
-	Bounds world.Bounds          `json:"bounds"`
-	Spawn  protocol.Vector       `json:"spawn"`
-	Speed  float64               `json:"speed"`
+	Movement *locomotion.TacticalConfig `json:"movement,omitempty"`
+	Jump     locomotion.JumpConfig      `json:"jump,omitempty"`
+	Bounds   world.Bounds               `json:"bounds"`
+	Spawn    protocol.Vector            `json:"spawn"`
+	Speed    float64                    `json:"speed"`
 }
 
 // Step is a dependency-gated reach or proximity-validated interaction.
@@ -92,6 +93,9 @@ func contains(b world.Bounds, p protocol.Vector) bool {
 
 // Validate rejects unsupported mechanics, unsafe numbers, and cyclic graphs.
 func (d Definition) Validate() error {
+	if err := d.Zone.Movement.Validate(); err != nil {
+		return err
+	}
 	if err := d.Zone.Jump.Validate(); err != nil {
 		return err
 	}

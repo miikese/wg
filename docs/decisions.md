@@ -431,3 +431,19 @@ the overlapping labels found in the final shared-sofa screenshot.
 - Imported animation libraries are cloned per native actor before enabling loop
   modes. Upper-body modifier tracks layer over locomotion; materials are cloned
   only for painted outfit slots, and cloned skeleton resources are released.
+
+### Authoritative tactical movement (2026-11-20)
+
+- Godot/GDScript remains primary, Three.js remains the browser client, Go remains
+  authoritative. Native actors continue to interpolate Go positions; GDScript
+  collision/locomotion is disposable prediction, not a second authority.
+- Replace new-client speed strengths with stance requests and one Go integrator
+  shared by hub, homes and all mission kinds. Optional version-one fields retain
+  the existing Input API and old bot/client behavior without a data migration.
+- Latch one dodge until the simulation consumes it: live testing showed that a
+  subsequent held packet could otherwise overwrite an action before its tick.
+- Q/G dodge and X directional evade preserve E interaction and F social. Do not
+  claim low-ceiling crouch or vaulting without height-aware server collision.
+- Native swept-circle prediction mirrors authored server obstacles rather than
+  locally trusting CharacterBody3D positions. Vertical traversal is a separate
+  geometry/authority phase, not a cosmetic animation toggle.

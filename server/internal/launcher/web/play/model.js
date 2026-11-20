@@ -1,4 +1,5 @@
 import {collisionFor} from './collision.js';
+import {movementState,advanceMovement} from './tactical.js';
 export const STEP = 0.05;
 export const groundedFlight=()=>({height:0,velocity:0});
 export function advanceFlight(flight, jump, config, seconds=STEP) {
@@ -52,7 +53,7 @@ export function objectiveGraph(state, definition) {
 }
 export class WorldModel {
   constructor(content, now = () => performance.now()) {
-    this.content = content; this.now = now; this.entities = new Map(); this.selfID = ''; this.zoneID = ''; this.seq = 0; this.pending = []; this.position = {x:0,z:0}; this.serverPosition = null; this.flight=groundedFlight(); this.flightAt=this.now(); this.mission = null; this.zone = content.world.zones[0]; this.tick = -1; this.time = null; this.timeAt = 0; this.updatedAt = 0;
+    this.content = content; this.now = now; this.entities = new Map(); this.selfID = ''; this.zoneID = ''; this.seq = 0; this.pending = []; this.position = {x:0,z:0}; this.serverPosition = null; this.movement=movementState(); this.flight=groundedFlight(); this.flightAt=this.now(); this.mission = null; this.zone = content.world.zones[0]; this.tick = -1; this.time = null; this.timeAt = 0; this.updatedAt = 0;
   }
   disconnect() { this.pending = []; this.entities.clear(); this.seq = 0; this.tick = -1; this.zoneID = ''; this.mission = null; this.serverPosition = null; this.flight=groundedFlight(); }
   observeTime(time) { if (time) { this.time = time; this.timeAt = this.now(); } }
@@ -72,30 +73,37 @@ export class WorldModel {
   snapshot(m, house) {
     const transfer = this.zoneID && this.zoneID !== m.zone_id;
     this.entities.clear(); this.pending = []; this.mission = null; this.zoneID = m.zone_id; this.selfID = m.self_id; this.tick = m.tick; this.seq = transfer ? Math.max(this.seq, m.last_seq) : m.last_seq;
-    this.zone = m.zone_id.startsWith('house:') && house ? {bounds:{min:house.layout.min,max:house.layout.max},speed:house.layout.speed,jump:this.content.world.zones.find(z=>z.id===house.layout.zone_id)?.jump} : this.content.world.zones.find(z => z.id === m.zone_id) || this.content.world.zones[0];
+    this.zone = m.zone_id.startsWith('house:') && house ? {bounds:{min:house.layout.min,max:house.layout.max},speed:house.layout.speed,jump:this.content.world.zones.find(z=>z.id===house.layout.zone_id)?.jump,movement:this.content.world.zones.find(z=>z.id===house.layout.zone_id)?.movement} : this.content.world.zones.find(z => z.id === m.zone_id) || this.content.world.zones[0];
     this.collision=collisionFor(this.zone);
     for (const e of m.entities || []) this.sample(e);
     const self = this.entities.get(this.selfID);
     this.serverPosition = self ? {...self.position} : null;
     if (self) this.position = {...self.position};
+    this.movement={...(m.self_movement||self?.movement||movementState(this.zone.movement))};
     this.flight={...(m.self_flight||self?.flight||groundedFlight())};this.flightAt=this.now();
     this.updatedAt = this.now();
   }
-  reconcile(position, ack, flight=groundedFlight()) {
-    this.flight=this.pending.filter(p=>p.seq>ack).reduce((f,input)=>advanceFlight(f,input.jump,this.zone.jump),{...flight});this.flightAt=this.now();
-    this.serverPosition = {...position};
-    this.pending = this.pending.filter(p => p.seq > ack);
-    this.seq = Math.max(this.seq, ack);
-    this.position = this.pending.reduce((p, input) => advance(p, input.move, this.zone,this.collision), {...position});
+  predictStep(input) {
+    this.flight=advanceFlight(this.flight,input.jump,this.zone.jump);this.flightAt=this.now();
+    this.movement=advanceMovement(this.movement,input.move,input.movement,this.zone.speed,this.zone.movement,this.flight.height===0);
+    const velocity=this.movement.velocity,n=Math.hypot(velocity.x,velocity.z),old=this.position;
+    this.position=this.collision.move(old,n?{x:velocity.x/n,z:velocity.z/n}:{x:0,z:0},n*STEP,this.zone.bounds);
+    this.movement.velocity={x:(this.position.x-old.x)/STEP,z:(this.position.z-old.z)/STEP};
+  }
+  reconcile(position, ack, flight=groundedFlight(), movement=movementState(this.zone.movement)) {
+    this.serverPosition = {...position};this.pending = this.pending.filter(p => p.seq > ack);this.seq = Math.max(this.seq, ack);
+    this.flight={...flight};this.movement={...movement};this.position={...position};
+    for(const input of this.pending)this.predictStep(input);
     this.updatedAt = this.now();
   }
+
   delta(m) {
     if (m.zone_id !== this.zoneID || m.tick < this.tick || this.mission) return;
     this.tick = m.tick;
     for (const id of m.removed || []) this.entities.delete(id);
     for (const e of [...(m.added || []), ...(m.updated || [])]) this.sample(e);
     const self = this.entities.get(this.selfID);
-    if (m.self_position || self) this.reconcile(m.self_position || self.position, m.last_seq, m.self_flight || self?.flight);
+    if (m.self_position || self) this.reconcile(m.self_position || self.position, m.last_seq, m.self_flight || self?.flight,m.self_movement||self?.movement);
   }
   missionState(state, definition) {
     const changed = this.mission?.run_id !== state.run_id;
@@ -105,14 +113,14 @@ export class WorldModel {
     this.observeTime(state.time);
     const active=new Set([this.selfID,...(state.participants||[]).map(p=>p.character_id)]);
     for(const id of this.entities.keys())if(!active.has(id))this.entities.delete(id);
-    for (const p of state.participants || []) this.sample({id:p.character_id,name:p.npc?'NPC partner':p.role,position:p.position,flight:p.flight,appearance:this.entities.get(p.character_id)?.appearance || {}});
-    if(!(state.participants||[]).some(p=>p.character_id===this.selfID))this.sample({id:this.selfID,name:this.entities.get(this.selfID)?.name||'You',position:state.position,flight:state.flight,appearance:this.entities.get(this.selfID)?.appearance||{}});
+    for (const p of state.participants || []) this.sample({id:p.character_id,name:p.npc?'NPC partner':p.role,position:p.position,flight:p.flight,movement:p.movement,appearance:this.entities.get(p.character_id)?.appearance || {}});
+    if(!(state.participants||[]).some(p=>p.character_id===this.selfID))this.sample({id:this.selfID,name:this.entities.get(this.selfID)?.name||'You',position:state.position,flight:state.flight,movement:state.movement,appearance:this.entities.get(this.selfID)?.appearance||{}});
     const movable = state.lifecycle === 'running' && !(state.participants || []).find(p => p.character_id === this.selfID)?.downed && !(state.objectives || []).every(o => o.state === 'complete');
     if (!movable) this.pending = [];
-    this.reconcile(state.position, state.last_seq, state.flight);
+    this.reconcile(state.position, state.last_seq, state.flight,state.movement);
   }
   canMove() { return this.zoneID && (!this.mission || this.mission.lifecycle === 'running' && !this.mission.participants?.find(p => p.character_id === this.selfID)?.downed && !this.mission.objectives.every(o => o.state === 'complete')); }
-  input(move, jump=false) {
+  input(move, jump=false,movement=null) {
     this.intent=direction(move.x,move.z);
     if (!this.canMove()) return null;
     if(this.pending.length>=8||this.now()-this.updatedAt>1000){
@@ -120,9 +128,8 @@ export class WorldModel {
       if(move.x===0&&move.z===0&&!jump)return {version:1,type:'input',move:{x:0,z:0},seq:++this.seq};
       return null;
     }
-    const input = {version:1,type:'input',move:direction(move.x,move.z),seq:++this.seq,...(jump?{jump:true}:{})};
-    this.flight=advanceFlight(this.flight,jump,this.zone.jump);this.flightAt=this.now();
-    this.pending.push(input); this.position = advance(this.position, input.move, this.zone,this.collision); return input;
+    const input = {version:1,type:'input',move:direction(move.x,move.z),seq:++this.seq,...(jump?{jump:true}:{}),...(movement?{movement}:{})};
+    this.pending.push(input);this.predictStep(input);return input;
   }
   renderFlight(e,delay=100) {
     if(e.id===this.selfID)return advanceFlight(this.flight,false,this.zone.jump,Math.min(STEP,Math.max(0,(this.now()-this.flightAt)/1000)));

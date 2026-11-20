@@ -716,3 +716,39 @@ without shooting. Reload refills the selected magazine only after its server
 deadline, observed on the next action. Switching has a 300 ms delay and cannot
 bypass a reload. Score is practice-only; it awards no XP, coins, items or mission
 progress. Sessions are per zone membership and reset on reconnect/transfer.
+
+## Tactical movement (additive version 1)
+
+Godot native and Three.js browser use the same Go simulation. An `input` may add
+`movement`, alongside the existing optional `jump`:
+
+```json
+{"version":1,"type":"input","seq":42,"move":{"x":0,"z":-1},"movement":{"stance":"sprint","aim":false}}
+```
+
+`movement.stance` is required and one of `run`, `walk`, `sprint`, `tactical`,
+`crouch`. Optional `aim` is a boolean. Optional `dodge` must contain exactly
+finite `x`,`z` components within [-1,1] with magnitude at least 0.1. Clients
+transform directions through their camera heading; Go normalizes diagonals and
+dodge direction. Unknown/duplicate/null fields and client state such as speed,
+position, stamina, cooldown or duration are rejected. Tactical requests are
+accepted only in zones whose content enables movement tuning. Missing `movement`
+retains legacy input behavior, allowing existing clients/bots to connect.
+
+Snapshots/deltas add `self_movement`; entities add `movement`. Mission snapshots
+and participants add `movement`. State fields are `mode`, `velocity:{x,z}`,
+`stamina`, `remaining`, `dodge_cooldown`, `slide_cooldown`, `crouch_held` and
+`exhausted`. Durations are seconds. `mode` is idle/run/walk/sprint/tactical/crouch/
+aim/slide/dodge (legacy may appear when an old client is moving). State is
+server-owned and disposable; it does not change inventory/reward persistence.
+
+One fixed-step Go locomotion system validates all world and mission requests.
+A dodge is consumed once at the next tick, retained through later held packets
+and limited by grounded state, stamina and cooldown. Stance changes do not
+advance physics per message. Input expiry cancels movement. Existing `last_seq`
+acknowledgments and 20 Hz input/5 Hz publication are retained. Clients reconcile
+movement state before replaying unacknowledged inputs. Content tuning and platform
+controls are detailed in [tactical-movement.md](tactical-movement.md).
+
+Legacy movement above the authored run speed also consumes sprint stamina and
+falls back to run on exhaustion. Omitting the new intent cannot bypass stamina.

@@ -10,6 +10,7 @@ import (
 
 	"github.com/project-mission/project-mission/server/internal/combat"
 	"github.com/project-mission/project-mission/server/internal/houses"
+	"github.com/project-mission/project-mission/server/internal/locomotion"
 	"github.com/project-mission/project-mission/server/internal/protocol"
 )
 
@@ -50,6 +51,7 @@ type Subscription struct {
 func (s *Subscription) Messages() <-chan protocol.ServerMessage { return s.messages }
 
 type player struct {
+	movement    *locomotion.Intent
 	training    *combat.Session
 	jumpHeld    bool
 	seatID      string
@@ -75,6 +77,7 @@ type result struct {
 	err      error
 }
 type command struct {
+	movement          *locomotion.Intent
 	combat            combat.Intent
 	jump              bool
 	ctx               context.Context
@@ -172,6 +175,11 @@ func (w *World) Input(ctx context.Context, s *Subscription, move protocol.Vector
 	return w.request(command{ctx: ctx, kind: "input", sub: s, move: move, seq: seq, jump: len(jump) > 0 && jump[0]}).err
 }
 
+// InputMovement adds validated stance requests without changing the legacy Input API.
+func (w *World) InputMovement(ctx context.Context, s *Subscription, move protocol.Vector, seq uint64, jump bool, movement *locomotion.Intent) error {
+	return w.request(command{ctx: ctx, kind: "input", sub: s, move: move, seq: seq, jump: jump, movement: movement}).err
+}
+
 // Leave removes exactly this membership, allowing a later rejoin.
 func (w *World) Leave(ctx context.Context, s *Subscription) error {
 	return w.request(command{ctx: ctx, kind: "leave", sub: s}).err
@@ -246,7 +254,7 @@ func (w *World) apply(cmd command, now time.Time) result {
 			}
 		}
 		s := &Subscription{homeID: cmd.character.HomeID, messages: make(chan protocol.ServerMessage, 64), character: cmd.character.ID, zone: cmd.zone}
-		p := &player{entity: protocol.Entity{ID: cmd.character.ID, Name: cmd.character.Name, Position: z.cfg.Spawn}, sub: s, visible: make(map[string]protocol.Entity), nextVisible: make(map[string]protocol.Entity)}
+		p := &player{entity: protocol.Entity{ID: cmd.character.ID, Name: cmd.character.Name, Position: z.cfg.Spawn, Movement: locomotion.NewState(z.cfg.Movement)}, sub: s, visible: make(map[string]protocol.Entity), nextVisible: make(map[string]protocol.Entity)}
 		if cmd.character.AppearanceVersion > 0 {
 			appearance := cmd.character.Appearance
 			p.entity.Appearance, p.entity.AppearanceVersion = &appearance, cmd.character.AppearanceVersion
@@ -287,7 +295,7 @@ func (w *World) apply(cmd command, now time.Time) result {
 		if cmd.sub == nil || w.active[cmd.sub.character] != cmd.sub {
 			return result{err: ErrClosed}
 		}
-		if !cmd.move.ValidDirection() {
+		if !cmd.move.ValidDirection() || cmd.movement != nil && (!cmd.movement.Valid() || w.zones[cmd.sub.zone].cfg.Movement == nil) {
 			return result{err: ErrInput}
 		}
 		p := w.zones[cmd.sub.zone].players[cmd.sub.character]
@@ -300,6 +308,7 @@ func (w *World) apply(cmd command, now time.Time) result {
 		if cmd.jump && !p.jumpHeld {
 			p.entity.Flight = w.zones[cmd.sub.zone].cfg.Jump.Launch(p.entity.Flight)
 		}
+		p.movement = locomotion.MergeIntent(p.movement, cmd.movement)
 		p.jumpHeld = cmd.jump
 		p.move, p.seq, p.inputAt = cmd.move, cmd.seq, now
 		return result{}
@@ -336,18 +345,25 @@ func (w *World) step(now time.Time) {
 		}
 		for _, p := range z.players {
 			p.entity.Flight = z.cfg.Jump.Advance(p.entity.Flight, TickInterval.Seconds())
-			if p.seatID == "" && now.Sub(p.inputAt) <= inputLease {
-				direction := p.move
-				if magnitude := math.Hypot(direction.X, direction.Z); magnitude > 1 {
-					direction.X /= magnitude
-					direction.Z /= magnitude
-				}
-				distance := z.cfg.Speed * TickInterval.Seconds()
-				if direction.X != 0 || direction.Z != 0 {
-					p.entity.Yaw = math.Atan2(-direction.X, -direction.Z)
-				}
-				p.entity.Position = z.collision.Move(p.entity.Position, direction, distance, z.cfg.Bounds)
+			lease := p.seatID == "" && now.Sub(p.inputAt) <= inputLease
+			p.entity.Movement = z.cfg.Movement.Advance(p.entity.Movement, locomotion.Vector{X: p.move.X, Z: p.move.Z}, p.movement, z.cfg.Speed, TickInterval.Seconds(), p.entity.Flight.Height == 0, lease)
+			if p.movement != nil {
+				p.movement.Dodge = nil
 			}
+			velocity := p.entity.Movement.Velocity
+			if velocity.X != 0 || velocity.Z != 0 {
+				p.entity.Yaw = math.Atan2(-velocity.X, -velocity.Z)
+			}
+			oldPosition := p.entity.Position
+			magnitude := math.Hypot(velocity.X, velocity.Z)
+			direction := protocol.Vector{}
+			if magnitude > 0 {
+				direction = protocol.Vector{X: velocity.X / magnitude, Z: velocity.Z / magnitude}
+			}
+			p.entity.Position = z.collision.Move(oldPosition, direction, magnitude*TickInterval.Seconds(), z.cfg.Bounds)
+			// Project velocity onto actual displacement, so a wall cannot store momentum.
+			p.entity.Movement.Velocity = locomotion.Vector{X: (p.entity.Position.X - oldPosition.X) / TickInterval.Seconds(), Z: (p.entity.Position.Z - oldPosition.Z) / TickInterval.Seconds()}
+
 			if g != nil {
 				p.entity = p.entity.WithCachedJSON()
 				g.add(p)
@@ -359,14 +375,15 @@ func (w *World) step(now time.Time) {
 		for _, p := range z.players {
 			position := p.entity.Position
 			flight := p.entity.Flight
-			msg := protocol.ServerMessage{SelfFlight: &flight, Version: protocol.Version, Type: "delta", ZoneID: z.cfg.ID, Tick: w.tick, LastSeq: p.seq, SelfPosition: &position}
+			movement := p.entity.Movement
+			msg := protocol.ServerMessage{SelfMovement: &movement, SelfFlight: &flight, Version: protocol.Version, Type: "delta", ZoneID: z.cfg.ID, Tick: w.tick, LastSeq: p.seq, SelfPosition: &position}
 			visible := p.nextVisible
 			clear(visible)
 			g.visit(p.entity.Position, z.cfg.InterestRadius, func(entity protocol.Entity) {
 				visible[entity.ID] = entity
 				if old, ok := p.visible[entity.ID]; !ok {
 					msg.Added = append(msg.Added, entity)
-				} else if old.ID != entity.ID || old.Name != entity.Name || old.Position != entity.Position || old.Yaw != entity.Yaw || old.Flight != entity.Flight || old.Pose != entity.Pose || old.AppearanceVersion != entity.AppearanceVersion {
+				} else if old.ID != entity.ID || old.Name != entity.Name || old.Position != entity.Position || old.Yaw != entity.Yaw || old.Flight != entity.Flight || old.Movement != entity.Movement || old.Pose != entity.Pose || old.AppearanceVersion != entity.AppearanceVersion {
 					if msg.Updated == nil {
 						msg.Updated = make([]protocol.Entity, 0, len(p.visible))
 					}

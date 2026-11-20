@@ -148,7 +148,8 @@ func sync_entities() -> void:
 				"id": model.self_id,
 				"name": model.self_name,
 				"position": model.mission.position,
-				"flight": model.mission.get("flight", {})
+				"flight": model.mission.get("flight", {}),
+				"movement": model.mission.get("movement", {})
 			},
 			true
 		)
@@ -159,7 +160,8 @@ func sync_entities() -> void:
 					"id": person.character_id,
 					"name": person.role + (" (downed)" if person.downed else ""),
 					"position": person.position,
-					"flight": person.get("flight", {})
+					"flight": person.get("flight", {}),
+					"movement": person.get("movement", {})
 				}
 	for id in actors.keys():
 		if not visible.has(id) or _generation != model.generation:
@@ -197,7 +199,15 @@ func _process(delta: float) -> void:
 			actors[id].interpolate(Time.get_ticks_msec())
 	var focus := Vector3(
 		model.predicted.x,
-		1.5 + model.flight.x - (0.28 if operator_state.get("crouch", false) else 0.0),
+		(
+			1.5
+			+ model.flight.x
+			- (
+				0.7
+				if operator_state.get("slide", false)
+				else 0.28 if operator_state.get("crouch", false) else 0.0
+			)
+		),
 		model.predicted.y
 	)
 	focus += Vector3(cos(yaw) * 0.4, 0, -sin(yaw) * 0.4)
@@ -230,12 +240,26 @@ func _process(delta: float) -> void:
 	camera.position = desired
 	camera.look_at(focus)
 	camera.fov = lerpf(
-		camera.fov, 55.0 if operator_state.get("aim", false) else 75.0, 1 - exp(-delta * 14)
+		camera.fov,
+		(
+			55.0
+			if operator_state.get("aim", false)
+			else 83.0 if operator_state.get("sprint", false) else 75.0
+		),
+		1 - exp(-delta * 14)
 	)
 	if first_person:
 		camera.position = Vector3(
 			model.predicted.x,
-			1.65 + model.flight.x - (0.28 if operator_state.get("crouch", false) else 0.0),
+			(
+				1.65
+				+ model.flight.x
+				- (
+					0.7
+					if operator_state.get("slide", false)
+					else 0.28 if operator_state.get("crouch", false) else 0.0
+				)
+			),
 			model.predicted.y
 		)
 		camera.look_at(

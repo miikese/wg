@@ -168,6 +168,12 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 			gait = "strafe_" + side
 		elif movement.y < -0.2 and not side.is_empty():
 			gait = "forward_" + side
+	if not airborne and state.get("slide", false):
+		gait = "slide"
+		action = ""
+	elif not airborne and state.get("dodge", false):
+		gait = "dodge"
+		action = ""
 	if locomotion != gait and animator.has_animation(gait):
 		animator.play(gait, 0.18)
 		locomotion = gait

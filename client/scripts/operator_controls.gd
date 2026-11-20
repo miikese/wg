@@ -1,5 +1,6 @@
 extends Control
 ## Each touch index keeps its role until release; actions never cancel other fingers.
+signal dodged(direction: Vector2)
 signal jumped
 signal reloaded
 signal looked(relative: Vector2)
@@ -11,6 +12,7 @@ var enabled := false
 var touch_enabled := false
 var buttons: Dictionary = {}
 var combat: Dictionary = {}
+var locomotion: Dictionary = {}
 
 
 func _ready() -> void:
@@ -39,7 +41,10 @@ func _process(_delta: float) -> void:
 		"reload": Rect2(screen - Vector2(255, 134), Vector2(56, 48)),
 		"crouch": Rect2(screen - Vector2(175, 134), Vector2(56, 48)),
 		"jump": Rect2(screen - Vector2(90, 160), Vector2(56, 48)),
-		"sprint": Rect2(Vector2(48, screen.y - 245), Vector2(56, 48))
+		"sprint": Rect2(Vector2(48, screen.y - 245), Vector2(56, 48)),
+		"tactical": Rect2(Vector2(115, screen.y - 245), Vector2(56, 48)),
+		"dodge_l": Rect2(screen - Vector2(320, 225), Vector2(62, 46)),
+		"dodge_r": Rect2(screen - Vector2(320, 170), Vector2(62, 46))
 	}
 	visible = enabled
 	if visible:
@@ -66,6 +71,8 @@ func _input(event: InputEvent) -> void:
 			fingers[event.index] = role
 			if role == "jump":
 				jumped.emit()
+			elif role in ["dodge_l", "dodge_r"]:
+				dodged.emit(Vector2.LEFT if role == "dodge_l" else Vector2.RIGHT)
 			elif role == "reload":
 				reloaded.emit()
 			elif role != "look" and role != "move":
@@ -98,6 +105,25 @@ func _draw() -> void:
 		Color("e8e2c8")
 	)
 	draw_rect(Rect2(22, size.y - 35, 145, 4), Color("d6c997"))
+	draw_rect(
+		Rect2(22, size.y - 24, 145 * float(locomotion.get("stamina", 0)) / 100.0, 3),
+		Color("79a9a2")
+	)
+	draw_string(
+		font,
+		Vector2(22, size.y - 65),
+		(
+			"%s / DODGE %.1fs"
+			% [
+				str(locomotion.get("mode", "idle")).to_upper(),
+				float(locomotion.get("dodge_cooldown", 0))
+			]
+		),
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		12,
+		Color("cad5d0")
+	)
 	draw_string(
 		font,
 		Vector2(size.x - 230, size.y - 48),

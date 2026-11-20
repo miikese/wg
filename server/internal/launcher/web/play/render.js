@@ -1,3 +1,4 @@
+import {presentation} from './tactical.js';
 import * as THREE from './vendor/three.module.js';
 import {City} from './city.js';
 import {SkyCycle} from './sky.js';
@@ -116,7 +117,7 @@ export class Renderer {
     const speed=Math.hypot(position.x-entry.last.x,position.z-entry.last.z)/Math.max(.001,dt);
     const seat=entity.pose&&this.furnishings?.targets.find(t=>t.id===entity.pose.target_id);
     const flight=this.model.renderFlight?.(entity)||{height:0,velocity:0};
-    entry.rig.operatorState=entity.id===this.model.selfID?this.operatorState:null;
+    entry.rig.operatorState=entity.id===this.model.selfID?this.operatorState:presentation(entity.movement);
     entry.group.position.set(position.x,flight.height,position.z);entry.rig.update(dt,speed,entity.id===this.model.selfID&&(this.operatorState?.aim||this.operatorState?.fire)?this.yaw:this.model.renderYaw?.(entity)??0,now,entity.pose?{...entity.pose,seatHeight:seat?.seatHeight,backOffset:seat?.backOffset}:null,flight);
     entry.group.userData.label.textContent=entity.id===this.model.selfID?'You':/^Guest_[a-f0-9]{16}$/i.test(entity.name)?`Guest ${entity.name.slice(6,10)}`:entity.name;
     entry.last={...position};entry.seen=true;
@@ -139,7 +140,7 @@ export class Renderer {
     this.lamps.forEach((light,i)=>{light.visible=i<QUALITY[this.quality].lamps&&daylight<.3;light.intensity=6*(1-daylight);});
     for(const material of this.materials.values())if(material.emissive.getHex())material.emissiveIntensity=.08+(1-daylight)*.9;
     const self=this.model.entities.get(this.model.selfID),seat=self?.pose&&this.furnishings?.targets.find(t=>t.id===self.pose.target_id),focus=furnitureView(p,self?.yaw||0,seat);
-    if(this.shooterSettings&&!seat&&!this.topDown){focus.y=1.5+(this.model.flight?.height||0)-(this.operatorState?.crouch ? .28 : 0);focus.x+=Math.cos(this.yaw)*(this.shoulderOffset||0);focus.z-=Math.sin(this.yaw)*(this.shoulderOffset||0);}
+    if(this.shooterSettings&&!seat&&!this.topDown){focus.y=1.5+(this.model.flight?.height||0)-(this.operatorState?.slide ? .7 : this.operatorState?.crouch ? .28 : 0);focus.x+=Math.cos(this.yaw)*(this.shoulderOffset||0);focus.z-=Math.sin(this.yaw)*(this.shoulderOffset||0);}
     if((seat?.id||'')!==this.seatViewID){this.seatViewID=seat?.id||'';if(seat)this.yaw=furnitureCameraYaw(this.model.zone,p,seat,this.yaw,this.distance,this.pitch);}
     this.target.lerp(this.follow.set(focus.x,focus.y,focus.z),1-Math.exp(-dt*10));const aspect=this.width/this.height,reach=this.distance*1.2;
     Object.assign(this.overhead,{left:-reach*aspect,right:reach*aspect,top:reach,bottom:-reach});this.overhead.updateProjectionMatrix();this.overhead.position.set(this.target.x,60,this.target.z);this.overhead.up.set(0,0,-1);this.overhead.lookAt(this.target);
@@ -164,9 +165,9 @@ export class Renderer {
     for(const [id,entry] of this.avatars)if(!entry.seen){entry.rig.dispose();this.drop(entry.group);this.avatars.delete(id);}
     if(this.shooterSettings){
       const settings=this.shooterSettings;this.recoilKick=(this.recoilKick||0)*Math.exp(-dt*17);
-      this.camera.fov=THREE.MathUtils.lerp(this.camera.fov,this.aiming?settings.fov*.72:settings.fov,1-Math.exp(-dt*14));this.camera.updateProjectionMatrix();
+      this.camera.fov=THREE.MathUtils.lerp(this.camera.fov,this.aiming?settings.fov*.72:this.operatorState?.sprint?Math.min(100,settings.fov+8):settings.fov,1-Math.exp(-dt*14));this.camera.updateProjectionMatrix();
       const first=settings.perspective==='first'&&!this.topDown;const local=this.avatars.get(this.model.selfID);if(local)local.group.visible=!first;
-      if(first){this.camera.position.set(p.x,1.65+(this.model.flight?.height||0)-(this.operatorState?.crouch ? .28 : 0),p.z);this.camera.lookAt(p.x-Math.sin(this.yaw)*10,this.camera.position.y-Math.tan(this.pitch-this.recoilKick)*10,p.z-Math.cos(this.yaw)*10);}
+      if(first){this.camera.position.set(p.x,1.65+(this.model.flight?.height||0)-(this.operatorState?.slide ? .7 : this.operatorState?.crouch ? .28 : 0),p.z);this.camera.lookAt(p.x-Math.sin(this.yaw)*10,this.camera.position.y-Math.tan(this.pitch-this.recoilKick)*10,p.z-Math.cos(this.yaw)*10);}
       else if(this.recoilKick)this.camera.rotateX(this.recoilKick);
       this.canvas.dataset.perspective=first?'first':'third';
     }

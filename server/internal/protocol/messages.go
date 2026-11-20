@@ -30,24 +30,25 @@ func (v Vector) ValidDirection() bool {
 
 // ClientMessage accepts only inputs; identity and positions are never supplied.
 type ClientMessage struct {
-	Combat      *combat.Intent  `json:"combat,omitempty"`
-	Jump        *bool           `json:"jump,omitempty"`
-	Social      json.RawMessage `json:"social,omitempty"`
-	RunID       string          `json:"run_id,omitempty"`
-	PlayerCount *int            `json:"player_count,omitempty"`
-	MissionID   string          `json:"mission_id,omitempty"`
-	StepID      string          `json:"step_id,omitempty"`
-	HomeID      string          `json:"home_id,omitempty"`
-	TargetID    string          `json:"target_id,omitempty"`
-	Version     int             `json:"version"`
-	Type        string          `json:"type"`
-	ZoneID      string          `json:"zone_id,omitempty"`
-	Move        *Vector         `json:"move,omitempty"`
-	Seq         *uint64         `json:"seq,omitempty"`
-	ItemID      string          `json:"item_id,omitempty"`
-	Slot        string          `json:"slot,omitempty"`
-	PresetID    *int            `json:"preset_id,omitempty"`
-	Name        string          `json:"name,omitempty"`
+	Movement    *locomotion.Intent `json:"movement,omitempty"`
+	Combat      *combat.Intent     `json:"combat,omitempty"`
+	Jump        *bool              `json:"jump,omitempty"`
+	Social      json.RawMessage    `json:"social,omitempty"`
+	RunID       string             `json:"run_id,omitempty"`
+	PlayerCount *int               `json:"player_count,omitempty"`
+	MissionID   string             `json:"mission_id,omitempty"`
+	StepID      string             `json:"step_id,omitempty"`
+	HomeID      string             `json:"home_id,omitempty"`
+	TargetID    string             `json:"target_id,omitempty"`
+	Version     int                `json:"version"`
+	Type        string             `json:"type"`
+	ZoneID      string             `json:"zone_id,omitempty"`
+	Move        *Vector            `json:"move,omitempty"`
+	Seq         *uint64            `json:"seq,omitempty"`
+	ItemID      string             `json:"item_id,omitempty"`
+	Slot        string             `json:"slot,omitempty"`
+	PresetID    *int               `json:"preset_id,omitempty"`
+	Name        string             `json:"name,omitempty"`
 }
 
 // DecodeClient strictly validates the fields allowed for each message.
@@ -107,6 +108,33 @@ func DecodeClient(data []byte) (ClientMessage, error) {
 			expected++
 			if m.Jump == nil {
 				return m, errors.New("invalid jump")
+			}
+		}
+		if raw, ok := fields["movement"]; ok {
+			expected++
+			if m.Movement == nil || !m.Movement.Valid() {
+				return m, errors.New("invalid movement intent")
+			}
+			var values map[string]json.RawMessage
+			if err := json.Unmarshal(raw, &values); err != nil {
+				return m, err
+			}
+			if values["stance"] == nil {
+				return m, errors.New("missing movement stance")
+			}
+			for _, value := range values {
+				if bytes.Equal(value, []byte("null")) {
+					return m, errors.New("null movement field")
+				}
+			}
+			if dodge, exists := values["dodge"]; exists {
+				var axes map[string]json.RawMessage
+				if err := json.Unmarshal(dodge, &axes); err != nil {
+					return m, err
+				}
+				if len(axes) != 2 || axes["x"] == nil || axes["z"] == nil || bytes.Equal(axes["x"], []byte("null")) || bytes.Equal(axes["z"], []byte("null")) {
+					return m, errors.New("invalid dodge direction")
+				}
 			}
 		}
 		if m.Move == nil || m.Seq == nil || *m.Seq == 0 || !m.Move.ValidDirection() {
@@ -221,6 +249,7 @@ type Pose struct {
 
 // Entity contains server-derived identity, ground position, flight, facing, pose, and appearance.
 type Entity struct {
+	Movement          locomotion.State  `json:"movement"`
 	Flight            locomotion.Flight `json:"flight"`
 	encoding          *entityEncoding
 	ID                string      `json:"id"`
@@ -234,6 +263,7 @@ type Entity struct {
 
 // entityEncoding is immutable so queued frames can safely share it across writers.
 type entityEncoding struct {
+	Movement          locomotion.State
 	Flight            locomotion.Flight
 	ID                string
 	Name              string
@@ -247,7 +277,7 @@ type entityEncoding struct {
 }
 
 func (e Entity) encodingMatches() bool {
-	return e.encoding != nil && e.encoding.ID == e.ID && e.encoding.Name == e.Name && e.encoding.Position == e.Position && e.encoding.Flight == e.Flight && e.encoding.Yaw == e.Yaw && samePose(e.encoding.Pose, e.Pose) && e.encoding.AppearanceVersion == e.AppearanceVersion && (e.Appearance == nil || e.encoding.Appearance != nil && *e.encoding.Appearance == *e.Appearance)
+	return e.encoding != nil && e.encoding.ID == e.ID && e.encoding.Name == e.Name && e.encoding.Position == e.Position && e.encoding.Flight == e.Flight && e.encoding.Movement == e.Movement && e.encoding.Yaw == e.Yaw && samePose(e.encoding.Pose, e.Pose) && e.encoding.AppearanceVersion == e.AppearanceVersion && (e.Appearance == nil || e.encoding.Appearance != nil && *e.encoding.Appearance == *e.Appearance)
 }
 
 func samePose(a, b *Pose) bool {
@@ -279,7 +309,7 @@ func (e Entity) WithCachedJSON() Entity {
 		value := *e.Pose
 		pose = &value
 	}
-	e.encoding = &entityEncoding{Flight: e.Flight, ID: e.ID, Name: e.Name, Position: e.Position, Yaw: e.Yaw, Pose: pose, AppearanceVersion: e.AppearanceVersion, Appearance: appearance, data: raw, withoutAppearance: withoutAppearance}
+	e.encoding = &entityEncoding{Movement: e.Movement, Flight: e.Flight, ID: e.ID, Name: e.Name, Position: e.Position, Yaw: e.Yaw, Pose: pose, AppearanceVersion: e.AppearanceVersion, Appearance: appearance, data: raw, withoutAppearance: withoutAppearance}
 	return e
 }
 
@@ -329,6 +359,7 @@ type HouseState struct {
 
 // ServerMessage carries initial snapshots, tick deltas, clock updates, and errors.
 type ServerMessage struct {
+	SelfMovement *locomotion.State  `json:"self_movement,omitempty"`
 	Combat       *combat.State      `json:"combat,omitempty"`
 	SelfFlight   *locomotion.Flight `json:"self_flight,omitempty"`
 	Social       json.RawMessage    `json:"social,omitempty"`

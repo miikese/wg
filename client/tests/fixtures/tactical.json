@@ -1,0 +1,3521 @@
+{
+  "config": {
+    "run": 0.8,
+    "walk": 0.45,
+    "sprint": 1,
+    "tactical": 1.2,
+    "crouch": 0.32,
+    "aim": 0.48,
+    "acceleration": 32,
+    "braking": 40,
+    "air_control": 0.3,
+    "dodge_speed": 1.7,
+    "dodge_duration": 0.35,
+    "dodge_cooldown": 1.2,
+    "dodge_cost": 24,
+    "slide_speed": 1.35,
+    "slide_duration": 0.75,
+    "slide_friction": 7,
+    "slide_cooldown": 1.5,
+    "slide_cost": 15,
+    "stamina": 100,
+    "recovery": 20,
+    "sprint_drain": 14,
+    "tactical_drain": 24
+  },
+  "cases": [
+    {
+      "name": "held-forward-and-release",
+      "ticks": 100,
+      "changes": {
+        "0": {
+          "move": {
+            "x": 0,
+            "z": -1
+          },
+          "request": {
+            "stance": "run"
+          }
+        },
+        "80": {
+          "move": {
+            "x": 0,
+            "z": 0
+          }
+        }
+      },
+      "samples": [
+        {
+          "tick": 0,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -1.6
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -0.08000000000000002
+          }
+        },
+        {
+          "tick": 5,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -1.2000000000000002
+          }
+        },
+        {
+          "tick": 10,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -2.4000000000000004
+          }
+        },
+        {
+          "tick": 15,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -3.6000000000000014
+          }
+        },
+        {
+          "tick": 20,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -4.8000000000000025
+          }
+        },
+        {
+          "tick": 25,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -6.0000000000000036
+          }
+        },
+        {
+          "tick": 30,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -7.200000000000005
+          }
+        },
+        {
+          "tick": 35,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -8.400000000000006
+          }
+        },
+        {
+          "tick": 40,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -9.600000000000007
+          }
+        },
+        {
+          "tick": 45,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -10.800000000000008
+          }
+        },
+        {
+          "tick": 50,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -12.000000000000009
+          }
+        },
+        {
+          "tick": 55,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -13.20000000000001
+          }
+        },
+        {
+          "tick": 60,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -14.400000000000011
+          }
+        },
+        {
+          "tick": 65,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -15.600000000000012
+          }
+        },
+        {
+          "tick": 70,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -16.800000000000008
+          }
+        },
+        {
+          "tick": 75,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -18
+          }
+        },
+        {
+          "tick": 80,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": -2.8000000000000007
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -19.099999999999994
+          }
+        },
+        {
+          "tick": 85,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -19.139999999999993
+          }
+        },
+        {
+          "tick": 90,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -19.139999999999993
+          }
+        },
+        {
+          "tick": 95,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -19.139999999999993
+          }
+        },
+        {
+          "tick": 99,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -19.139999999999993
+          }
+        }
+      ]
+    },
+    {
+      "name": "diagonal-normalization-and-reversal",
+      "ticks": 70,
+      "changes": {
+        "0": {
+          "move": {
+            "x": 1,
+            "z": -1
+          },
+          "request": {
+            "stance": "run"
+          }
+        },
+        "30": {
+          "move": {
+            "x": -1,
+            "z": 1
+          }
+        },
+        "60": {
+          "move": {
+            "x": 0,
+            "z": 0
+          }
+        }
+      },
+      "samples": [
+        {
+          "tick": 0,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 1.131370849898476,
+              "z": -1.131370849898476
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0.0565685424949238,
+            "z": -0.0565685424949238
+          }
+        },
+        {
+          "tick": 5,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 3.394112549695428,
+              "z": -3.394112549695428
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0.8485281374238571,
+            "z": -0.8485281374238571
+          }
+        },
+        {
+          "tick": 10,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 3.394112549695428,
+              "z": -3.394112549695428
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 1.6970562748477145,
+            "z": -1.6970562748477145
+          }
+        },
+        {
+          "tick": 15,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 3.394112549695428,
+              "z": -3.394112549695428
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 2.545584412271571,
+            "z": -2.545584412271571
+          }
+        },
+        {
+          "tick": 20,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 3.394112549695428,
+              "z": -3.394112549695428
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 3.394112549695427,
+            "z": -3.394112549695427
+          }
+        },
+        {
+          "tick": 25,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 3.394112549695428,
+              "z": -3.394112549695428
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 4.242640687119284,
+            "z": -4.242640687119284
+          }
+        },
+        {
+          "tick": 30,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 2.262741699796952,
+              "z": -2.262741699796952
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 5.034600282048216,
+            "z": -5.034600282048216
+          }
+        },
+        {
+          "tick": 35,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": -3.394112549695428,
+              "z": 3.394112549695428
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 4.751757569573598,
+            "z": -4.751757569573598
+          }
+        },
+        {
+          "tick": 40,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": -3.394112549695428,
+              "z": 3.394112549695428
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 3.9032294321497414,
+            "z": -3.9032294321497414
+          }
+        },
+        {
+          "tick": 45,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": -3.394112549695428,
+              "z": 3.394112549695428
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 3.054701294725885,
+            "z": -3.054701294725885
+          }
+        },
+        {
+          "tick": 50,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": -3.394112549695428,
+              "z": 3.394112549695428
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 2.206173157302029,
+            "z": -2.206173157302029
+          }
+        },
+        {
+          "tick": 55,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": -3.394112549695428,
+              "z": 3.394112549695428
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 1.3576450198781718,
+            "z": -1.3576450198781718
+          }
+        },
+        {
+          "tick": 60,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": -1.9798989873223332,
+              "z": 1.9798989873223332
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0.5798275605729692,
+            "z": -0.5798275605729692
+          }
+        },
+        {
+          "tick": 65,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0.5515432893255073,
+            "z": -0.5515432893255073
+          }
+        },
+        {
+          "tick": 69,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0.5515432893255073,
+            "z": -0.5515432893255073
+          }
+        }
+      ]
+    },
+    {
+      "name": "sprint-slide-stand-dodge",
+      "ticks": 100,
+      "changes": {
+        "0": {
+          "move": {
+            "x": 0,
+            "z": -1
+          },
+          "request": {
+            "stance": "sprint"
+          }
+        },
+        "20": {
+          "request": {
+            "stance": "crouch"
+          }
+        },
+        "40": {
+          "request": {
+            "stance": "run"
+          }
+        },
+        "45": {
+          "request": {
+            "stance": "run",
+            "dodge": {
+              "x": 1,
+              "z": 0
+            }
+          }
+        },
+        "46": {
+          "request": {
+            "stance": "run"
+          }
+        },
+        "70": {
+          "move": {
+            "x": 0,
+            "z": 0
+          }
+        }
+      },
+      "samples": [
+        {
+          "tick": 0,
+          "state": {
+            "mode": "sprint",
+            "velocity": {
+              "x": 0,
+              "z": -1.6
+            },
+            "stamina": 99.3,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -0.08000000000000002
+          }
+        },
+        {
+          "tick": 5,
+          "state": {
+            "mode": "sprint",
+            "velocity": {
+              "x": 0,
+              "z": -6
+            },
+            "stamina": 95.79999999999998,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -1.3800000000000001
+          }
+        },
+        {
+          "tick": 10,
+          "state": {
+            "mode": "sprint",
+            "velocity": {
+              "x": 0,
+              "z": -6
+            },
+            "stamina": 92.29999999999997,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -2.88
+          }
+        },
+        {
+          "tick": 15,
+          "state": {
+            "mode": "sprint",
+            "velocity": {
+              "x": 0,
+              "z": -6
+            },
+            "stamina": 88.79999999999995,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -4.379999999999999
+          }
+        },
+        {
+          "tick": 20,
+          "state": {
+            "mode": "slide",
+            "velocity": {
+              "x": 0,
+              "z": -7.75
+            },
+            "stamina": 70.99999999999994,
+            "remaining": 0.7,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 1.5,
+            "crouch_held": true,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -5.9674999999999985
+          }
+        },
+        {
+          "tick": 25,
+          "state": {
+            "mode": "slide",
+            "velocity": {
+              "x": 0,
+              "z": -6.000000000000002
+            },
+            "stamina": 70.99999999999994,
+            "remaining": 0.44999999999999984,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 1.2499999999999998,
+            "crouch_held": true,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -7.642499999999998
+          }
+        },
+        {
+          "tick": 30,
+          "state": {
+            "mode": "slide",
+            "velocity": {
+              "x": 0,
+              "z": -4.2500000000000036
+            },
+            "stamina": 70.99999999999994,
+            "remaining": 0.1999999999999999,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0.9999999999999996,
+            "crouch_held": true,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -8.879999999999999
+          }
+        },
+        {
+          "tick": 35,
+          "state": {
+            "mode": "crouch",
+            "velocity": {
+              "x": 0,
+              "z": -1.92
+            },
+            "stamina": 71.99999999999994,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0.7499999999999993,
+            "crouch_held": true,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -9.651
+          }
+        },
+        {
+          "tick": 40,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -3.52
+            },
+            "stamina": 76.99999999999994,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0.49999999999999917,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -10.211
+          }
+        },
+        {
+          "tick": 45,
+          "state": {
+            "mode": "dodge",
+            "velocity": {
+              "x": 10.2,
+              "z": 0
+            },
+            "stamina": 56.99999999999994,
+            "remaining": 0.3,
+            "dodge_cooldown": 1.2,
+            "slide_cooldown": 0.24999999999999922,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0.51,
+            "z": -11.171000000000001
+          }
+        },
+        {
+          "tick": 50,
+          "state": {
+            "mode": "dodge",
+            "velocity": {
+              "x": 10.2,
+              "z": 0
+            },
+            "stamina": 56.99999999999994,
+            "remaining": 0.05000000000000002,
+            "dodge_cooldown": 0.9499999999999997,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 3.0599999999999996,
+            "z": -11.171000000000001
+          }
+        },
+        {
+          "tick": 55,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 4.409160305913635,
+              "z": -2.7251010325112306
+            },
+            "stamina": 60.99999999999994,
+            "remaining": 1.3877787807814457e-17,
+            "dodge_cooldown": 0.6999999999999995,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 4.886145038239204,
+            "z": -11.511637629063904
+          }
+        },
+        {
+          "tick": 60,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 65.99999999999994,
+            "remaining": 1.3877787807814457e-17,
+            "dodge_cooldown": 0.4499999999999994,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 5.1132061070697725,
+            "z": -12.60478536137893
+          }
+        },
+        {
+          "tick": 65,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 70.99999999999994,
+            "remaining": 1.3877787807814457e-17,
+            "dodge_cooldown": 0.19999999999999946,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 5.1132061070697725,
+            "z": -13.804785361378931
+          }
+        },
+        {
+          "tick": 70,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": -2.8000000000000007
+            },
+            "stamina": 75.99999999999994,
+            "remaining": 1.3877787807814457e-17,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 5.1132061070697725,
+            "z": -14.904785361378933
+          }
+        },
+        {
+          "tick": 75,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 80.99999999999994,
+            "remaining": 1.3877787807814457e-17,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 5.1132061070697725,
+            "z": -14.944785361378933
+          }
+        },
+        {
+          "tick": 80,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 85.99999999999994,
+            "remaining": 1.3877787807814457e-17,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 5.1132061070697725,
+            "z": -14.944785361378933
+          }
+        },
+        {
+          "tick": 85,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 90.99999999999994,
+            "remaining": 1.3877787807814457e-17,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 5.1132061070697725,
+            "z": -14.944785361378933
+          }
+        },
+        {
+          "tick": 90,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 95.99999999999994,
+            "remaining": 1.3877787807814457e-17,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 5.1132061070697725,
+            "z": -14.944785361378933
+          }
+        },
+        {
+          "tick": 95,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 100,
+            "remaining": 1.3877787807814457e-17,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 5.1132061070697725,
+            "z": -14.944785361378933
+          }
+        },
+        {
+          "tick": 99,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 100,
+            "remaining": 1.3877787807814457e-17,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 5.1132061070697725,
+            "z": -14.944785361378933
+          }
+        }
+      ]
+    },
+    {
+      "name": "aim-restricts-tactical-and-air",
+      "ticks": 80,
+      "changes": {
+        "0": {
+          "move": {
+            "x": 0,
+            "z": -1
+          },
+          "request": {
+            "stance": "tactical"
+          }
+        },
+        "20": {
+          "request": {
+            "stance": "tactical",
+            "aim": true
+          }
+        },
+        "40": {
+          "request": {
+            "stance": "tactical"
+          },
+          "grounded": false
+        },
+        "60": {
+          "grounded": true
+        }
+      },
+      "samples": [
+        {
+          "tick": 0,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -1.6
+            },
+            "stamina": 98.8,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -0.08000000000000002
+          }
+        },
+        {
+          "tick": 5,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 92.79999999999998,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -1.52
+          }
+        },
+        {
+          "tick": 10,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 86.79999999999997,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -3.3199999999999994
+          }
+        },
+        {
+          "tick": 15,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 80.79999999999995,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -5.12
+          }
+        },
+        {
+          "tick": 20,
+          "state": {
+            "mode": "aim",
+            "velocity": {
+              "x": 0,
+              "z": -5.6
+            },
+            "stamina": 76.99999999999994,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -6.840000000000002
+          }
+        },
+        {
+          "tick": 25,
+          "state": {
+            "mode": "aim",
+            "velocity": {
+              "x": 0,
+              "z": -2.88
+            },
+            "stamina": 81.99999999999994,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -7.616000000000002
+          }
+        },
+        {
+          "tick": 30,
+          "state": {
+            "mode": "aim",
+            "velocity": {
+              "x": 0,
+              "z": -2.88
+            },
+            "stamina": 86.99999999999994,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -8.336000000000002
+          }
+        },
+        {
+          "tick": 35,
+          "state": {
+            "mode": "aim",
+            "velocity": {
+              "x": 0,
+              "z": -2.88
+            },
+            "stamina": 91.99999999999994,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -9.056000000000003
+          }
+        },
+        {
+          "tick": 40,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -3.36
+            },
+            "stamina": 96.99999999999994,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -9.800000000000002
+          }
+        },
+        {
+          "tick": 45,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -10.928000000000003
+          }
+        },
+        {
+          "tick": 50,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -12.128000000000004
+          }
+        },
+        {
+          "tick": 55,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 100,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -13.328000000000005
+          }
+        },
+        {
+          "tick": 60,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -6.4
+            },
+            "stamina": 98.8,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -14.608000000000006
+          }
+        },
+        {
+          "tick": 65,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 92.79999999999998,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -16.408000000000005
+          }
+        },
+        {
+          "tick": 70,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 86.79999999999997,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -18.208000000000002
+          }
+        },
+        {
+          "tick": 75,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 80.79999999999995,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -20.008
+          }
+        },
+        {
+          "tick": 79,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 75.99999999999994,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -21.447999999999997
+          }
+        }
+      ]
+    },
+    {
+      "name": "expiry-cancels-evasion",
+      "ticks": 25,
+      "changes": {
+        "0": {
+          "move": {
+            "x": 0,
+            "z": 0
+          },
+          "request": {
+            "stance": "run",
+            "dodge": {
+              "x": -1,
+              "z": 0
+            }
+          }
+        },
+        "1": {
+          "request": {
+            "stance": "run"
+          }
+        },
+        "3": {
+          "lease": false
+        },
+        "12": {
+          "lease": true,
+          "move": {
+            "x": 0,
+            "z": 1
+          }
+        }
+      },
+      "samples": [
+        {
+          "tick": 0,
+          "state": {
+            "mode": "dodge",
+            "velocity": {
+              "x": -10.2,
+              "z": 0
+            },
+            "stamina": 76,
+            "remaining": 0.3,
+            "dodge_cooldown": 1.2,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": -0.51,
+            "z": 0
+          }
+        },
+        {
+          "tick": 5,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 79,
+            "remaining": 0,
+            "dodge_cooldown": 0.9499999999999997,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": -1.53,
+            "z": 0
+          }
+        },
+        {
+          "tick": 10,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 84,
+            "remaining": 0,
+            "dodge_cooldown": 0.6999999999999995,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": -1.53,
+            "z": 0
+          }
+        },
+        {
+          "tick": 15,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": 4.800000000000001
+            },
+            "stamina": 89,
+            "remaining": 0,
+            "dodge_cooldown": 0.4499999999999994,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": -1.53,
+            "z": 0.7200000000000002
+          }
+        },
+        {
+          "tick": 20,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": 4.800000000000001
+            },
+            "stamina": 94,
+            "remaining": 0,
+            "dodge_cooldown": 0.19999999999999946,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": -1.53,
+            "z": 1.9200000000000002
+          }
+        },
+        {
+          "tick": 24,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": 4.800000000000001
+            },
+            "stamina": 98,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": -1.53,
+            "z": 2.880000000000001
+          }
+        }
+      ]
+    },
+    {
+      "name": "exhaustion-recovers-without-permanent-sprint",
+      "ticks": 420,
+      "changes": {
+        "0": {
+          "move": {
+            "x": 0,
+            "z": -1
+          },
+          "request": {
+            "stance": "tactical"
+          }
+        },
+        "400": {
+          "move": {
+            "x": 0,
+            "z": 0
+          },
+          "request": {
+            "stance": "walk"
+          }
+        }
+      },
+      "samples": [
+        {
+          "tick": 0,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -1.6
+            },
+            "stamina": 98.8,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -0.08000000000000002
+          }
+        },
+        {
+          "tick": 5,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 92.79999999999998,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -1.52
+          }
+        },
+        {
+          "tick": 10,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 86.79999999999997,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -3.3199999999999994
+          }
+        },
+        {
+          "tick": 15,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 80.79999999999995,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -5.12
+          }
+        },
+        {
+          "tick": 20,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 74.79999999999994,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -6.920000000000002
+          }
+        },
+        {
+          "tick": 25,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 68.79999999999993,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -8.72
+          }
+        },
+        {
+          "tick": 30,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 62.79999999999991,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -10.519999999999998
+          }
+        },
+        {
+          "tick": 35,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 56.7999999999999,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -12.319999999999995
+          }
+        },
+        {
+          "tick": 40,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 50.79999999999988,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -14.119999999999992
+          }
+        },
+        {
+          "tick": 45,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 44.79999999999987,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -15.91999999999999
+          }
+        },
+        {
+          "tick": 50,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 38.799999999999855,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -17.719999999999988
+          }
+        },
+        {
+          "tick": 55,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 32.79999999999984,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -19.519999999999985
+          }
+        },
+        {
+          "tick": 60,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 26.799999999999844,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -21.319999999999983
+          }
+        },
+        {
+          "tick": 65,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 20.799999999999848,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -23.11999999999998
+          }
+        },
+        {
+          "tick": 70,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 14.799999999999851,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -24.919999999999977
+          }
+        },
+        {
+          "tick": 75,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 8.799999999999855,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -26.719999999999974
+          }
+        },
+        {
+          "tick": 80,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 2.799999999999854,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -28.51999999999997
+          }
+        },
+        {
+          "tick": 85,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 2,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -30.11999999999997
+          }
+        },
+        {
+          "tick": 90,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 7,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -31.31999999999996
+          }
+        },
+        {
+          "tick": 95,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 12,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -32.51999999999996
+          }
+        },
+        {
+          "tick": 100,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 17,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -33.71999999999997
+          }
+        },
+        {
+          "tick": 105,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 22,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -34.91999999999998
+          }
+        },
+        {
+          "tick": 110,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 22.6,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -36.319999999999986
+          }
+        },
+        {
+          "tick": 115,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 16.600000000000005,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -38.11999999999998
+          }
+        },
+        {
+          "tick": 120,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 10.600000000000009,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -39.91999999999998
+          }
+        },
+        {
+          "tick": 125,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 4.600000000000009,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -41.71999999999998
+          }
+        },
+        {
+          "tick": 130,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -5.6
+            },
+            "stamina": 1,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -43.439999999999976
+          }
+        },
+        {
+          "tick": 135,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 6,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -44.639999999999986
+          }
+        },
+        {
+          "tick": 140,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 11,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -45.839999999999996
+          }
+        },
+        {
+          "tick": 145,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 16,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -47.040000000000006
+          }
+        },
+        {
+          "tick": 150,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 21,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -48.240000000000016
+          }
+        },
+        {
+          "tick": 155,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -6.4
+            },
+            "stamina": 23.8,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -49.520000000000024
+          }
+        },
+        {
+          "tick": 160,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 17.800000000000004,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -51.32000000000002
+          }
+        },
+        {
+          "tick": 165,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 11.800000000000008,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -53.12000000000002
+          }
+        },
+        {
+          "tick": 170,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 5.80000000000001,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -54.920000000000016
+          }
+        },
+        {
+          "tick": 175,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 0,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -56.72000000000001
+          }
+        },
+        {
+          "tick": 180,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 5,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -57.96000000000002
+          }
+        },
+        {
+          "tick": 185,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 10,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -59.16000000000003
+          }
+        },
+        {
+          "tick": 190,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 15,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -60.36000000000004
+          }
+        },
+        {
+          "tick": 195,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 20,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -61.56000000000005
+          }
+        },
+        {
+          "tick": 200,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 25,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -62.76000000000006
+          }
+        },
+        {
+          "tick": 205,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 19.000000000000004,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -64.52000000000007
+          }
+        },
+        {
+          "tick": 210,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 13.000000000000007,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -66.32000000000006
+          }
+        },
+        {
+          "tick": 215,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 7.00000000000001,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -68.12000000000006
+          }
+        },
+        {
+          "tick": 220,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 1.0000000000000089,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -69.92000000000006
+          }
+        },
+        {
+          "tick": 225,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 4,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -71.28000000000004
+          }
+        },
+        {
+          "tick": 230,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 9,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -72.48000000000002
+          }
+        },
+        {
+          "tick": 235,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 14,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -73.67999999999999
+          }
+        },
+        {
+          "tick": 240,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 19,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -74.87999999999997
+          }
+        },
+        {
+          "tick": 245,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 24,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -76.07999999999994
+          }
+        },
+        {
+          "tick": 250,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 20.200000000000003,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -77.71999999999993
+          }
+        },
+        {
+          "tick": 255,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 14.200000000000006,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -79.51999999999992
+          }
+        },
+        {
+          "tick": 260,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 8.20000000000001,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -81.31999999999992
+          }
+        },
+        {
+          "tick": 265,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 2.200000000000009,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -83.11999999999992
+          }
+        },
+        {
+          "tick": 270,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 3,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -84.59999999999991
+          }
+        },
+        {
+          "tick": 275,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 8,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -85.79999999999988
+          }
+        },
+        {
+          "tick": 280,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 13,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -86.99999999999986
+          }
+        },
+        {
+          "tick": 285,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 18,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -88.19999999999983
+          }
+        },
+        {
+          "tick": 290,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 23,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -89.3999999999998
+          }
+        },
+        {
+          "tick": 295,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 21.400000000000002,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -90.91999999999979
+          }
+        },
+        {
+          "tick": 300,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 15.400000000000006,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -92.71999999999979
+          }
+        },
+        {
+          "tick": 305,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 9.40000000000001,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -94.51999999999978
+          }
+        },
+        {
+          "tick": 310,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 3.4000000000000092,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -96.31999999999978
+          }
+        },
+        {
+          "tick": 315,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 2,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -97.91999999999977
+          }
+        },
+        {
+          "tick": 320,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 7,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -99.11999999999975
+          }
+        },
+        {
+          "tick": 325,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 12,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -100.31999999999972
+          }
+        },
+        {
+          "tick": 330,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 17,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -101.5199999999997
+          }
+        },
+        {
+          "tick": 335,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 22,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -102.71999999999967
+          }
+        },
+        {
+          "tick": 340,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 22.6,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -104.11999999999965
+          }
+        },
+        {
+          "tick": 345,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 16.600000000000005,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -105.91999999999965
+          }
+        },
+        {
+          "tick": 350,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 10.600000000000009,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -107.71999999999964
+          }
+        },
+        {
+          "tick": 355,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 4.600000000000009,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -109.51999999999964
+          }
+        },
+        {
+          "tick": 360,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -5.6
+            },
+            "stamina": 1,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -111.23999999999964
+          }
+        },
+        {
+          "tick": 365,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 6,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -112.43999999999961
+          }
+        },
+        {
+          "tick": 370,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 11,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -113.63999999999959
+          }
+        },
+        {
+          "tick": 375,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 16,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -114.83999999999956
+          }
+        },
+        {
+          "tick": 380,
+          "state": {
+            "mode": "run",
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            },
+            "stamina": 21,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": true
+          },
+          "position": {
+            "x": 0,
+            "z": -116.03999999999954
+          }
+        },
+        {
+          "tick": 385,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -6.4
+            },
+            "stamina": 23.8,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -117.31999999999951
+          }
+        },
+        {
+          "tick": 390,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 17.800000000000004,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -119.11999999999951
+          }
+        },
+        {
+          "tick": 395,
+          "state": {
+            "mode": "tactical",
+            "velocity": {
+              "x": 0,
+              "z": -7.199999999999999
+            },
+            "stamina": 11.800000000000008,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -120.9199999999995
+          }
+        },
+        {
+          "tick": 400,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": -5.199999999999999
+            },
+            "stamina": 8.00000000000001,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -122.61999999999951
+          }
+        },
+        {
+          "tick": 405,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 13.00000000000001,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -122.8399999999995
+          }
+        },
+        {
+          "tick": 410,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 18.00000000000001,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -122.8399999999995
+          }
+        },
+        {
+          "tick": 415,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 23.00000000000001,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -122.8399999999995
+          }
+        },
+        {
+          "tick": 419,
+          "state": {
+            "mode": "idle",
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "stamina": 27.00000000000001,
+            "remaining": 0,
+            "dodge_cooldown": 0,
+            "slide_cooldown": 0,
+            "crouch_held": false,
+            "exhausted": false
+          },
+          "position": {
+            "x": 0,
+            "z": -122.8399999999995
+          }
+        }
+      ]
+    }
+  ]
+}

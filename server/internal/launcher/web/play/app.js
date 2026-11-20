@@ -309,8 +309,8 @@ setInterval(()=>{
   const {x,z}=keyboardDirection(keys);
   const blocked=document.hidden||!document.hasFocus()||panelKind||!$('result').hidden||isTextInput(document.activeElement);
   const move=blocked?{x:0,z:0}:controls.movement(x,z);
-  const input=model.input(renderer.movement(move.x,move.z),!blocked&&jumpQueued);
-  if(input){jumpQueued=false;sendInput(input);}
+  const input=model.input(renderer.movement(move.x,move.z),!blocked&&jumpQueued,blocked?null:shooter?.movementIntent());
+  if(input){jumpQueued=false;if(shooter)shooter.dodgeQueued=null;sendInput(input);}
 },50);
 setInterval(()=>{
   if(!model||!tokens||socket?.readyState!==WebSocket.OPEN)return;

@@ -41,3 +41,9 @@ button{border-radius:3px;background:#242d26}.primary{color:#1b211a}.primary:hove
   .shooter-touch #touch-aim{bottom:185px;width:44px;height:44px}
   .touch-actions #touch-jump{bottom:124px;width:44px;height:44px}.touch-actions #touch-action{bottom:65px;width:44px;height:44px}
 }
+/* Tactical actions occupy separate touch contacts, clear of fire/aim/reload. */
+.shooter-touch #touch-dodge-left{right:calc(var(--touch-right) + 225px);bottom:155px;width:52px;height:46px;border-radius:8px;font-size:10px}
+.shooter-touch #touch-dodge-right{right:calc(var(--touch-right) + 225px);bottom:100px;width:52px;height:46px;border-radius:8px;font-size:10px}
+.shooter-touch #touch-tactical{left:calc(var(--touch-left) + 90px);bottom:156px;width:52px;height:46px;border-radius:8px;font-size:11px}
+#movement-status{position:absolute;left:16px;bottom:8px;color:#cad5d0;font-size:10px;letter-spacing:.6px;pointer-events:none}
+@media(orientation:portrait){.shooter-touch #touch-dodge-left{left:var(--touch-left);right:auto;bottom:260px}.shooter-touch #touch-dodge-right{left:calc(var(--touch-left) + 65px);right:auto;bottom:260px}.shooter-touch #touch-tactical{bottom:185px}}

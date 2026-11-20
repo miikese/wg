@@ -1,0 +1,262 @@
+package locomotion
+
+import (
+	"fmt"
+	"math"
+)
+
+// Vector is a horizontal value, independent of transport and collision packages.
+type Vector struct {
+	X float64 `json:"x"`
+	Z float64 `json:"z"`
+}
+
+// Intent requests a stance and optionally one camera-relative, client-transformed dodge.
+// No position, speed, stamina or duration is accepted from clients.
+type Intent struct {
+	Stance string  `json:"stance"`
+	Aim    bool    `json:"aim,omitempty"`
+	Dodge  *Vector `json:"dodge,omitempty"`
+}
+
+// Valid rejects unknown stances and invalid dodge directions.
+func (i Intent) Valid() bool {
+	switch i.Stance {
+	case "run", "walk", "sprint", "tactical", "crouch":
+	default:
+		return false
+	}
+	return i.Dodge == nil || finiteVector(*i.Dodge) && math.Abs(i.Dodge.X) <= 1 && math.Abs(i.Dodge.Z) <= 1 && math.Hypot(i.Dodge.X, i.Dodge.Z) >= .1
+}
+
+// CopyIntent prevents command callers or published frames from sharing mutable pointers.
+func CopyIntent(i *Intent) *Intent {
+	if i == nil {
+		return nil
+	}
+	value := *i
+	if i.Dodge != nil {
+		direction := *i.Dodge
+		value.Dodge = &direction
+	}
+	return &value
+}
+
+// MergeIntent retains the first unconsumed dodge when later held-input packets
+// arrive before the next simulation tick. Only one action can be queued per tick.
+func MergeIntent(previous, latest *Intent) *Intent {
+	value := CopyIntent(latest)
+	if value != nil && previous != nil && previous.Dodge != nil {
+		direction := *previous.Dodge
+		value.Dodge = &direction
+	}
+	return value
+}
+
+// TacticalConfig is authored content. Speeds are relative to the zone's legacy speed.
+type TacticalConfig struct {
+	Run           float64 `json:"run"`
+	Walk          float64 `json:"walk"`
+	Sprint        float64 `json:"sprint"`
+	Tactical      float64 `json:"tactical"`
+	Crouch        float64 `json:"crouch"`
+	Aim           float64 `json:"aim"`
+	Acceleration  float64 `json:"acceleration"`
+	Braking       float64 `json:"braking"`
+	AirControl    float64 `json:"air_control"`
+	DodgeSpeed    float64 `json:"dodge_speed"`
+	DodgeDuration float64 `json:"dodge_duration"`
+	DodgeCooldown float64 `json:"dodge_cooldown"`
+	DodgeCost     float64 `json:"dodge_cost"`
+	SlideSpeed    float64 `json:"slide_speed"`
+	SlideDuration float64 `json:"slide_duration"`
+	SlideFriction float64 `json:"slide_friction"`
+	SlideCooldown float64 `json:"slide_cooldown"`
+	SlideCost     float64 `json:"slide_cost"`
+	Stamina       float64 `json:"stamina"`
+	Recovery      float64 `json:"recovery"`
+	SprintDrain   float64 `json:"sprint_drain"`
+	TacticalDrain float64 `json:"tactical_drain"`
+}
+
+// Validate rejects unsafe or non-finite authored tuning.
+func (c *TacticalConfig) Validate() error {
+	if c == nil {
+		return nil // Existing zones/callers retain their legacy movement contract.
+	}
+	for _, v := range []float64{c.Run, c.Walk, c.Sprint, c.Tactical, c.Crouch, c.Aim, c.Acceleration, c.Braking, c.AirControl, c.DodgeSpeed, c.DodgeDuration, c.DodgeCooldown, c.DodgeCost, c.SlideSpeed, c.SlideDuration, c.SlideFriction, c.SlideCooldown, c.SlideCost, c.Stamina, c.Recovery, c.SprintDrain, c.TacticalDrain} {
+		if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 || v > 200 {
+			return fmt.Errorf("invalid tactical movement value")
+		}
+	}
+	if c.Walk > c.Run || c.Crouch > c.Run || c.Aim > c.Run || c.Run > c.Sprint || c.Sprint > c.Tactical || c.Tactical > 1.5 || c.AirControl > 1 || c.DodgeSpeed > 3 || c.SlideSpeed > 3 || c.DodgeDuration > .6 || c.SlideDuration > 1.2 || c.DodgeCooldown < c.DodgeDuration || c.SlideCooldown < c.SlideDuration || c.DodgeCost > c.Stamina || c.SlideCost > c.Stamina {
+		return fmt.Errorf("unsafe tactical movement configuration")
+	}
+	return nil
+}
+
+// State is server-owned, copyable and sufficient for prediction/reconciliation.
+type State struct {
+	Mode          string  `json:"mode"`
+	Velocity      Vector  `json:"velocity"`
+	Stamina       float64 `json:"stamina"`
+	Remaining     float64 `json:"remaining"`
+	DodgeCooldown float64 `json:"dodge_cooldown"`
+	SlideCooldown float64 `json:"slide_cooldown"`
+	CrouchHeld    bool    `json:"crouch_held"`
+	Exhausted     bool    `json:"exhausted"`
+}
+
+// NewState starts a stationary player with full authored stamina.
+func NewState(c *TacticalConfig) State {
+	s := State{Mode: "idle"}
+	if c != nil {
+		s.Stamina = c.Stamina
+	}
+	return s
+}
+
+func finiteVector(v Vector) bool {
+	return !math.IsNaN(v.X) && !math.IsNaN(v.Z) && !math.IsInf(v.X, 0) && !math.IsInf(v.Z, 0)
+}
+
+func normalized(v Vector) Vector {
+	if n := math.Hypot(v.X, v.Z); n > 1 {
+		v.X /= n
+		v.Z /= n
+	}
+	return v
+}
+
+func approach(v, target Vector, amount float64) Vector {
+	d := Vector{X: target.X - v.X, Z: target.Z - v.Z}
+	if n := math.Hypot(d.X, d.Z); n > amount {
+		d.X *= amount / n
+		d.Z *= amount / n
+	}
+	return Vector{X: v.X + d.X, Z: v.Z + d.Z}
+}
+
+// Advance runs once per fixed simulation step, never once per received message.
+// lease=false cancels momentum immediately on disconnect/focus/input expiry.
+// Collision remains the world's responsibility; returned velocity is not a position.
+func (c *TacticalConfig) Advance(s State, move Vector, request *Intent, speed, dt float64, grounded, lease bool) State {
+	if c == nil {
+		if !lease {
+			move = Vector{}
+		}
+		return State{Mode: "run", Velocity: Vector{X: normalized(move).X * speed, Z: normalized(move).Z * speed}}
+	}
+	if s.Mode == "" {
+		s = NewState(c)
+	}
+	s.DodgeCooldown = max(0, s.DodgeCooldown-dt)
+	s.SlideCooldown = max(0, s.SlideCooldown-dt)
+	if !lease {
+		s.Velocity, s.Remaining, s.Mode, s.CrouchHeld = Vector{}, 0, "idle", false
+		s.Stamina = min(c.Stamina, s.Stamina+c.Recovery*dt)
+		return s
+	}
+	move = normalized(move)
+	intent := Intent{Stance: "legacy"}
+	if request != nil {
+		intent = *request
+	}
+	crouch := intent.Stance == "crouch"
+	if s.Exhausted && (intent.Stance != "sprint" && intent.Stance != "tactical" && !(request == nil && math.Hypot(move.X, move.Z) > c.Run) || s.Stamina >= c.Stamina*.25) {
+		s.Exhausted = false
+	}
+	if !grounded && (s.Mode == "slide" || s.Mode == "dodge") {
+		s.Remaining = 0
+	}
+	if s.Remaining <= 1e-9 {
+		switch {
+		case request != nil && intent.Dodge != nil && grounded && s.DodgeCooldown <= 1e-9 && s.Stamina >= c.DodgeCost:
+			d := *intent.Dodge
+			n := math.Hypot(d.X, d.Z)
+			s.Velocity = Vector{X: d.X / n * speed * c.DodgeSpeed, Z: d.Z / n * speed * c.DodgeSpeed}
+			s.Mode, s.Remaining, s.DodgeCooldown = "dodge", c.DodgeDuration, c.DodgeCooldown
+			s.Stamina -= c.DodgeCost
+		case crouch && !s.CrouchHeld && grounded && !intent.Aim && (s.Mode == "sprint" || s.Mode == "tactical") && math.Hypot(s.Velocity.X, s.Velocity.Z) >= speed*c.Run && s.SlideCooldown <= 1e-9 && s.Stamina >= c.SlideCost:
+			n := math.Hypot(s.Velocity.X, s.Velocity.Z)
+			s.Velocity.X *= speed * c.SlideSpeed / n
+			s.Velocity.Z *= speed * c.SlideSpeed / n
+			s.Mode, s.Remaining, s.SlideCooldown = "slide", c.SlideDuration, c.SlideCooldown
+			s.Stamina -= c.SlideCost
+		default:
+			s.Mode = intent.Stance
+			scale := 1.0 // Absent tactical intent preserves old input strengths/speed.
+			if request == nil {
+				s.Mode = "run"
+				if n := math.Hypot(move.X, move.Z); n > c.Run {
+					if grounded && !s.Exhausted && s.Stamina > 0 {
+						s.Mode = "sprint"
+					} else {
+						scale = c.Run / n
+					}
+				}
+			}
+			switch intent.Stance {
+			case "walk":
+				scale = c.Walk
+			case "run":
+				scale = c.Run
+			case "crouch":
+				scale = c.Crouch
+			case "sprint", "tactical":
+				scale = c.Run
+				if !s.Exhausted && s.Stamina > 0 && grounded && !intent.Aim && math.Hypot(move.X, move.Z) > .1 {
+					scale = c.Sprint
+					if intent.Stance == "tactical" {
+						scale = c.Tactical
+					}
+				} else {
+					s.Mode = "run"
+				}
+			}
+			if intent.Aim {
+				scale = min(scale, c.Aim)
+				if !crouch {
+					s.Mode = "aim"
+				}
+			}
+			target := Vector{X: move.X * speed * scale, Z: move.Z * speed * scale}
+			if math.Hypot(move.X, move.Z) < .001 {
+				s.Mode = "idle"
+				if crouch {
+					s.Mode = "crouch"
+				}
+			}
+			amount := c.Acceleration
+			if target == (Vector{}) {
+				amount = c.Braking
+			}
+			if !grounded {
+				amount *= c.AirControl
+			}
+			if request == nil {
+				s.Velocity = target // Backward compatibility for existing bots/clients.
+			} else {
+				s.Velocity = approach(s.Velocity, target, amount*dt)
+			}
+		}
+	}
+	s.CrouchHeld = crouch
+	switch {
+	case s.Remaining > 1e-9:
+		s.Remaining = max(0, s.Remaining-dt)
+		if s.Mode == "slide" {
+			s.Velocity = approach(s.Velocity, Vector{}, c.SlideFriction*dt)
+		}
+	case s.Mode == "sprint" || s.Mode == "tactical":
+		drain := c.SprintDrain
+		if s.Mode == "tactical" {
+			drain = c.TacticalDrain
+		}
+		s.Stamina = max(0, s.Stamina-drain*dt)
+		s.Exhausted = s.Stamina == 0
+	default:
+		s.Stamina = min(c.Stamina, s.Stamina+c.Recovery*dt)
+	}
+	return s
+}

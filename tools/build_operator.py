@@ -218,6 +218,7 @@ for name,values,duration in [('jump',[0,-.25,-.35,-.15,0],.65),('land',[-.2,-.35
         poses += [(limbs[0][1],0,values),(limbs[1][3],0,[-v for v in values]),(limbs[0][2],0,[.3]*5)]
     if name=='sit':poses=[(limbs[i][j],0,[1.35 if j==4 else -1.35]*5) for i in range(2) for j in [4,5]]
     clip(name,duration,poses)
+clip('dodge',.35,[(hip,0,[0,.18,.22,.12,0]),(chest,2,[0,-.15,-.1,.05,0])]+[(joint,0,values) for side,arm,elbow,hand,thigh,calf,foot in limbs for joint,values in [(thigh,[0,.8,.4,-.25,0]),(calf,[0,-1.1,-.6,-.2,0]),(arm,[.3,.6,.5,.3,.3])]])
 asset={'asset':{'version':'2.0','generator':'Project Mission original Outrider contour/skin pipeline'},'scene':0,'scenes':[{'nodes':[root,mesh_node]}],'nodes':nodes,'meshes':[{'name':'Outrider','primitives':primitives}],'skins':[{'name':'Outrider anatomical rig','joints':joints,'skeleton':root,'inverseBindMatrices':ibm}],'materials':materials,'textures':[{'source':0,'sampler':0}],'samplers':[{'magFilter':9729,'minFilter':9987,'wrapS':10497,'wrapT':10497}],'images':[{'bufferView':image_view,'mimeType':'image/png'}],'animations':animations,'bufferViews':views,'accessors':accessors,'buffers':[{'byteLength':len(blob)}]}
 raw=json.dumps(asset,separators=(',',':')).encode()
 while len(raw)%4:raw+=b' '

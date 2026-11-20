@@ -24,24 +24,25 @@ type Bounds struct {
 
 // ZoneConfig defines a zone entirely through content.
 type ZoneConfig struct {
-	Training          *combat.Config        `json:"training,omitempty"`
-	Jump              locomotion.JumpConfig `json:"jump,omitempty"`
-	BuildingIDs       []string              `json:"building_ids,omitempty"`
-	Buildings         []Building            `json:"buildings,omitempty"`
-	Colliders         []Collider            `json:"colliders,omitempty"`
-	Roads             []Road                `json:"roads,omitempty"`
-	InteractionPoints []houses.Point        `json:"interaction_points,omitempty"`
-	PlayerRadius      float64               `json:"player_radius,omitempty"`
-	CollisionCellSize float64               `json:"collision_cell_size,omitempty"`
-	ClothingStores    []houses.Point        `json:"clothing_stores,omitempty"`
-	ID                string                `json:"id"`
-	Bounds            Bounds                `json:"bounds"`
-	Spawn             protocol.Vector       `json:"spawn"`
-	Speed             float64               `json:"speed"`
-	CellSize          float64               `json:"cell_size"`
-	InterestRadius    float64               `json:"interest_radius"`
-	SnapshotHz        int                   `json:"snapshot_hz"`
-	MaxPlayers        int                   `json:"max_players"`
+	Movement          *locomotion.TacticalConfig `json:"movement,omitempty"`
+	Training          *combat.Config             `json:"training,omitempty"`
+	Jump              locomotion.JumpConfig      `json:"jump,omitempty"`
+	BuildingIDs       []string                   `json:"building_ids,omitempty"`
+	Buildings         []Building                 `json:"buildings,omitempty"`
+	Colliders         []Collider                 `json:"colliders,omitempty"`
+	Roads             []Road                     `json:"roads,omitempty"`
+	InteractionPoints []houses.Point             `json:"interaction_points,omitempty"`
+	PlayerRadius      float64                    `json:"player_radius,omitempty"`
+	CollisionCellSize float64                    `json:"collision_cell_size,omitempty"`
+	ClothingStores    []houses.Point             `json:"clothing_stores,omitempty"`
+	ID                string                     `json:"id"`
+	Bounds            Bounds                     `json:"bounds"`
+	Spawn             protocol.Vector            `json:"spawn"`
+	Speed             float64                    `json:"speed"`
+	CellSize          float64                    `json:"cell_size"`
+	InterestRadius    float64                    `json:"interest_radius"`
+	SnapshotHz        int                        `json:"snapshot_hz"`
+	MaxPlayers        int                        `json:"max_players"`
 }
 
 // ClockConfig gives ordered fractions for time-of-day transitions.
@@ -88,6 +89,9 @@ func (c Content) Validate() error {
 	seen := make(map[string]bool)
 	for _, z := range c.Zones {
 		if err := z.Training.Validate(); err != nil {
+			return fmt.Errorf("zone %q: %w", z.ID, err)
+		}
+		if err := z.Movement.Validate(); err != nil {
 			return fmt.Errorf("zone %q: %w", z.ID, err)
 		}
 		if err := z.Jump.Validate(); err != nil {
