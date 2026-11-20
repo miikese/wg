@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/project-mission/project-mission/server/internal/combat"
 	"github.com/project-mission/project-mission/server/internal/houses"
 	"github.com/project-mission/project-mission/server/internal/protocol"
 )
@@ -49,6 +50,7 @@ type Subscription struct {
 func (s *Subscription) Messages() <-chan protocol.ServerMessage { return s.messages }
 
 type player struct {
+	training    *combat.Session
 	jumpHeld    bool
 	seatID      string
 	entity      protocol.Entity
@@ -73,6 +75,7 @@ type result struct {
 	err      error
 }
 type command struct {
+	combat            combat.Intent
 	jump              bool
 	ctx               context.Context
 	homeID, targetID  string
@@ -278,6 +281,8 @@ func (w *World) apply(cmd command, now time.Time) result {
 			p.entity.Appearance, p.entity.AppearanceVersion = &appearance, cmd.appearanceVersion
 		}
 		return result{}
+	case "combat":
+		return w.applyCombat(cmd, now)
 	case "input":
 		if cmd.sub == nil || w.active[cmd.sub.character] != cmd.sub {
 			return result{err: ErrClosed}

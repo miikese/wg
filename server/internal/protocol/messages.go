@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 
+	"github.com/project-mission/project-mission/server/internal/combat"
 	"github.com/project-mission/project-mission/server/internal/locomotion"
 	"github.com/project-mission/project-mission/server/internal/social"
 	"github.com/project-mission/project-mission/server/internal/strictjson"
@@ -29,6 +30,7 @@ func (v Vector) ValidDirection() bool {
 
 // ClientMessage accepts only inputs; identity and positions are never supplied.
 type ClientMessage struct {
+	Combat      *combat.Intent  `json:"combat,omitempty"`
 	Jump        *bool           `json:"jump,omitempty"`
 	Social      json.RawMessage `json:"social,omitempty"`
 	RunID       string          `json:"run_id,omitempty"`
@@ -72,6 +74,23 @@ func DecodeClient(data []byte) (ClientMessage, error) {
 	}
 	expected := 0
 	switch m.Type {
+	case "combat":
+		expected = 3
+		if m.Combat == nil || !m.Combat.Valid() {
+			return m, errors.New("invalid combat intent")
+		}
+		var actionFields map[string]json.RawMessage
+		if err := json.Unmarshal(fields["combat"], &actionFields); err != nil {
+			return m, err
+		}
+		for key, value := range actionFields {
+			if bytes.Equal(value, []byte("null")) {
+				return m, errors.New("null combat field")
+			}
+			if key != "action" && !(m.Combat.Action == "fire" && (key == "yaw" || key == "pitch")) && !(m.Combat.Action == "switch" && key == "weapon") {
+				return m, errors.New("unexpected combat field")
+			}
+		}
 	case "social":
 		expected = 3
 		if _, err := social.DecodeCommand(m.Social); err != nil {
@@ -310,6 +329,7 @@ type HouseState struct {
 
 // ServerMessage carries initial snapshots, tick deltas, clock updates, and errors.
 type ServerMessage struct {
+	Combat       *combat.State      `json:"combat,omitempty"`
 	SelfFlight   *locomotion.Flight `json:"self_flight,omitempty"`
 	Social       json.RawMessage    `json:"social,omitempty"`
 	Chat         json.RawMessage    `json:"chat,omitempty"`

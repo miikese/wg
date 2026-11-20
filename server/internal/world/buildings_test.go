@@ -13,8 +13,8 @@ import (
 func TestBuildingContentAndDoorPassage(t *testing.T) {
 	c := testContent(t)
 	z := c.Zones[0]
-	if len(z.Buildings) != 5 {
-		t.Fatal("expected five shared rooms")
+	if len(z.Buildings) != 6 {
+		t.Fatal("expected original five rooms and the Outrider depot")
 	}
 	for _, b := range z.Buildings {
 		t.Run(b.ID, func(t *testing.T) {

@@ -683,3 +683,36 @@ create new elevated walkable surfaces. Jumping releases an occupied seat; seatin
 requires being grounded. World/house transfers and fresh joins reset flight.
 Mission lobby, briefing, terminal and downed states reject jump input through the
 same movement admission checks as walking. Jumping grants no inventory or reward.
+
+## Outrider practice weapons (additive version 1)
+
+Practice combat is available to an authenticated, joined, standing character in
+a public zone with `training` content. It is disabled inside private homes and
+mission instances. Existing movement and mission frames retain their contract.
+
+```json
+{"version":1,"type":"combat","combat":{"action":"fire","yaw":0,"pitch":0}}
+{"version":1,"type":"combat","combat":{"action":"reload"}}
+{"version":1,"type":"combat","combat":{"action":"switch","weapon":"p9"}}
+```
+
+`yaw` and `pitch` are radians: yaw zero points toward negative Z; positive pitch
+points upward. Finite yaw is bounded to ±2π and pitch to ±π/2. Fire may omit zero
+angles. Reload accepts only `action`; switch requires an authored weapon ID.
+Unknown fields, null fields, duplicate JSON keys and client positions, damage,
+ammunition, hits or rewards are rejected. Fire has no sequence field: cadence
+and ammunition are checked on the world owner against server time.
+
+```json
+{"version":1,"type":"combat","tick":0,"last_seq":0,"combat":{"weapon":"ar4","ammo":29,"shots":1,"score":25,"hit":"bravo","reload_ms":0}}
+```
+
+Only the acting connection receives this ephemeral state. The server uses its
+player position and jump height as the muzzle origin, intersects the nearest
+authored target, and tests the ray against authoritative horizontal collision
+parts, including rotated boxes, round objects and door gaps. A fire request does
+not claim a target or hit. Blocked/cooldown/empty-magazine requests return state
+without shooting. Reload refills the selected magazine only after its server
+deadline, observed on the next action. Switching has a 300 ms delay and cannot
+bypass a reload. Score is practice-only; it awards no XP, coins, items or mission
+progress. Sessions are per zone membership and reset on reconnect/transfer.

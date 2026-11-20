@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/project-mission/project-mission/server/internal/combat"
 	"github.com/project-mission/project-mission/server/internal/houses"
 	"github.com/project-mission/project-mission/server/internal/locomotion"
 	"github.com/project-mission/project-mission/server/internal/protocol"
@@ -23,6 +24,7 @@ type Bounds struct {
 
 // ZoneConfig defines a zone entirely through content.
 type ZoneConfig struct {
+	Training          *combat.Config        `json:"training,omitempty"`
 	Jump              locomotion.JumpConfig `json:"jump,omitempty"`
 	BuildingIDs       []string              `json:"building_ids,omitempty"`
 	Buildings         []Building            `json:"buildings,omitempty"`
@@ -85,6 +87,9 @@ func (c Content) Validate() error {
 	}
 	seen := make(map[string]bool)
 	for _, z := range c.Zones {
+		if err := z.Training.Validate(); err != nil {
+			return fmt.Errorf("zone %q: %w", z.ID, err)
+		}
 		if err := z.Jump.Validate(); err != nil {
 			return fmt.Errorf("zone %q: %w", z.ID, err)
 		}

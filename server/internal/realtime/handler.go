@@ -495,6 +495,16 @@ func (h *Handler) session(ctx context.Context, conn *websocket.Conn, playerID st
 			case "list_inventory", "equip", "unequip", "save_preset", "load_preset":
 				m := h.wardrobeRequest(ctx, playerID, sub, in.message)
 				response = &m
+			case "combat":
+				if sub == nil || mission != nil {
+					m := errorMessage("range_unavailable", "Practice weapons are available in town only.")
+					response = &m
+					break
+				}
+				if err := h.world.Combat(ctx, sub, *in.message.Combat); err != nil {
+					m := worldError(err)
+					response = &m
+				}
 			case "input":
 				if mission != nil {
 					if err := mission.Input(ctx, *in.message.Move, *in.message.Seq, in.message.Jump != nil && *in.message.Jump); err != nil {

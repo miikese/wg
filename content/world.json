@@ -17,7 +17,10 @@
         "z": 0
       },
       "speed": 6,
-      "jump": {"speed": 6, "gravity": 20},
+      "jump": {
+        "speed": 6,
+        "gravity": 20
+      },
       "cell_size": 32,
       "interest_radius": 64,
       "max_players": 256,
@@ -555,8 +558,80 @@
         "missions_hub",
         "cafe",
         "apartments_west",
-        "apartments_southwest"
-      ]
+        "apartments_southwest",
+        "range_depot"
+      ],
+      "training": {
+        "weapons": [
+          {
+            "id": "ar4",
+            "name": "AR-4 OUTRIDER",
+            "class": "rifle",
+            "magazine": 30,
+            "interval_ms": 110,
+            "reload_ms": 1800,
+            "damage": 25,
+            "range": 100,
+            "recoil": 0.65
+          },
+          {
+            "id": "p9",
+            "name": "P-9 SIDEARM",
+            "class": "pistol",
+            "magazine": 12,
+            "interval_ms": 220,
+            "reload_ms": 1100,
+            "damage": 20,
+            "range": 45,
+            "recoil": 0.45
+          },
+          {
+            "id": "sg8",
+            "name": "SG-8 BREACHER",
+            "class": "shotgun",
+            "magazine": 6,
+            "interval_ms": 700,
+            "reload_ms": 2600,
+            "damage": 70,
+            "range": 22,
+            "recoil": 2.3
+          },
+          {
+            "id": "sr7",
+            "name": "SR-7 SENTINEL",
+            "class": "sniper",
+            "magazine": 5,
+            "interval_ms": 1000,
+            "reload_ms": 2800,
+            "damage": 100,
+            "range": 160,
+            "recoil": 1.8
+          }
+        ],
+        "targets": [
+          {
+            "id": "alpha",
+            "x": -2,
+            "y": 1.5,
+            "z": -18,
+            "radius": 0.42
+          },
+          {
+            "id": "bravo",
+            "x": 0,
+            "y": 1.5,
+            "z": -26,
+            "radius": 0.42
+          },
+          {
+            "id": "charlie",
+            "x": 2,
+            "y": 1.5,
+            "z": -34,
+            "radius": 0.42
+          }
+        ]
+      }
     }
   ],
   "clock": {
