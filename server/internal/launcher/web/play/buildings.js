@@ -29,6 +29,17 @@ export class BuildingRooms {
       if(o!==b.door)glass.push({position:[point.x,o.position.y,point.z],size:horizontal?[o.size.width,o.size.height,.025]:[.025,o.size.height,o.size.width]});
     }
     this.batch(group,trim,this.material('dcc8a0',b.interior_light_color),'opening_frames');
+    if(b.id==='range_depot'){
+      const ribs=[];
+      for(const side of ['front','back','left','right'])for(const panel of wallPanels(b,side)){
+        for(let along=panel.along-panel.width/2+.25;along<panel.along+panel.width/2;along+=.45){const point=wallPoint(b,side,along,.02);const horizontal=side==='front'||side==='back';ribs.push({position:[point.x,panel.y,point.z],size:horizontal?[.035,panel.height,.045]:[.045,panel.height,.035]});}
+      }
+      this.batch(group,ribs,this.material('535b4c',b.interior_light_color),'corrugated_siding');
+      const door=wallPoint(b,b.door.side,b.door.position.along,.7);
+      this.box(group,[door.x,3.2,door.z],[b.door.size.width+1.3,.12,1.5],this.material('414c44',b.interior_light_color));
+      const vents=[];for(let n=0;n<12;n++)vents.push({position:[-3+n*.05,b.height+.25,0],size:[.023,.42,1.1]});
+      this.batch(group,vents,this.material('74796b',b.interior_light_color),'roof_vent_fins');
+    }
     const glassMaterial=new THREE.MeshBasicMaterial({color:'#b4dce9',transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});this.materials.push(glassMaterial);this.batch(group,glass,glassMaterial,'window_glass');
     this.box(group,[0,-.025,0],[b.footprint.x,.1,b.footprint.z],this.material(b.floor_color,b.interior_light_color));
     const roof=this.box(group,[0,b.height+b.roof.thickness/2,0],[b.footprint.x+.15,b.roof.thickness,b.footprint.z+.15],this.material(b.roof.color,b.interior_light_color,true));roof.name='roof_and_ceiling';

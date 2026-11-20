@@ -1,0 +1,129 @@
+import {WeaponView} from './weapon-view.js';
+import * as THREE from './vendor/three.module.js';
+import {HeldActions} from './controls.js';
+import {bindPressAction} from './press-action.js';
+import {isTextInput} from './model.js';
+
+const $=id=>document.getElementById(id);
+export function movementScale(actions,config) {
+  return actions.held('crouch')?config.crouch:actions.held('aim')?config.aim:actions.held('sprint')?config.sprint:actions.held('walk')?config.walk:config.run;
+}
+export function safeSettings(raw={},mobile=false) {
+  const number=(key,min,max,fallback)=>Number.isFinite(Number(raw[key]))?Math.max(min,Math.min(max,Number(raw[key]))):fallback;
+  return {sensitivity:number('sensitivity',.2,3,1),fov:number('fov',55,100,75),invert:raw.invert===true,perspective:raw.perspective==='first'?'first':'third',quality:['low','medium','high'].includes(raw.quality)?raw.quality:mobile?'low':'medium',touchSize:number('touchSize',.7,1.4,1),touchLeft:number('touchLeft',0,20,3),touchRight:number('touchRight',0,20,3),frameLimit:[30,60,120].includes(Number(raw.frameLimit))?Number(raw.frameLimit):mobile?30:60};
+}
+
+export class Shooter {
+  constructor({renderer,model,controls,send,blocked,openSettings}) {
+    Object.assign(this,{renderer,model,controls,send,blocked});
+    this.actions=new HeldActions();this.controls.speedProvider=()=>movementScale(this.actions,this.model.content.hub.movement);this.events=new AbortController();this.state=null;this.shotAt=0;this.reloadUntil=0;this.hitUntil=0;this.nextRequest=0;this.effects=[];
+    let saved={};try{saved=JSON.parse(localStorage.getItem('mission.shooter.settings')||'{}');}catch{}
+    this.settings=safeSettings(saved,matchMedia('(pointer:coarse)').matches);this.applySettings(this.settings);
+    for(const action of ['fire','aim','sprint','crouch'])this.actions.bind($('touch-'+action),action);
+    bindPressAction($('touch-reload'),()=>this.command('reload'));
+    $('settings-button').onclick=openSettings;
+    $('capture-mouse').onclick=()=>renderer.canvas.requestPointerLock?.();
+    const options={signal:this.events.signal};
+    renderer.canvas.addEventListener('pointerdown',event=>{if(event.pointerType==='touch')return;this.actions.set(event.button===2?'aim':'fire','mouse',true);},options);
+    window.addEventListener('pointerup',event=>{if(event.pointerType==='touch')return;this.actions.set(event.button===2?'aim':'fire','mouse',false);},options);
+    const bindings={ShiftLeft:'sprint',ShiftRight:'sprint',ControlLeft:'crouch',ControlRight:'crouch',AltLeft:'walk',AltRight:'walk'};
+    document.addEventListener('keydown',event=>{
+      if(this.blocked()||isTextInput(document.activeElement))return;
+      const action=bindings[event.code];if(action){event.preventDefault();this.actions.set(action,event.code,true);}
+      if(event.repeat)return;
+      if(event.code==='KeyR'&&!model.mission){event.preventDefault();this.command('reload');}
+      if(/^Digit[1-4]$/.test(event.code))this.command('switch',this.weapons[Number(event.code.slice(-1))-1]?.id);
+      if(event.code==='KeyC'){this.settings.perspective=this.settings.perspective==='third'?'first':'third';this.applySettings(this.settings);}
+    },options);
+    document.addEventListener('keyup',event=>{if(bindings[event.code])this.actions.set(bindings[event.code],event.code,false);},options);
+    for(const event of ['blur'])window.addEventListener(event,()=>this.reset(),options);
+    document.addEventListener('visibilitychange',()=>this.reset(),options);
+    document.addEventListener('focusin',event=>{if(isTextInput(event.target))this.reset();},options);
+    this.weaponView=new WeaponView(renderer,model.content.hub.weapon_profiles);this.buildRange();this.command('switch',this.weapons[0]?.id);
+  }
+  get weapons(){return this.model.content.world.zones[0].training?.weapons||[];}
+  get weapon(){return this.weapons.find(w=>w.id===this.state?.weapon)||this.weapons[0];}
+  reset(){this.actions.reset();this.controls.speedScale=1;}
+  command(action,weapon){if(this.blocked()||this.model.mission||this.model.zoneID.startsWith('house:'))return;const combat={action};if(action==='switch'){if(!weapon)return;combat.weapon=weapon;}this.send('combat',{combat});}
+  receive(state,now=performance.now()) {
+    const previous=this.state;this.state=state;
+    this.reloadUntil=now+state.reload_ms;
+    if(previous&&state.shots>previous.shots){this.shotAt=now;this.renderer.recoilKick=(this.renderer.recoilKick||0)+this.weapon.recoil*.008;this.flash(now);this.sound();}
+    if(state.hit){this.hitUntil=now+180;const target=this.rangeTargets.get(state.hit);if(target)target.userData.hitUntil=now+180;}
+  }
+  update(now) {
+    const blocked=this.blocked()||!!this.model.mission||this.model.zoneID.startsWith('house:');this.renderer.canvas.dataset.combatBlocked=String(blocked);this.renderer.canvas.dataset.combatFire=String(this.actions.held('fire'));
+    if(blocked)this.reset();
+    // Controller triggers share the same actions without claiming touch pointers.
+    const pad=this.controls.pad.previous;
+    this.actions.set('fire','pad',!blocked&&!!pad?.has(7));this.actions.set('aim','pad',!blocked&&!!pad?.has(6));this.actions.set('sprint','pad',!blocked&&!!pad?.has(10));
+    const aiming=this.actions.held('aim');this.weaponView.update(this.weapon.class,this.settings.perspective==='first',aiming,now,this.shotAt);
+    this.controls.speedScale=blocked?1:movementScale(this.actions,this.model.content.hub.movement);
+    this.renderer.aiming=aiming;
+    this.renderer.operatorState={aim:aiming,fire:now-this.shotAt<140,reload:now<this.reloadUntil,crouch:this.actions.held('crouch'),sprint:this.actions.held('sprint')};
+    $('combat-hud').hidden=blocked;$('crosshair').hidden=blocked;$('crosshair').classList.toggle('aiming',aiming);$('crosshair').classList.toggle('hit',now<this.hitUntil);
+    $('weapon-name').textContent=this.weapon?.name||'OUTRIDER';$('weapon-class').textContent=this.weapon?.class?.toUpperCase()||'RIFLE';
+    $('ammo-count').textContent=String(this.state?.ammo??this.weapon?.magazine??0).padStart(2,'0');$('ammo-max').textContent='/ '+(this.weapon?.magazine??0);
+    $('combat-status').textContent=now<this.reloadUntil?'RELOADING · '+((this.reloadUntil-now)/1000).toFixed(1)+'s':this.actions.held('crouch')?'CROUCHED':this.actions.held('sprint')?'SPRINTING':aiming?'AIMING':'PRACTICE RANGE';
+    $('range-score').textContent=String(this.state?.score||0).padStart(4,'0');
+    this.range.visible=!this.model.mission&&!this.model.zoneID.startsWith('house:');
+    const camera=this.renderer.topDown?this.renderer.overhead:this.renderer.camera;
+    for(const target of this.rangeTargets.values()){
+      const point=target.position.clone();point.y+=2;point.project(camera);
+      target.userData.label.hidden=!this.range.visible||Math.abs(point.x)>1||Math.abs(point.y)>1||point.z>1;
+      target.userData.label.style.transform=`translate(${(point.x*.5+.5)*this.renderer.width}px,${(-point.y*.5+.5)*this.renderer.height}px) translate(-50%,-100%)`;
+    }
+    for(const target of this.rangeTargets.values())target.material.emissive.set(now<(target.userData.hitUntil||0)?'#edb65e':'#000000');
+    for(const effect of this.effects)effect.mesh.visible=now<effect.until;
+    this.renderer.canvas.dataset.combatShots=String(this.state?.shots||0);this.renderer.canvas.dataset.combatScore=String(this.state?.score||0);this.renderer.canvas.dataset.movementMode=$('combat-status').textContent;
+  }
+  input(now) {
+    const blocked=this.blocked()||!!this.model.mission||this.model.zoneID.startsWith('house:');
+    if(blocked){this.reset();return;}
+    let pads=[];try{pads=navigator.getGamepads?.()||[];}catch{}
+    const pad=[...pads].find(p=>p?.connected&&p.mapping==='standard');
+    this.actions.set('fire','pad',this.controls.pad.armed&&(pad?.buttons[7]?.value||0)>.5);
+    this.actions.set('aim','pad',this.controls.pad.armed&&(pad?.buttons[6]?.value||0)>.5);
+    if(!blocked&&this.actions.held('fire')&&now>=this.nextRequest&&now>=this.reloadUntil){
+      this.nextRequest=now+(this.weapon?.interval_ms||110);
+      const yaw=Math.atan2(Math.sin(this.renderer.yaw),Math.cos(this.renderer.yaw));
+      this.send('combat',{combat:{action:'fire',yaw,pitch:-this.renderer.pitch}});
+    }
+  }
+  applySettings(raw) {
+    this.settings=safeSettings(raw,matchMedia('(pointer:coarse)').matches);
+    this.renderer.shooterSettings=this.settings;this.renderer.setQuality(this.settings.quality);$('quality').value=this.settings.quality;
+    document.documentElement.style.setProperty('--touch-scale',this.settings.touchSize);
+    document.documentElement.style.setProperty('--touch-left',this.settings.touchLeft+'%');document.documentElement.style.setProperty('--touch-right',this.settings.touchRight+'%');
+    try{localStorage.setItem('mission.shooter.settings',JSON.stringify(this.settings));}catch{}
+  }
+  buildRange() {
+    this.range=new THREE.Group();this.range.name='Outrider practice range';this.renderer.root.add(this.range);this.rangeTargets=new Map();this.resources=[];
+    const silhouette=new THREE.Shape();silhouette.moveTo(-.27,0);for(const [x,y] of [[-.32,.5],[-.42,.9],[-.26,1.05],[-.14,1.14],[-.16,1.37],[-.10,1.48],[.10,1.48],[.16,1.37],[.14,1.14],[.26,1.05],[.42,.9],[.32,.5],[.27,0]])silhouette.lineTo(x,y);silhouette.closePath();
+    const geometry=new THREE.ExtrudeGeometry(silhouette,{depth:.035,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.008,bevelThickness:.008});this.resources.push(geometry);
+    const ring=new THREE.RingGeometry(.10,.115,24);const ringMat=new THREE.MeshBasicMaterial({color:'#d8bc78',side:THREE.DoubleSide});this.resources.push(ring,ringMat);
+    for(const [index,t] of (this.model.content.world.zones[0].training?.targets||[]).entries()){
+      const material=new THREE.MeshStandardMaterial({color:'#343e3b',metalness:.65,roughness:.67});this.resources.push(material);
+      const mesh=new THREE.Mesh(geometry,material);mesh.position.set(t.x,t.y-.78,t.z);mesh.castShadow=true;this.range.add(mesh);this.rangeTargets.set(t.id,mesh);
+      for(const r of [1,2,3]){const sight=new THREE.Mesh(ring,ringMat);sight.scale.setScalar(r);sight.position.set(0,.78,.045);mesh.add(sight);}
+      const label=document.createElement('span');label.textContent=`${String(index+1).padStart(2,'0')} / ${Math.abs(t.z)} M`;this.renderer.labels.append(label);mesh.userData.label=label;
+    }
+    const flashGeo=new THREE.SphereGeometry(.065,6,4),flashMat=new THREE.MeshBasicMaterial({color:'#ffe2a3'});this.resources.push(flashGeo,flashMat);
+    for(let i=0;i<12;i++){const mesh=new THREE.Mesh(flashGeo,flashMat);mesh.visible=false;this.renderer.root.add(mesh);this.effects.push({mesh,until:0});}
+  }
+  flash(now) {
+    const effect=this.effects.find(e=>e.until<now)||this.effects[0],p=this.model.position,yaw=this.renderer.yaw;
+    effect.mesh.position.set(p.x-Math.sin(yaw)*.6,1.5+(this.model.flight?.height||0),p.z-Math.cos(yaw)*.6);effect.mesh.scale.set(1,1,3);effect.until=now+65;
+    if(this.state?.hit){const target=this.rangeTargets.get(this.state.hit),spark=this.effects.find(e=>e.until<now);if(target&&spark){spark.mesh.position.copy(target.position);spark.mesh.position.y+=.78;spark.mesh.scale.setScalar(.7);spark.until=now+100;}}
+  }
+  sound() {
+    // Original short synthesized report: no external recording, bounded voices.
+    try{
+      this.audio??=new (window.AudioContext||window.webkitAudioContext)();if(this.audio.state!=='running'){this.audio.resume();return;}
+      const oscillator=this.audio.createOscillator(),gain=this.audio.createGain(),now=this.audio.currentTime;
+      oscillator.type='triangle';oscillator.frequency.setValueAtTime(this.weapon.class==='sniper'?90:160,now);oscillator.frequency.exponentialRampToValueAtTime(38,now+.09);
+      gain.gain.setValueAtTime(.12,now);gain.gain.exponentialRampToValueAtTime(.001,now+.12);oscillator.connect(gain);gain.connect(this.audio.destination);oscillator.start();oscillator.stop(now+.13);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
+    }catch{}
+  }
+  dispose(){this.weaponView.dispose();this.reset();this.controls.speedProvider=null;this.events.abort();this.actions.dispose();for(const target of this.rangeTargets.values())target.userData.label?.remove();this.range.removeFromParent();for(const e of this.effects)e.mesh.removeFromParent();for(const resource of this.resources)resource.dispose();this.audio?.close();}
+}

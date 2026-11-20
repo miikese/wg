@@ -7,6 +7,7 @@ const MissionBoard = preload("res://scripts/mission_board.gd")
 const MissionHUD = preload("res://scripts/mission_hud.gd")
 const SocialUI = preload("res://scripts/social_ui.gd")
 const ChatUI = preload("res://scripts/chat_ui.gd")
+const OperatorControls = preload("res://scripts/operator_controls.gd")
 const HomeUI = preload("res://scripts/home_ui.gd")
 
 var canvas: CanvasLayer
@@ -24,6 +25,13 @@ var hud: Label
 var wardrobe_ui
 var notice := ""
 var modal
+var operator_controls
+var movement_config: Dictionary = (
+	JSON.parse_string(FileAccess.get_file_as_string("res://data/client_hub.json")).movement
+)
+var combat_state: Dictionary = {}
+var combat_next := 0
+var combat_reload := 0
 var toolbar: HBoxContainer
 var chat_ui
 var mission_hud
@@ -32,6 +40,17 @@ var mission_hud
 func _ready() -> void:
 	canvas = CanvasLayer.new()
 	add_child(canvas)
+	operator_controls = OperatorControls.new()
+	canvas.add_child(operator_controls)
+	operator_controls.jumped.connect(func(): jump_queued = true)
+	operator_controls.reloaded.connect(
+		func(): NetClient.send("combat", {"combat": {"action": "reload"}})
+	)
+	operator_controls.looked.connect(
+		func(relative: Vector2):
+			if is_instance_valid(view):
+				view.look(relative)
+	)
 	for binding in [
 		["move_forward", KEY_W], ["move_back", KEY_S], ["move_left", KEY_A], ["move_right", KEY_D]
 	]:
@@ -40,6 +59,21 @@ func _ready() -> void:
 			var key := InputEventKey.new()
 			key.physical_keycode = binding[1]
 			InputMap.action_add_event(binding[0], key)
+	for binding in [
+		["move_left", JOY_AXIS_LEFT_X, -1.0],
+		["move_right", JOY_AXIS_LEFT_X, 1.0],
+		["move_forward", JOY_AXIS_LEFT_Y, -1.0],
+		["move_back", JOY_AXIS_LEFT_Y, 1.0]
+	]:
+		var axis := InputEventJoypadMotion.new()
+		axis.axis = binding[1]
+		axis.axis_value = binding[2]
+		InputMap.action_add_event(binding[0], axis)
+		InputMap.action_set_deadzone(binding[0], 0.18)
+	InputMap.add_action("operator_jump")
+	var jump_button := InputEventJoypadButton.new()
+	jump_button.button_index = JOY_BUTTON_A
+	InputMap.action_add_event("operator_jump", jump_button)
 	NetClient.frame_received.connect(_frame)
 	NetClient.problem.connect(_show_message)
 	NetClient.session_ended.connect(_login_screen)
@@ -89,6 +123,11 @@ func _button(text: String, callback: Callable) -> Button:
 
 
 func _login_screen() -> void:
+	operator_controls.enabled = false
+	operator_controls.reset()
+	combat_state.clear()
+	combat_reload = 0
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_close_modal()
 	_close_wardrobe()
 	for node in [toolbar, chat_ui, mission_hud]:
@@ -202,6 +241,9 @@ func _enter_world(connect: bool = true) -> void:
 
 
 func _frame(frame: Dictionary) -> void:
+	if frame.get("type") == "combat":
+		combat_state = frame.combat
+		combat_reload = Time.get_ticks_msec() + int(combat_state.reload_ms)
 	if model == null:
 		return
 	if model.apply(frame):
@@ -235,10 +277,41 @@ func _physics_process(_delta: float) -> void:
 	if model == null or not is_instance_valid(view):
 		return
 	if NetClient.status != "online":
+		operator_controls.enabled = false
+		operator_controls.reset()
 		model.stop_prediction()
 		jump_queued = false
 		return
 	var direction: Vector2 = view.direction()
+	var pads := Input.get_connected_joypads()
+	var pad_fire := (
+		not pads.is_empty() and Input.get_joy_axis(pads[0], JOY_AXIS_TRIGGER_RIGHT) > 0.4
+	)
+	var pad_aim := not pads.is_empty() and Input.get_joy_axis(pads[0], JOY_AXIS_TRIGGER_LEFT) > 0.4
+	var crouch: bool = Input.is_physical_key_pressed(KEY_CTRL) or operator_controls.held("crouch")
+	var sprint: bool = Input.is_physical_key_pressed(KEY_SHIFT) or operator_controls.held("sprint")
+	var aim: bool = (
+		Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+		or operator_controls.held("aim")
+		or pad_aim
+	)
+	var move: Vector2 = (direction + operator_controls.movement.rotated(-view.yaw)).limit_length()
+	var mode: String = (
+		"crouch"
+		if crouch
+		else (
+			"aim"
+			if aim
+			else "sprint" if sprint else "walk" if Input.is_physical_key_pressed(KEY_ALT) else "run"
+		)
+	)
+	direction = move * float(movement_config[mode])
+	view.operator_state = {
+		"crouch": crouch,
+		"aim": aim,
+		"sprint": sprint,
+		"reload": Time.get_ticks_msec() < combat_reload
+	}
 	if (
 		get_viewport().gui_get_focus_owner() is LineEdit
 		or get_viewport().gui_get_focus_owner() is TextEdit
@@ -250,6 +323,39 @@ func _physics_process(_delta: float) -> void:
 	if not get_window().has_focus():
 		direction = Vector2.ZERO
 		jump_queued = false
+	operator_controls.enabled = (
+		not is_instance_valid(modal)
+		and not is_instance_valid(wardrobe_ui)
+		and get_window().has_focus()
+		and not (get_viewport().gui_get_focus_owner() is LineEdit)
+	)
+	if operator_controls.enabled and Input.is_action_just_pressed("operator_jump"):
+		jump_queued = true
+	operator_controls.combat = combat_state
+	var now := Time.get_ticks_msec()
+	if (
+		operator_controls.enabled
+		and model.zone_id == "hub"
+		and model.mission.is_empty()
+		and now >= combat_next
+		and now >= combat_reload
+		and (
+			Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+			or operator_controls.held("fire")
+			or pad_fire
+		)
+	):
+		var weapons: Array = model.zone.get("training", {}).get("weapons", [])
+		var interval := 110
+		for weapon in weapons:
+			if weapon.id == combat_state.get("weapon", "ar4"):
+				interval = int(weapon.interval_ms)
+		combat_next = now + interval
+		NetClient.send(
+			"combat",
+			{"combat": {"action": "fire", "yaw": wrapf(view.yaw, -PI, PI), "pitch": view.pitch}}
+		)
+		view.operator_state.fire = true
 	var intent: Dictionary = model.predict(direction, jump_queued)
 	if not intent.is_empty():
 		jump_queued = false
@@ -285,6 +391,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.keycode == KEY_ESCAPE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		_close_wardrobe()
 		_close_modal()
 		var focus := get_viewport().gui_get_focus_owner()
@@ -297,6 +404,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		or get_viewport().gui_get_focus_owner() is TextEdit
 	):
 		return
+	if event.keycode == KEY_TAB:
+		Input.mouse_mode = (
+			Input.MOUSE_MODE_VISIBLE
+			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+			else Input.MOUSE_MODE_CAPTURED
+		)
+	if event.keycode == KEY_C:
+		view.first_person = not view.first_person
+	if event.keycode == KEY_R and model.mission.is_empty():
+		NetClient.send("combat", {"combat": {"action": "reload"}})
+	if event.keycode >= KEY_1 and event.keycode <= KEY_4:
+		var weapons: Array = model.zone.get("training", {}).get("weapons", [])
+		var index := int(event.keycode - KEY_1)
+		if index < weapons.size():
+			NetClient.send("combat", {"combat": {"action": "switch", "weapon": weapons[index].id}})
 	match event.keycode:
 		KEY_SPACE:
 			if not is_instance_valid(modal) and not is_instance_valid(wardrobe_ui):

@@ -6,6 +6,7 @@ var samples: Array = []
 var label: Label3D
 var appearance_version := -1
 var geometry
+var operator_state: Dictionary = {}
 var _last_position := Vector3.ZERO
 var _walk_time := 0.0
 
@@ -27,7 +28,8 @@ func receive(entity: Dictionary) -> void:
 		appearance_version = int(entity.get("appearance_version", 0))
 		geometry.apply(entity.appearance)
 	var point := Vector3(
-		float(entity.position.x), float(entity.get("flight", {}).get("height", 0)),
+		float(entity.position.x),
+		float(entity.get("flight", {}).get("height", 0)),
 		float(entity.position.z)
 	)
 	var now := Time.get_ticks_msec()
@@ -66,4 +68,5 @@ func _process(delta: float) -> void:
 		geometry.position.y = absf(sin(_walk_time)) * 0.05
 	else:
 		geometry.position.y = lerpf(geometry.position.y, 0, minf(1, delta * 12))
+	geometry.animate(displacement.length() / maxf(delta, 0.001), position.y > 0.01, operator_state)
 	_last_position = position

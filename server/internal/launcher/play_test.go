@@ -26,7 +26,7 @@ func TestPlayAssets(t *testing.T) {
 			t.Fatalf("missing client control/asset %s", fragment)
 		}
 	}
-	for _, asset := range []string{"app.js", "model.js", "render.js", "collision.js", "city.js", "press-action.js", "play.css"} {
+	for _, asset := range []string{"app.js", "model.js", "render.js", "collision.js", "city.js", "press-action.js", "quality-budget.js", "shooter.js", "surface.js", "weapon-view.js", "play.css"} {
 		res := httptest.NewRecorder()
 		PlayAssets().ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/play/assets/"+asset, nil))
 		if res.Code != http.StatusOK || res.Body.Len() == 0 {
@@ -38,6 +38,11 @@ func TestPlayAssets(t *testing.T) {
 		if strings.HasSuffix(asset, ".js") && !strings.Contains(res.Header().Get("Content-Type"), "javascript") {
 			t.Fatalf("module %s has incompatible MIME type %s", asset, res.Header().Get("Content-Type"))
 		}
+	}
+	operator := httptest.NewRecorder()
+	PlayAssets().ServeHTTP(operator, httptest.NewRequest(http.MethodGet, "/play/assets/assets/characters/operators/outrider.glb", nil))
+	if operator.Code != http.StatusOK || operator.Body.Len() < 12 || string(operator.Body.Bytes()[:4]) != "glTF" {
+		t.Fatal("original operator GLB is not embedded")
 	}
 	missing := httptest.NewRecorder()
 	for _, asset := range []string{"vendor/three.module.js", "vendor/LICENSE-three.txt"} {

@@ -26,7 +26,8 @@ export function triangleCount(root) {let count=0;root.traverseVisible(o=>{if(o.i
 function disposeLoaded(root) {const geometries=new Set(),materials=new Set(),textures=new Set();root.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);}}});for(const t of textures)t.dispose();for(const m of materials)m.dispose();for(const g of geometries)g.dispose();}
 
 export class CharacterLibrary {
-  constructor({loadAssets=true}={}) {
+  constructor({loadAssets=true,operator=''}={}) {
+    this.operator=operator;
     this.loadAssets=loadAssets;this.geometries=new Map();this.materials=new Map();this.requests=new Map();this.rigs=new Set();this.closed=false;
     this.outline=new THREE.MeshBasicMaterial({color:'#172039',side:THREE.BackSide});this.loader=new GLTFLoader(new THREE.LoadingManager());this.loader.register(parser=>{parser.textureLoader=new THREE.TextureLoader(parser.options.manager);return {name:'MISSION_EMBEDDED_TEXTURES'};});
     // External resources inside GLBs are deliberately rejected; assets are self-contained.
@@ -71,6 +72,7 @@ export class CharacterRig {
     this.parts={};this.mounts={};this.seed=hashKey(seed);this.speed=0;this.stride=0;this.hopAge=1;this.moving=false;this.waveUntil=0;this.disposed=false;this.actions=[];this.loaded=[];this.rarity=Object.values(this.styles).reduce((best,s)=>(RANK[s.rarity]||0)>(RANK[best]||0)?s.rarity:best,'common');
     this.build();this.root.userData.triangles=triangleCount(this.root);this.root.userData.mascot=this.mascot||'human';this.root.userData.rarity=this.rarity;
     for(const slot of SLOTS)if(appearance[slot])this.attachAsset(slot,appearance[slot]);
+    if(!appearance.full_skin&&library.operator)this.attachAsset('full_skin',library.operator);
   }
   build() {
     const lib=this.library,p=(...args)=>lib.part(...args),styles=this.styles;this.mascot=mascotFor(this.appearance.full_skin);
@@ -131,9 +133,11 @@ export class CharacterRig {
     // Each clone keeps immutable geometry/materials; mixers are per character.
     const object=cloneRig(asset.scene);object.updateMatrixWorld(true);object.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.update();});const replacing=slot==='full_skin';
     if(triangleCount(object)+(replacing?0:triangleCount(this.root))>=6000)return;
-    if(slot==='full_skin') {const box=new THREE.Box3().setFromObject(object),size=box.getSize(new THREE.Vector3());if(!Number.isFinite(size.y)||size.y<.001)return;this.body.visible=false;if(this.particles)this.particles.visible=false;this.root.add(object);object.scale.setScalar(2.6/size.y);object.position.y=-box.min.y*object.scale.y;}
+    if(slot==='full_skin') {const box=new THREE.Box3().setFromObject(object),size=box.getSize(new THREE.Vector3());if(!Number.isFinite(size.y)||size.y<.001)return;this.body.visible=false;if(this.particles)this.particles.visible=false;this.root.add(object);object.scale.setScalar((key===this.library.operator?1.9:2.6)/size.y);object.position.y=-box.min.y*object.scale.y;}
     else {const mount=this.mounts[slot];mount.clear();mount.add(object);}
-    this.loaded.push(object);const mixer=new THREE.AnimationMixer(object);const actions=Object.fromEntries(asset.animations.map(clip=>[clip.name.toLowerCase(),mixer.clipAction(clip)]));actions.idle?.play();this.actions.push({mixer,actions,current:'idle',fullBody:slot==='full_skin',object,bindPosition:object.position.clone(),arm:object.getObjectByName('arm_right'),armBindZ:object.getObjectByName('arm_right')?.rotation.z||0});this.root.userData.asset=key;this.root.userData.triangles=triangleCount(this.root);
+    this.loaded.push(object);const mixer=new THREE.AnimationMixer(object);const actions=Object.fromEntries(asset.animations.map(clip=>[clip.name.toLowerCase(),mixer.clipAction(clip)]));
+    const lowerActions=Object.fromEntries(asset.animations.filter(clip=>['idle','walk','run','sprint','crouch','backward','strafe_left','strafe_right'].includes(clip.name)).map(clip=>[clip.name,mixer.clipAction(new THREE.AnimationClip('lower_'+clip.name,clip.duration,clip.tracks.filter(track=>/thigh_|calf_|foot_/.test(track.name))))]));
+    actions.idle?.play();this.actions.push({mixer,actions,lowerActions,lowerCurrent:'',current:'idle',fullBody:slot==='full_skin',object,bindPosition:object.position.clone(),arm:object.getObjectByName('arm_right'),armBindZ:object.getObjectByName('arm_right')?.rotation.z||0});this.root.userData.asset=key;this.root.userData.triangles=triangleCount(this.root);
   }
   wave(now=performance.now()) {this.waveUntil=now+1800;}
   update(dt,speed,yaw,now,pose=null,flight=null) {
@@ -156,8 +160,16 @@ export class CharacterRig {
     if(this.tail)this.tail.rotation.z=Math.sin(now*.005)*.18;
     if(this.rim&&this.rarity==='mythic')this.rim.scale.set(1.6+Math.sin(now*.005)*.08,2.75,1.45);
     if(this.particles){for(let i=0;i<12;i++){const t=now*.001+i*Math.PI/6;this.matrix.makeScale(.07,.07,.07);this.matrix.setPosition(Math.cos(t)*.75,1.1+Math.sin(t*1.7)*1.05,Math.sin(t)*.75);this.particles.setMatrixAt(i,this.matrix);}this.particles.instanceMatrix.needsUpdate=true;}
-    const gait=sitting?'sit':jumping?'jump':this.speed>4?'run':moving?'walk':'idle';for(const entry of this.actions){const name=sitting?(entry.actions.sit?'sit':'idle'):wave&&entry.actions.wave?'wave':jumping&&!entry.actions.jump?'idle':gait;if(entry.fullBody){const fallback=sitting&&!entry.actions.sit||wave&&!entry.actions.wave&&!entry.arm;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm&&!wave)entry.arm.rotation.z=entry.armBindZ;}if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.15);entry.actions[name]?.reset().fadeIn(.15).play();entry.current=name;}entry.mixer.update(dt);if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y:0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
-    this.root.userData.animation=sitting?'sit':jumping?'jump':wave?'wave':gait;
+    const gait=sitting?'sit':jumping?'jump':this.speed>4?'run':moving?'walk':'idle';for(const entry of this.actions){let name=sitting?(entry.actions.sit?'sit':'idle'):wave&&entry.actions.wave?'wave':jumping&&!entry.actions.jump?'idle':gait;
+      if(!sitting&&!jumping&&this.operatorState){const state=this.operatorState;name=state.reload?'reload':state.fire?'fire':state.aim?'aim':state.crouch?'crouch':moving&&state.sprint?'sprint':gait;}
+      if(!entry.actions[name])name=gait;
+      if(entry.fullBody){const fallback=sitting&&!entry.actions.sit||wave&&!entry.actions.wave&&!entry.arm;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm&&!wave)entry.arm.rotation.z=entry.armBindZ;}
+      if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.18);entry.actions[name]?.reset().fadeIn(.18).play();entry.current=name;}const layered=entry.fullBody&&this.operatorState&&!sitting&&!jumping&&['aim','fire','reload'].includes(name);
+      const lower=layered?(this.operatorState.crouch?'crouch':gait):'';
+      if(entry.lowerCurrent!==lower){entry.lowerActions[entry.lowerCurrent]?.fadeOut(.18);entry.lowerActions[lower]?.reset().fadeIn(.18).play();entry.lowerCurrent=lower;}
+      const active=entry.lowerActions[lower]||entry.actions[name];if(['walk','run','sprint'].includes(lower||name))active?.setEffectiveTimeScale(Math.max(.35,this.speed/((lower||name)==='walk'?2.4:(lower||name)==='sprint'?6:4.8)));
+      entry.mixer.update(dt);if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y:0)-(this.operatorState?.crouch ? .22 : 0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
+    this.root.userData.animation=this.operatorState&&this.actions.length?this.actions[0].current:sitting?'sit':jumping?'jump':wave?'wave':gait;
   }
   dispose() {if(this.disposed)return;this.disposed=true;for(const entry of this.actions){entry.mixer.stopAllAction();entry.mixer.uncacheRoot(entry.mixer.getRoot());}this.effectMaterial?.dispose();this.root.removeFromParent();this.library.rigs.delete(this);}
 }

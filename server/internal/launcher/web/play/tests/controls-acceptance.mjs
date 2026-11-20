@@ -39,7 +39,11 @@ const browser=spawn('google-chrome',['--headless','--no-sandbox',...(process.env
 let stderr='';browser.stderr.on('data',chunk=>stderr=(stderr+chunk).slice(-1500));
 const pages=[],checks=[],proof={checks};let control;
 const pass=text=>{checks.push(text);console.log('PASS '+text);};
-async function front(page){await page.call('Page.bringToFront');await page.eval(`document.getElementById('world').focus()`);}
+async function front(page){
+  for(const other of pages)if(other!==page)await other.call('Emulation.setFocusEmulationEnabled',{enabled:false});
+  await page.call('Page.bringToFront');await page.call('Emulation.setFocusEmulationEnabled',{enabled:true});
+  await page.eval(`document.getElementById('world').focus()`);
+}
 async function key(page,code,name,down=true){await page.call('Input.dispatchKeyEvent',{type:down?'keyDown':'keyUp',code,key:name,windowsVirtualKeyCode:code==='Space'?32:name.toUpperCase().charCodeAt(0)});}
 async function jump(page,trigger,label,observer){
   await front(page);await until(()=>entity(page)?.flight?.height===0,'grounded before '+label);
@@ -70,7 +74,7 @@ try{
     const before={...entity(a).position},start=a.sent.length;
     await a.eval(`new Promise(resolve=>{document.dispatchEvent(new KeyboardEvent('keydown',{code:${JSON.stringify(code)},key:${JSON.stringify(name)},bubbles:true}));setTimeout(()=>{document.dispatchEvent(new KeyboardEvent('keyup',{code:${JSON.stringify(code)},key:${JSON.stringify(name)},bubbles:true}));resolve();},1500);})`);
     await delay(350);const inputs=a.sent.slice(start).filter(m=>m.type==='input'),moving=inputs.filter(m=>Math.hypot(m.move.x,m.move.z)>.1);
-    assert.ok(moving.length>=12,'held '+name+' sends ongoing input');assert.ok(moving.every(m=>Math.abs(m.move.x-x)<.001&&Math.abs(m.move.z-z)<.001),'held '+name+' retains direction');
+    assert.ok(moving.length>=12,'held '+name+' sends ongoing input');assert.ok(moving.every(m=>Math.abs(m.move.x-x*.8)<.001&&Math.abs(m.move.z-z*.8)<.001),'held '+name+' retains direction');
     const after=entity(a).position;assert.ok((after.x-before.x)*x+(after.z-before.z)*z>3,'held '+name+' moves authoritative player continuously');
     assert.ok(inputs.some(m=>m.move.x===0&&m.move.z===0),'release '+name+' sends stop');
   }
@@ -104,8 +108,11 @@ try{
   await a.eval(`document.getElementById('chat-text').blur();document.getElementById('world').focus();document.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW',key:'w',bubbles:true}));`);
   for(const page of pages)assert.deepEqual(page.errors,[],'no browser runtime errors');
   proof.renderer=await a.eval(`(()=>{const gl=document.getElementById('world').getContext('webgl2'),extension=gl.getExtension('WEBGL_debug_renderer_info');return extension?gl.getParameter(extension.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);})()`);
-  proof.fpsSamples=await a.eval(`new Promise(resolve=>{const samples=[];let last=Number(document.getElementById('world').dataset.renderFrames),at=performance.now();const timer=setInterval(()=>{const now=performance.now(),frames=Number(document.getElementById('world').dataset.renderFrames);samples.push((frames-last)*1000/(now-at));last=frames;at=now;if(samples.length===5){clearInterval(timer);resolve(samples);}},1000);})`);
-  proof.quality='low';proof.passed=true;
+  proof.hardwareRenderer=!/swiftshader|llvmpipe|softpipe/i.test(proof.renderer);
+  proof.visibilityStates=await Promise.all(pages.map(page=>page.eval('document.visibilityState')));
+  const frameMetrics=await a.eval(`new Promise(resolve=>{const samples=[],scales=[],reported=[];let last=Number(document.getElementById('world').dataset.renderFrames),at=performance.now();const timer=setInterval(()=>{const now=performance.now(),frames=Number(document.getElementById('world').dataset.renderFrames);samples.push((frames-last)*1000/(now-at));scales.push(Number(document.getElementById('world').dataset.renderScale));reported.push(Number(document.getElementById('world').dataset.fps));last=frames;at=now;if(samples.length===10){clearInterval(timer);resolve({fpsSamples:samples,renderScales:scales,reportedFPS:reported});}},1000);})`);
+  Object.assign(proof,frameMetrics);
+  proof.quality='low';proof.activeViews=proof.visibilityStates.filter(state=>state==='visible').length;proof.passed=true;
   console.log('Renderer: '+proof.renderer+'; foreground FPS: '+proof.fpsSamples.map(value=>value.toFixed(1)).join(', '));
   if(process.env.BROWSER_TEST_SCREENSHOT){await front(a);const shot=await a.call('Page.captureScreenshot',{format:'png'});await writeFile(process.env.BROWSER_TEST_SCREENSHOT,Buffer.from(shot.data,'base64'));}
   if(process.env.BROWSER_TEST_REPORT)await writeFile(process.env.BROWSER_TEST_REPORT,JSON.stringify(proof,null,2)+'\n');

@@ -47,7 +47,7 @@ export class BrowserControls {
     joystick.addEventListener('pointermove', e => {if (e.pointerId === this.pointer) {e.preventDefault();this.updateTouch(e);}});
     for (const name of ['pointerup','pointercancel','lostpointercapture']) joystick.addEventListener(name, e => {
       if (e.pointerId !== this.pointer) return;
-      this.reset();this.onRelease();
+      this.resetTouch();this.onRelease();
     });
   }
   updateTouch(e) {
@@ -56,9 +56,12 @@ export class BrowserControls {
     this.touch = stick(vector.x, vector.z, .08);
     this.knob.style.transform = `translate(${vector.x * radius}px,${vector.z * radius}px)`;
   }
-  reset() {
+  resetTouch() {
     const pointer = this.pointer;this.pointer = null;this.touch = {x:0,z:0};this.knob.style.transform = '';
     if (pointer !== null && this.joystick.hasPointerCapture(pointer)) this.joystick.releasePointerCapture(pointer);
+  }
+  reset() {
+    this.resetTouch();
     this.pad.reset();this.gamepad = {x:0,z:0};
   }
   poll(active, now) {
@@ -66,5 +69,30 @@ export class BrowserControls {
     try {pads = globalThis.navigator?.getGamepads?.() || [];} catch {}
     const sample = this.pad.sample(pads, active, now);this.gamepad = sample.move;return sample;
   }
-  movement(x, z) {return direction(x + this.touch.x + (this.gamepad?.x || 0), z + this.touch.z + (this.gamepad?.z || 0));}
+  movement(x, z) {const value=direction(x + this.touch.x + (this.gamepad?.x || 0), z + this.touch.z + (this.gamepad?.z || 0));const scale=this.speedProvider?.()??this.speedScale??1;return {x:value.x*scale,z:value.z*scale};}
+}
+
+// Each action owns its pointers: releasing aim never releases fire or movement.
+export class HeldActions {
+  constructor() {this.sources = new Map();this.events = new AbortController();}
+  set(action, source, down) {
+    if (!this.sources.has(action)) this.sources.set(action, new Set());
+    const sources = this.sources.get(action);
+    if (down) sources.add(source); else sources.delete(source);
+  }
+  held(action) {return !!this.sources.get(action)?.size;}
+  reset() {this.sources.clear();}
+  bind(element, action) {
+    const options = {signal:this.events.signal};
+    element.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      event.preventDefault();this.set(action,event.pointerId,true);
+      element.setPointerCapture(event.pointerId);
+    }, options);
+    for (const type of ['pointerup','pointercancel','lostpointercapture']) element.addEventListener(type,event => {
+      this.set(action,event.pointerId,false);
+    }, options);
+    element.addEventListener('contextmenu',event=>event.preventDefault(),options);
+  }
+  dispose() {this.reset();this.events.abort();}
 }

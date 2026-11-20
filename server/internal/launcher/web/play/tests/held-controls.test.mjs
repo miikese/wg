@@ -12,7 +12,7 @@ function harness(){
   const document={activeElement:world,hidden:false,hasFocus:()=>true,addEventListener:(name,fn)=>handlers[name]=fn};
   const model=new modelExports.WorldModel({world:{zones:[{id:'hub',speed:6,jump:{speed:6,gravity:20},bounds:{min:{x:-500,z:-500},max:{x:500,z:500}}}]}},()=>now);
   model.snapshot({zone_id:'hub',self_id:'self',tick:0,last_seq:0,entities:[{id:'self',position:{x:0,z:0}}]});
-  const context={...modelExports,model,document,window:{addEventListener(){}},keys,renderer:{movement:(x,z)=>({x,z})},socket:{readyState:1,bufferedAmount:0,send:raw=>sent.push(JSON.parse(raw))},controls:{movement:(x,z)=>({x,z})},WebSocket:{OPEN:1},transition:false,panelKind:'',lastInput:{x:0,z:0},jumpQueued:false,$:id=>id==='world'?world:result,setInterval:fn=>timer=fn,clearInputs(){keys.clear();context.jumpQueued=false;},queueJump(){context.jumpQueued=true;}};
+  const context={...modelExports,shooter:null,performance:{now:()=>now},model,document,window:{addEventListener(){}},keys,renderer:{movement:(x,z)=>({x,z})},socket:{readyState:1,bufferedAmount:0,send:raw=>sent.push(JSON.parse(raw))},controls:{movement:(x,z)=>({x,z})},WebSocket:{OPEN:1},transition:false,panelKind:'',lastInput:{x:0,z:0},jumpQueued:false,$:id=>id==='world'?world:result,setInterval:fn=>timer=fn,clearInputs(){keys.clear();context.jumpQueued=false;},queueJump(){context.jumpQueued=true;}};
   vm.runInNewContext(production,context);
   return {model,keys,sent,press:(code,key,repeat=false)=>handlers.keydown({code,key,repeat,preventDefault(){}}),release:(code,key)=>handlers.keyup({code,key}),tick(ack=true){now+=50;timer();if(ack){const input=sent.at(-1);if(input)model.reconcile({...model.position},input.seq,model.flight);}},context};
 }
@@ -33,4 +33,10 @@ test('acknowledgment delay never loses the held direction and movement resumes a
 test('jump while running preserves horizontal direction and Space repeats queue only one jump',()=>{
   const h=harness();h.press('KeyW','w');h.tick();h.press('Space',' ');h.tick();for(let tick=0;tick<30;tick++){h.press('Space',' ',true);h.tick();}
   assert.equal(h.sent.filter(m=>m.jump).length,1);assert.ok(h.sent.every(m=>m.move.z===-1));
+});
+
+test('release reaches the server during a prediction stall without growing the replay queue',()=>{
+ const h=harness();h.press('KeyW','w');for(let i=0;i<20;i++)h.tick(false);assert.equal(h.model.pending.length,8);
+ h.release('KeyW','w');for(let i=0;i<30;i++)h.tick(false);
+ assert.ok(h.sent.slice(8).every(m=>m.move.x===0&&m.move.z===0));assert.equal(h.model.pending.length,8);
 });

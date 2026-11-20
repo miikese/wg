@@ -113,7 +113,12 @@ export class WorldModel {
   }
   canMove() { return this.zoneID && (!this.mission || this.mission.lifecycle === 'running' && !this.mission.participants?.find(p => p.character_id === this.selfID)?.downed && !this.mission.objectives.every(o => o.state === 'complete')); }
   input(move, jump=false) {
-    if (!this.canMove() || this.pending.length >= 8 || this.now() - this.updatedAt > 1000) return null;
+    if (!this.canMove()) return null;
+    if(this.pending.length>=8||this.now()-this.updatedAt>1000){
+      // Release intent still reaches the server when prediction is suspended.
+      if(move.x===0&&move.z===0&&!jump)return {version:1,type:'input',move:{x:0,z:0},seq:++this.seq};
+      return null;
+    }
     const input = {version:1,type:'input',move:direction(move.x,move.z),seq:++this.seq,...(jump?{jump:true}:{})};
     this.flight=advanceFlight(this.flight,jump,this.zone.jump);this.flightAt=this.now();
     this.pending.push(input); this.position = advance(this.position, input.move, this.zone,this.collision); return input;

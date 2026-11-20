@@ -1,3 +1,4 @@
+import {Shooter} from './shooter.js';
 import {WorldModel, inCircle, colorFor, distance, movementKey, keyboardDirection, isTextInput, movementDebug} from './model.js';
 import {CharacterPreview} from './characters.js';
 import {Renderer} from './render.js';
@@ -20,9 +21,9 @@ let wardrobePreview=null;
 let register=false,tokens=null,expiresAt=0,refreshing=null,refreshTimer=0,socket=null,connectionEpoch=0,sessionEpoch=0,reconnectTimer=0,joinTimer=0,noticeTimer=0;
 let character=null,content=null,model=null,renderer=null,home=null,insideHome=null,wardrobe=null,social=null,panelKind='',boardBusy=false,board=null,missionAt=0,readyRun='',lastMissionRun='',resultSeen='',pollAt=0,transition=false,terminalAt=0,lastError=null;
 const homes=new Map(),graphs=new Map();
-const controls=new BrowserControls($('touch-stick'),stopMovement);
-let controlAt=0;
-function clearInputs(){keys.clear();controls.reset();jumpQueued=false;}
+const controls=new BrowserControls($('touch-stick'),()=>{});
+let controlAt=0,shooter=null;
+function clearInputs(){keys.clear();controls.reset();shooter?.reset();jumpQueued=false;}
 function queueJump(){if(model?.canMove()&&!transition&&!panelKind&&$('result').hidden&&!isTextInput(document.activeElement))jumpQueued=true;}
 
 function node(tag,text,cls) {const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
@@ -90,10 +91,11 @@ $('character-form').onsubmit=e=>{e.preventDefault();guard(async()=>{const epoch=
 async function enter(c) {
   const epoch=sessionEpoch;character=c;content=await api('/api/v1/play/content');if(epoch!==sessionEpoch)return;
   for(const d of content.missions)graphs.set(d.id,d);
-  renderer?.dispose();model=new WorldModel(content);model.selfID=c.id;
+  shooter?.dispose();shooter=null;renderer?.dispose();model=new WorldModel(content);model.selfID=c.id;
   try{renderer=new Renderer($('world'),$('minimap'),model,content.hub);}catch{model=null;renderer=null;throw new Error('3D play requires WebGL. Enable graphics acceleration and enter town again.');}
   renderer.playerName=c.name;renderer.setQuality($('quality').value);
   renderer.setColliderDebug(colliderToggle.checked);
+  shooter=new Shooter({renderer,model,controls,send,blocked:()=>!model?.zoneID||socket?.readyState!==WebSocket.OPEN||socket.bufferedAmount>16384||transition||document.hidden||!document.hasFocus()||!!panelKind||!$('result').hidden||isTextInput(document.activeElement),openSettings:settingsPanel});
   $('player-name').textContent=c.name;$('copy-character').dataset.id=c.id;screen('game');await reconnect();$('world').focus();
 }
 async function reconnect() {
@@ -112,7 +114,7 @@ async function reconnect() {
   ws.onerror=()=>{if(epoch===connectionEpoch)connection('Connection failed');};
 }
 function endSession() {
-  wardrobePreview?.dispose();wardrobePreview=null;renderer?.dispose();
+  wardrobePreview?.dispose();wardrobePreview=null;shooter?.dispose();shooter=null;renderer?.dispose();
   sessionEpoch++;connectionEpoch++;tokens=null;expiresAt=0;clearTimeout(refreshTimer);clearTimeout(reconnectTimer);clearTimeout(joinTimer);socket?.close(1000,'Logout');socket=null;clearInputs();model=null;renderer=null;character=null;home=null;insideHome=null;social=null;wardrobe=null;homes.clear();graphs.clear();board=null;panelKind='';$('panel').hidden=true;$('mission-hud').hidden=true;$('result').hidden=true;$('chat-history').replaceChildren();$('copy-social').dataset.id='';screen('accounts');connection('Offline');
 }
 $('logout').onclick=()=>guard(async()=>{if(refreshing)await refreshing;const token=tokens?.refresh_token;endSession();if(token)await request('/api/v1/auth/logout',{refresh_token:token});});
@@ -130,6 +132,7 @@ function receive(m) {
       if(['exited','kicked','owner_left'].includes(m.action)){insideHome=null;clearInputs();closePanel();}
       if(panelKind==='home')homePanel();break;
     }
+    case 'combat':shooter?.receive(m.combat);break;
     case 'wardrobe':wardrobe=m.wardrobe;renderer.itemMetadata=wardrobe.items;renderer.selfAppearance=Object.fromEntries(wardrobe.items.filter(i=>wardrobe.equipped[i.slot]===i.id).map(i=>[i.slot,i.asset_key]));if(panelKind==='wardrobe')wardrobePanel();break;
     case 'social':if(m.action!=='chat'){social=m.social;$('copy-social').dataset.id=social.self_id;if(panelKind==='social')socialPanel();}break;
     case 'chat':{const line=node('div',`[${m.chat.channel}] ${m.chat.name}: ${m.chat.text}`,'chat-line');$('chat-history').append(line);while($('chat-history').childElementCount>200)$('chat-history').firstChild.remove();$('chat-history').scrollTop=$('chat-history').scrollHeight;break;}
@@ -235,7 +238,7 @@ function helpPanel() {
 $('missions-button').onclick=()=>guard(()=>missionPanel());$('social-button').onclick=()=>guard(()=>{socialPanel();socialCommand('list');});$('home-button').onclick=()=>guard(homePanel);$('wardrobe-button').onclick=()=>guard(wardrobePanel);$('help-button').onclick=helpPanel;$('close-panel').onclick=closePanel;
 function toggleView() {renderer.topDown=!renderer.topDown;$('view-button').firstChild.textContent=renderer.topDown?'3D view ':'Top-down ';}
 $('view-button').onclick=()=>{if(renderer)toggleView();};
-$('quality').onchange=()=>renderer?.setQuality($('quality').value);
+$('quality').onchange=()=>{renderer?.setQuality($('quality').value);if(shooter)shooter.applySettings({...shooter.settings,quality:$('quality').value});};
 function useAction(){
   if(model.mission){if(model.mission.lifecycle==='lobby')$('ready').click();else if(model.mission.lifecycle==='running')missionInteract();return;}
   if(model.entities.get(model.selfID)?.pose?.kind==='sit'){stopMovement();send('furniture_stand');return;}
@@ -265,7 +268,7 @@ function controllerFrame(now){
   $('controller-status').hidden=!pad.connected;$('controller-status').textContent='Controller · A / ✕ Use · R3 Jump';
   const menu=menuRoot(),typing=isTextInput(document.activeElement);
   if(menu&&pad.connected&&!menu.contains(document.activeElement))focusMenu(0);
-  if(model&&!menu&&!typing){renderer.orbit(pad.look.x,pad.look.z,seconds);renderer.zoom(pad.zoom*seconds*12);}
+  if(model&&!menu&&!typing){renderer.orbit(pad.look.x,pad.look.z,seconds);if(!shooter||model.mission||insideHome)renderer.zoom(pad.zoom*seconds*12);}
   for(const action of pad.actions){
     if(action==='back'){if(panelKind)closePanel();else if(typing){document.activeElement.blur();$('world').focus();}continue;}
     if(menu){
@@ -302,6 +305,7 @@ function stopMovement(){clearInputs();if(model?.canMove()&&socket?.readyState===
 window.addEventListener('blur',stopMovement);document.addEventListener('visibilitychange',stopMovement);$('world').addEventListener('pointerdown',()=>{$('world').focus();});
 setInterval(()=>{
   if(!model||transition||!socket||socket.readyState!==WebSocket.OPEN||socket.bufferedAmount>16384)return;
+  shooter?.input(performance.now());
   const {x,z}=keyboardDirection(keys);
   const blocked=document.hidden||!document.hasFocus()||panelKind||!$('result').hidden||isTextInput(document.activeElement);
   const move=blocked?{x:0,z:0}:controls.movement(x,z);
@@ -315,7 +319,7 @@ setInterval(()=>{
   if(panelKind==='missions')guard(loadBoard);
 },5000);
 function frame(now) {
-  controllerFrame(now);
+  controllerFrame(now);shooter?.update(now);
   const room=model?.zone?buildingAt(model.zone,model.position):null;
   if(model&&renderer&&!$('game').hidden){
     renderer.draw(insideHome || home,now);wardrobePreview?.draw(now);const clock=model.clock();$('clock').textContent=`Day ${clock.day} · ${clock.label}`;$('sun').style.left=`${clock.fraction*100}%`;
@@ -333,3 +337,16 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+function settingsPanel(){
+  if(document.pointerLockElement)document.exitPointerLock();
+  const body=openPanel('settings','Operator settings');
+  const copy=node('p','C changes camera · double-click the world to capture the mouse · Esc releases it. Settings save on this device.','muted');body.append(copy);
+  const inputs={};
+  for(const [key,title,min,max,step] of [['sensitivity','Look sensitivity',.2,3,.1],['fov','Field of view',55,100,1],['touchSize','Touch button size',.7,1.4,.05],['touchLeft','Left controls inset (%)',0,20,1],['touchRight','Right controls inset (%)',0,20,1]]){
+    const input=node('input');input.type='range';input.min=min;input.max=max;input.step=step;input.value=shooter.settings[key];inputs[key]=input;body.append(field(title,input));
+  }
+  for(const [key,title,values] of [['perspective','Camera',['third','first']],['quality','Graphics',['low','medium','high']],['frameLimit','Frame limit',['30','60','120']]]){const input=node('select');for(const value of values){const option=node('option',value);option.value=value;input.append(option);}input.value=String(shooter.settings[key]);inputs[key]=input;body.append(field(title,input));}
+  const invert=node('input');invert.type='checkbox';invert.checked=shooter.settings.invert;body.append(field('Invert vertical look',invert));
+  body.append(button('Save settings',()=>{const values=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]));values.invert=invert.checked;shooter.applySettings(values);closePanel();$('world').focus();},'primary'));
+}

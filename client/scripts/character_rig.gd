@@ -9,6 +9,9 @@ var skeleton: Skeleton3D
 var base: Node3D
 var anchors: Dictionary = {}
 var appearance: Dictionary = {}
+var operator: Node3D
+var animator: AnimationPlayer
+var animation := ""
 
 
 func _ready() -> void:
@@ -17,7 +20,14 @@ func _ready() -> void:
 	skeleton.add_bone("root")
 	base = Node3D.new()
 	add_child(base)
-	_make_parts(base, config.base, Color(config.skin_color))
+	var imported = load("res://assets/operators/outrider.glb")
+	if imported is PackedScene:
+		operator = imported.instantiate()
+		base.add_child(operator)
+		animator = operator.find_child("AnimationPlayer", true, false)
+		animate(0, false)
+	else:
+		_make_parts(base, config.base, Color(config.skin_color))
 	for slot in SLOTS:
 		skeleton.add_bone(slot)
 		var bone: int = skeleton.find_bone(slot)
@@ -92,3 +102,22 @@ static func preview_outfit(wardrobe: Dictionary, chosen_id: String = "") -> Dict
 			if item.id == outfit[slot]:
 				public[slot] = item.asset_key
 	return public
+
+
+func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
+	if not is_instance_valid(animator):
+		return
+	var gait := "jump" if airborne else "run" if speed > 4 else "walk" if speed > 0.2 else "idle"
+	if state.get("reload", false):
+		gait = "reload"
+	elif state.get("fire", false):
+		gait = "fire"
+	elif state.get("aim", false):
+		gait = "aim"
+	elif state.get("crouch", false):
+		gait = "crouch"
+	elif state.get("sprint", false) and speed > 0.2:
+		gait = "sprint"
+	if animation != gait and animator.has_animation(gait):
+		animator.play(gait, 0.18)
+		animation = gait

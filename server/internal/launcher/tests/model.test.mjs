@@ -39,7 +39,7 @@ test('acknowledgments correct prediction and stalled feedback bounds pending inp
   let at=1000;const model=new WorldModel(content,()=>at);model.snapshot(snapshot([entity('self')]));
   const first=model.input({x:1,z:0});model.input({x:1,z:0});assert.equal(first.seq,1);
   model.delta({zone_id:'hub',tick:14,last_seq:1,updated:[entity('self',.2)]});assert.ok(Math.abs(model.position.x-.5)<1e-10);assert.equal(model.pending.length,1);
-  for(let i=0;i<20;i++)model.input({x:1,z:0});assert.equal(model.pending.length,8);assert.equal(model.input({x:0,z:0}),null);
+  for(let i=0;i<20;i++)model.input({x:1,z:0});assert.equal(model.pending.length,8);assert.deepEqual(model.input({x:0,z:0}).move,{x:0,z:0});assert.equal(model.pending.length,8);
   at+=1200;assert.equal(model.input({x:1,z:0}),null);
 });
 test('interpolates remote players, freezes stale samples, retains and clears appearances',()=>{

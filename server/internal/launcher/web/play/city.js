@@ -1,3 +1,4 @@
+import {fieldSurface} from './surface.js';
 import * as THREE from './vendor/three.module.js';
 import {hashKey} from './characters.js';
 import {colliderParts} from './collision.js';
@@ -7,9 +8,13 @@ export class City {
   constructor(content,zone,house) {
     this.root=new THREE.Group();this.root.name='instanced_city';this.records=new Map();this.meshes=[];this.geometries={box:new THREE.BoxGeometry(1,1,1),cone:new THREE.ConeGeometry(.5,1,4),leaf:new THREE.IcosahedronGeometry(.5,0),ring:new THREE.RingGeometry(.86,1,24)};
     this.materials={solid:new THREE.MeshLambertMaterial({color:'#ffffff'}),windows:new THREE.MeshLambertMaterial({color:'#759bab',emissive:'#ffd893',emissiveIntensity:0}),lamps:new THREE.MeshBasicMaterial({color:'#889fa4'}),rings:new THREE.MeshBasicMaterial({color:'#ffffff',side:THREE.DoubleSide})};this.windowCount=0;this.lampCount=0;this.anchors=[];
+    this.art=content.art;
+    if(this.art&&typeof document!=='undefined'){
+      this.surface=fieldSurface();this.materials.solid.dispose();this.materials.solid=new THREE.MeshStandardMaterial({color:'#ffffff',map:this.surface,roughness:.9,metalness:.06});
+    }
     const add=(shape,tag,p,size,color,rotation=0)=>this.add(shape,tag,p,size,color,rotation);
     const bounds=zone.bounds,w=bounds.max.x-bounds.min.x,d=bounds.max.z-bounds.min.z,cx=(bounds.min.x+bounds.max.x)/2,cz=(bounds.min.z+bounds.max.z)/2;
-    add('box','solid',[cx,-.14,cz],[w,.28,d],'#548168');
+    add('box','solid',[cx,-.14,cz],[w,.28,d],content.art?.ground||'#548168');
     // Every solid object and each road comes from the authoritative zone data.
     for(const road of zone.roads||[])this.road(road);
     this.colliderObjects=zone.colliders||[];
@@ -31,7 +36,7 @@ export class City {
     if(house?.layout.zone_id===zone.id){const p=house.layout.door.position;this.anchors.push({kind:'home',position:{...p}});this.ring(p,house.layout.door.radius||1,'#91f1ce');}
     this.commit();
   }
-  add(shape,tag,position,size,color,rotation=0) {const key=shape+':'+tag;if(!this.records.has(key))this.records.set(key,[]);this.records.get(key).push({position,size,color,rotation});}
+  add(shape,tag,position,size,color,rotation=0) {if(this.art&&tag==='solid'&&color!=='#ffffff'){const tint=new THREE.Color(color);tint.lerp(new THREE.Color('#777c65'),.24);color='#'+tint.getHexString();}const key=shape+':'+tag;if(!this.records.has(key))this.records.set(key,[]);this.records.get(key).push({position,size,color,rotation});}
   ring(p,r,color){this.add('ring','rings',[p.x,.045,p.z],[r,r,r],color,-Math.PI/2);}
   road(road){
     const {x,z}=road.position,w=road.size.x,d=road.size.z,vertical=d>w,reach=(vertical?d:w)/2,half=(vertical?w:d)/2;
@@ -77,5 +82,5 @@ export class City {
   commit(){const dummy=new THREE.Object3D(),color=new THREE.Color();for(const [key,records] of this.records){const [shape,tag]=key.split(':'),mesh=new THREE.InstancedMesh(this.geometries[shape],this.materials[tag],records.length);mesh.name=key;mesh.castShadow=tag==='solid';mesh.receiveShadow=tag==='solid';for(let i=0;i<records.length;i++){const r=records[i];dummy.position.set(...r.position);dummy.scale.set(...r.size);dummy.rotation.set(shape==='ring'?r.rotation:0,shape==='ring'?0:r.rotation,0);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);color.set(r.color);mesh.setColorAt(i,color);}mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();this.root.add(mesh);this.meshes.push(mesh);}}
   update(clock){const on=clock.phase==='dusk'||clock.phase==='night';this.materials.windows.color.set(on?'#ffe3aa':'#779dab');this.materials.windows.emissiveIntensity=on?1.2:0;this.materials.lamps.color.set(on?'#ffd697':'#879fa9');this.root.userData.lampsOn=on;this.root.userData.windowGlow=this.materials.windows.emissiveIntensity;}
   stats(){return {drawCalls:this.meshes.length,instances:this.meshes.reduce((n,m)=>n+m.count,0),triangles:this.meshes.reduce((n,m)=>n+(m.geometry.index?.count??m.geometry.attributes.position.count)/3*m.count,0),materials:Object.keys(this.materials).length};}
-  dispose(){this.root.removeFromParent();for(const mesh of this.meshes)mesh.dispose();for(const g of Object.values(this.geometries))g.dispose();for(const m of Object.values(this.materials))m.dispose();this.meshes=[];this.records.clear();}
+  dispose(){this.root.removeFromParent();this.surface?.dispose();for(const mesh of this.meshes)mesh.dispose();for(const g of Object.values(this.geometries))g.dispose();for(const m of Object.values(this.materials))m.dispose();this.meshes=[];this.records.clear();}
 }

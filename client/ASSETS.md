@@ -11,3 +11,13 @@ House replacements belong under `client/assets/houses/<layout_id>.tscn`; hub bui
 Keep source files and licenses beside imported assets. Godot's `.godot` import cache and exported builds are ignored. Phase 10 owns release exports; Phase 9 targets native desktop because the current WebSocket protocol requires bearer upgrade headers.
 
 Keep `client/data` for generated JSON only; synchronization removes obsolete copies and checks every included source. Deploy the client and gateway with matching content, then regenerate/export when changing server geometry or cosmetics. Authenticated mission board definitions replace bundled graph copies at runtime.
+
+## Original Outrider operator
+
+`assets/operators/outrider.glb` and the browser copy are identical, self-contained
+original Project Mission artwork. Rebuild with `python3 tools/build_operator.py`.
+The source defines contour anatomy, sixteen skin joints, twenty-seven animation
+clips, tactical equipment, embedded camouflage and PBR materials. No downloaded
+character, commercial shooter asset or proprietary reference artwork is bundled.
+The asset is a 5,908-triangle stylized operator; production facial art, IK and
+motion-capture animation are still outstanding. See `docs/shooter-upgrade.md`.

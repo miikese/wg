@@ -19,7 +19,7 @@ function harness(yaw=0,topDown=false) {
   const renderer={yaw,topDown,movement:Renderer.prototype.movement};
   const socket={readyState:1,bufferedAmount:0,send:raw=>sent.push(JSON.parse(raw))};
   const controls={reset(){},movement:(x,z)=>({x,z})};
-  const context={...modelExports,document,window:{addEventListener:(name,fn)=>windowHandlers[name]=fn},keys,model,renderer,socket,controls,lastInput:{x:0,z:0},WebSocket:{OPEN:1},panelKind:'',transition:false,$:id=>elements[id],setInterval:fn=>poll=fn,clearInputs:()=>keys.clear(),toggleView:()=>renderer.topDown=!renderer.topDown,closePanel(){},guard:fn=>fn(),jumpQueued:false};
+  const context={...modelExports,shooter:null,performance:{now:()=>1000},document,window:{addEventListener:(name,fn)=>windowHandlers[name]=fn},keys,model,renderer,socket,controls,lastInput:{x:0,z:0},WebSocket:{OPEN:1},panelKind:'',transition:false,$:id=>elements[id],setInterval:fn=>poll=fn,clearInputs:()=>keys.clear(),toggleView:()=>renderer.topDown=!renderer.topDown,closePanel(){},guard:fn=>fn(),jumpQueued:false};
   context.queueJump=()=>{if(model.canMove()&&!context.panelKind&&!modelExports.isTextInput(document.activeElement))context.jumpQueued=true;};
   context.clearInputs=()=>{keys.clear();context.jumpQueued=false;};
   vm.runInNewContext(keyboard,context);

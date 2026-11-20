@@ -6,6 +6,9 @@ var model
 var stage: Node3D
 var actors: Dictionary = {}
 var camera: Camera3D
+var quality := "low" if OS.has_feature("mobile") else "medium"
+var first_person := false
+var operator_state: Dictionary = {}
 var yaw := 0.0
 var pitch := -0.55
 var distance := 8.0
@@ -23,7 +26,8 @@ func _ready() -> void:
 	add_child(stage)
 	camera = Camera3D.new()
 	camera.current = true
-	camera.far = 1200
+	camera.far = 180
+	Engine.max_fps = 30 if OS.has_feature("mobile") else 60
 	add_child(camera)
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-45, -30, 0)
@@ -165,9 +169,12 @@ func sync_entities() -> void:
 		var own: Dictionary = model.public_self.duplicate(true)
 		own.merge(
 			{
-				"id": model.self_id, "name": model.self_name,
-				"position": model.mission.position, "flight": model.mission.get("flight", {})
-			}, true
+				"id": model.self_id,
+				"name": model.self_name,
+				"position": model.mission.position,
+				"flight": model.mission.get("flight", {})
+			},
+			true
 		)
 		visible[model.self_id] = own
 		for person in model.mission.get("participants", []):
@@ -196,22 +203,45 @@ func _process(delta: float) -> void:
 	if model == null:
 		return
 	update_lighting(model.day_fraction())
+	var pads := Input.get_connected_joypads()
+	if not pads.is_empty():
+		var stick := Vector2(
+			Input.get_joy_axis(pads[0], JOY_AXIS_RIGHT_X),
+			Input.get_joy_axis(pads[0], JOY_AXIS_RIGHT_Y)
+		)
+		if stick.length() > 0.18:
+			look(stick * delta * 300)
 	for id in actors:
 		if id == model.self_id:
 			var target := Vector3(model.predicted.x, model.flight.x, model.predicted.y)
 			actors[id].position = actors[id].position.lerp(target, 1 - exp(-18 * delta))
+			actors[id].operator_state = operator_state
+			actors[id].visible = not first_person
 		else:
 			actors[id].interpolate(Time.get_ticks_msec())
 	var focus := Vector3(model.predicted.x, 1.2, model.predicted.y)
 	var offset := Vector3(sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch)) * distance
 	camera.position = focus + offset
 	camera.look_at(focus)
+	camera.fov = lerpf(
+		camera.fov, 55.0 if operator_state.get("aim", false) else 75.0, 1 - exp(-delta * 14)
+	)
+	if first_person:
+		camera.position = Vector3(model.predicted.x, 1.65 + model.flight.x, model.predicted.y)
+		camera.look_at(
+			camera.position + Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
+		)
 
 
 func orbit(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		yaw -= event.relative.x * 0.005
-		pitch = clampf(pitch - event.relative.y * 0.005, -1.25, -0.15)
+	if (
+		event is InputEventMouseMotion
+		and (
+			Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+			or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+		)
+	):
+		look(event.relative)
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			distance = maxf(3, distance - 1)
@@ -277,3 +307,8 @@ func _sync_markers() -> void:
 		material.albedo_color = (
 			Color("70b38b") if info.state in ["complete", "contributed"] else Color("e7b866")
 		)
+
+
+func look(relative: Vector2) -> void:
+	yaw -= relative.x * 0.005
+	pitch = clampf(pitch - relative.y * 0.005, -1.25, 0.6)

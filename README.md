@@ -99,6 +99,12 @@ With the gateway running, `node server/internal/launcher/web/play/tests/jump-smo
 checks two browser guests, keyboard/touch/controller jumps, chat focus, solo missions
 and private homes. Results are saved in `.devdata/jump-browser/`.
 
+The [movement and multitouch acceptance guide](docs/controls-acceptance.md) covers
+uninterrupted held controls and jumping with a second finger while moving, plus
+optional hardware GPU checks. Low quality starts at full 3D resolution and
+adjusts down to 70% under load, recovering gradually when rendering is stable.
+HUD text keeps its normal resolution.
+
 ## Architecture and launch
 
 ```mermaid
@@ -369,3 +375,17 @@ F opens friends and parties. Copy your social ID for friendships, party invites,
 For GDScript lint, install `gdtoolkit==4.3.3` and run `python3 client/tools/lint.py`. Its parser cache stays in `.devdata` on restricted machines.
 
 Client checks are available as `make client-test`, `make client-live-test`, and `make client-lint`. CI pins Godot 4.3 and gdtoolkit 4.3.3, with a virtual display for graphical and two-process acceptance. The completed checks, reproduction commands, limitations, and manual two-window checklist are in [`docs/phase9-client-test.md`](docs/phase9-client-test.md).
+
+## Outrider operator and practice range
+
+The existing town now supports an original skinned tactical operator, blended
+movement/action clips, normalized walk/run/sprint/crouch, independent touch actions,
+first/third-person cameras and a server-owned practice range. On PC hold **Shift**
+to sprint, **Ctrl** to crouch, left/right mouse to fire/aim, **R** to reload and
+**1–4** to select rifle/pistol/shotgun/sniper. **C** switches camera; use **Capture
+mouse** for continuous mouse look. Existing homes, outfits, friends and missions
+remain available. Browser **Settings** saves FOV, sensitivity, inversion, touch
+size/placement, graphics and frame caps. See the [implementation and remaining
+limitations](docs/shooter-upgrade.md), including actual validation and performance
+limits. This is an original stylized upgrade; combat currently targets practice
+silhouettes and awards no persistent rewards.

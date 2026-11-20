@@ -1,0 +1,138 @@
+extends Control
+## Each touch index keeps its role until release; actions never cancel other fingers.
+signal jumped
+signal reloaded
+signal looked(relative: Vector2)
+var fingers: Dictionary = {}
+var movement := Vector2.ZERO
+var origin := Vector2.ZERO
+var actions: Dictionary = {}
+var enabled := false
+var touch_enabled := false
+var buttons: Dictionary = {}
+var combat: Dictionary = {}
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	touch_enabled = OS.has_feature("mobile")
+	get_window().focus_exited.connect(reset)
+
+
+func reset() -> void:
+	fingers.clear()
+	actions.clear()
+	movement = Vector2.ZERO
+	queue_redraw()
+
+
+func held(action: String) -> bool:
+	return actions.get(action, 0) > 0
+
+
+func _process(_delta: float) -> void:
+	var screen := get_viewport_rect().size
+	buttons = {
+		"fire": Rect2(screen - Vector2(190, 220), Vector2(68, 68)),
+		"aim": Rect2(screen - Vector2(84, 268), Vector2(54, 54)),
+		"reload": Rect2(screen - Vector2(255, 134), Vector2(56, 48)),
+		"crouch": Rect2(screen - Vector2(175, 134), Vector2(56, 48)),
+		"jump": Rect2(screen - Vector2(90, 160), Vector2(56, 48)),
+		"sprint": Rect2(Vector2(48, screen.y - 245), Vector2(56, 48))
+	}
+	visible = enabled
+	if visible:
+		queue_redraw()
+
+
+func _input(event: InputEvent) -> void:
+	if not enabled:
+		reset()
+		return
+	if event is InputEventScreenTouch:
+		touch_enabled = true
+		if event.pressed:
+			var role := "look"
+			for action in buttons:
+				if buttons[action].has_point(event.position):
+					role = action
+					break
+			if role == "look" and event.position.x < size.x * 0.42:
+				if "move" in fingers.values():
+					return
+				role = "move"
+				origin = event.position
+			fingers[event.index] = role
+			if role == "jump":
+				jumped.emit()
+			elif role == "reload":
+				reloaded.emit()
+			elif role != "look" and role != "move":
+				actions[role] = actions.get(role, 0) + 1
+		elif fingers.has(event.index):
+			var role: String = fingers[event.index]
+			fingers.erase(event.index)
+			if role == "move":
+				movement = Vector2.ZERO
+			else:
+				actions[role] = maxi(0, actions.get(role, 0) - 1)
+	elif event is InputEventScreenDrag and fingers.has(event.index):
+		if fingers[event.index] == "move":
+			movement = ((event.position - origin) / 55.0).limit_length()
+		elif fingers[event.index] == "look":
+			looked.emit(event.relative)
+
+
+func _draw() -> void:
+	if not enabled:
+		return
+	var font := ThemeDB.fallback_font
+	draw_string(
+		font,
+		Vector2(22, size.y - 48),
+		"OUTRIDER / 100 HP",
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		14,
+		Color("e8e2c8")
+	)
+	draw_rect(Rect2(22, size.y - 35, 145, 4), Color("d6c997"))
+	draw_string(
+		font,
+		Vector2(size.x - 230, size.y - 48),
+		"%s / %02d" % [str(combat.get("weapon", "AR-4")).to_upper(), int(combat.get("ammo", 30))],
+		HORIZONTAL_ALIGNMENT_RIGHT,
+		210,
+		22,
+		Color("e8e2c8")
+	)
+	var reticle := size / 2
+	for direction in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		draw_line(reticle + direction * 5, reticle + direction * 12, Color("e8e2c8"), 1, true)
+	if not touch_enabled:
+		return
+	var center := Vector2(85, size.y - 105)
+	draw_arc(center, 52, 0, TAU, 40, Color(0.86, 0.81, 0.63, 0.5), 2, true)
+	draw_circle(center + movement * 34, 19, Color(0.9, 0.9, 0.78, 0.5))
+	for action in buttons:
+		var rect: Rect2 = buttons[action]
+		draw_style_box(_button_style(held(action)), rect)
+		draw_string(
+			font,
+			rect.position + Vector2(5, 29),
+			action.to_upper(),
+			HORIZONTAL_ALIGNMENT_CENTER,
+			rect.size.x - 10,
+			11,
+			Color("e8e2c8")
+		)
+
+
+func _button_style(pressed: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.18, 0.22, 0.16, 0.8 if pressed else 0.4)
+	style.border_color = Color("d6c997")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	return style
