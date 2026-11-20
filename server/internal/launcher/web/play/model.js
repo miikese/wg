@@ -113,6 +113,7 @@ export class WorldModel {
   }
   canMove() { return this.zoneID && (!this.mission || this.mission.lifecycle === 'running' && !this.mission.participants?.find(p => p.character_id === this.selfID)?.downed && !this.mission.objectives.every(o => o.state === 'complete')); }
   input(move, jump=false) {
+    this.intent=direction(move.x,move.z);
     if (!this.canMove()) return null;
     if(this.pending.length>=8||this.now()-this.updatedAt>1000){
       // Release intent still reaches the server when prediction is suspended.

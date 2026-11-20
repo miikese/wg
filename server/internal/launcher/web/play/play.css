@@ -28,3 +28,16 @@ button{border-radius:3px;background:#242d26}.primary{color:#1b211a}.primary:hove
 @media(max-height:500px) and (orientation:landscape){body:has(#game:not([hidden])) .topbar{height:35px}.skybar{height:25px}.viewport{height:calc(100dvh - 60px);min-height:250px}.context{bottom:98px;max-width:45%}.operator-health{bottom:8px}.weapon-readout{bottom:8px}.touch-stick{bottom:45px;width:86px;height:86px}.touch-actions{bottom:40px}.shooter-touch #touch-fire{bottom:133px;width:62px;height:62px}.shooter-touch #touch-aim{bottom:160px;width:45px;height:45px}.shooter-touch #touch-sprint{bottom:140px;width:45px;height:45px}.shooter-touch #touch-crouch{bottom:63px;width:46px;height:46px}.shooter-touch #touch-reload{bottom:83px;width:46px;height:46px}.score-readout{top:90px}.game-footer{height:95px}.tools{max-width:calc(100% - 105px)}.tools #capture-mouse{display:none}.controller-status{bottom:218px}}
 .score-readout{right:auto;left:50%;top:68px;transform:translateX(-50%);text-align:center}
 @media(pointer:coarse),(max-width:780px){.score-readout{top:100px}.score-readout>span{font-size:7px}.score-readout>strong{font-size:18px}.score-readout>small{display:none}}
+/* Separate held actions from the HUD and from one another on compact screens. */
+@media(pointer:coarse),(max-width:780px){
+  .touch-stick{bottom:72px}.shooter-touch #touch-sprint{bottom:185px}
+  .touch-actions{inset:0;display:block;pointer-events:none}.touch-actions button{position:absolute;pointer-events:auto;min-height:0}
+  .touch-actions #touch-jump{right:var(--touch-right);bottom:148px;width:56px;height:56px;border-radius:50%}
+  .touch-actions #touch-action{right:var(--touch-right);bottom:78px;width:56px;height:56px;border-radius:50%}
+  .touch-actions #zoom-in,.touch-actions #zoom-out{bottom:45px;width:28px;height:28px;padding:2px;font-size:16px}
+  .touch-actions #zoom-in{left:calc(50% - 40px)}.touch-actions #zoom-out{left:calc(50% + 4px)}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .shooter-touch #touch-aim{bottom:185px;width:44px;height:44px}
+  .touch-actions #touch-jump{bottom:124px;width:44px;height:44px}.touch-actions #touch-action{bottom:65px;width:44px;height:44px}
+}

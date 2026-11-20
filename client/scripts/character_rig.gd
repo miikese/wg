@@ -1,5 +1,6 @@
 extends Node3D
 ## Bone attachments give imported modular meshes stable slot anchors.
+const UpperBody = preload("res://scripts/operator_upper_body.gd")
 const SLOTS := ["head", "top", "bottom", "shoes", "accessory", "full_skin"]
 var config: Dictionary = JSON.parse_string(
 	FileAccess.get_file_as_string("res://data/client_rig.json")
@@ -12,6 +13,8 @@ var appearance: Dictionary = {}
 var operator: Node3D
 var animator: AnimationPlayer
 var animation := ""
+var locomotion := ""
+var upper_body
 
 
 func _ready() -> void:
@@ -25,6 +28,32 @@ func _ready() -> void:
 		operator = imported.instantiate()
 		base.add_child(operator)
 		animator = operator.find_child("AnimationPlayer", true, false)
+		if animator.has_animation_library(""):
+			var library = animator.get_animation_library("").duplicate(true)
+			animator.remove_animation_library("")
+			animator.add_animation_library("", library)
+		for clip in [
+			"idle",
+			"walk",
+			"run",
+			"sprint",
+			"crouch",
+			"sit",
+			"backward",
+			"strafe_left",
+			"strafe_right",
+			"forward_left",
+			"forward_right",
+			"backward_left",
+			"backward_right"
+		]:
+			if animator.has_animation(clip):
+				animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+		var rigs := operator.find_children("*", "Skeleton3D", true, false)
+		if not rigs.is_empty():
+			upper_body = UpperBody.new()
+			upper_body.animator = animator
+			rigs[0].add_child(upper_body)
 		animate(0, false)
 	else:
 		_make_parts(base, config.base, Color(config.skin_color))
@@ -54,6 +83,7 @@ func _make_parts(parent: Node3D, definitions: Array, color: Color) -> void:
 
 func apply(outfit: Dictionary) -> void:
 	appearance = outfit.duplicate(true)
+	_paint_operator(outfit)
 	base.visible = not outfit.has("full_skin")
 	for slot in SLOTS:
 		var anchor: Node3D = anchors[slot]
@@ -80,6 +110,11 @@ func apply(outfit: Dictionary) -> void:
 			if asset is PackedScene:
 				anchor.add_child(asset.instantiate())
 		else:
+			if is_instance_valid(operator) and slot != "full_skin":
+				var marker := Node3D.new()
+				marker.name = "wardrobe_color_" + slot
+				anchor.add_child(marker)
+				continue
 			var tint := Color(config.rarity_colors.get(item.rarity, "c8c8c8"))
 			# Different owned items remain visually distinguishable as primitives.
 			tint = tint.lightened(float(posmod(key.hash(), 5)) * 0.07)
@@ -108,16 +143,61 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 	if not is_instance_valid(animator):
 		return
 	var gait := "jump" if airborne else "run" if speed > 4 else "walk" if speed > 0.2 else "idle"
-	if state.get("reload", false):
-		gait = "reload"
-	elif state.get("fire", false):
-		gait = "fire"
-	elif state.get("aim", false):
-		gait = "aim"
-	elif state.get("crouch", false):
+	if not airborne and state.get("crouch", false):
 		gait = "crouch"
-	elif state.get("sprint", false) and speed > 0.2:
-		gait = "sprint"
-	if animation != gait and animator.has_animation(gait):
+	var action := ""
+	if not airborne:
+		action = (
+			"reload"
+			if state.get("reload", false)
+			else "fire" if state.get("fire", false) else "aim" if state.get("aim", false) else ""
+		)
+		if state.get("sprint", false) and speed > 0.2 and action.is_empty():
+			gait = "sprint"
+	var movement: Vector2 = state.get("move", Vector2.ZERO)
+	if (
+		speed > 0.2
+		and not airborne
+		and not state.get("crouch", false)
+		and (state.get("aim", false) or state.get("fire", false))
+	):
+		var side := "left" if movement.x < -0.2 else "right" if movement.x > 0.2 else ""
+		if movement.y > 0.2:
+			gait = "backward_" + side if not side.is_empty() else "backward"
+		elif absf(movement.y) < 0.2 and not side.is_empty():
+			gait = "strafe_" + side
+		elif movement.y < -0.2 and not side.is_empty():
+			gait = "forward_" + side
+	if locomotion != gait and animator.has_animation(gait):
 		animator.play(gait, 0.18)
-		animation = gait
+		locomotion = gait
+	if is_instance_valid(upper_body):
+		upper_body.select(action)
+	animation = action if not action.is_empty() else gait
+
+
+func _paint_operator(outfit: Dictionary) -> void:
+	if not is_instance_valid(operator):
+		return
+	for mesh_node in operator.find_children("*", "MeshInstance3D", true, false):
+		for surface in range(mesh_node.mesh.get_surface_count()):
+			var source = mesh_node.mesh.surface_get_material(surface)
+			if (
+				not source is StandardMaterial3D
+				or not source.resource_name.begins_with("operator_")
+			):
+				continue
+			var slot: String = source.resource_name.trim_prefix("operator_")
+			if not outfit.has(slot):
+				mesh_node.set_surface_override_material(surface, null)
+				continue
+			var key: String = outfit[slot]
+			var rarity := "common"
+			for item in items:
+				if item.asset_key == key and item.slot == slot:
+					rarity = item.rarity
+			var material = source.duplicate()
+			material.albedo_color = Color(config.rarity_colors.get(rarity, "c8c8c8")).lightened(
+				float(posmod(key.hash(), 5)) * 0.07
+			)
+			mesh_node.set_surface_override_material(surface, material)

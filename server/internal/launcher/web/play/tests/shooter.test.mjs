@@ -20,6 +20,8 @@ test('settings bound graphics, sensitivity, frame caps and mobile control placem
 test('original operator is a self contained skinned glTF with all authored action clips inside the mobile triangle budget',async()=>{
  const bytes=await readFile(new URL('../assets/characters/operators/outrider.glb',import.meta.url));assert.equal(bytes.readUInt32LE(0),0x46546c67);
  const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());assert.equal(gltf.skins[0].joints.length,16);
+ for(const clip of gltf.animations){const targets=new Set();for(const channel of clip.channels){const key=channel.target.node+':'+channel.target.path;assert.ok(!targets.has(key),'duplicate animation channel '+clip.name);targets.add(key);}}
+ for(const slot of ['head','top','bottom','shoes','accessory'])assert.ok(gltf.materials.some(m=>m.name==='operator_'+slot),'wardrobe material '+slot);
  const names=new Set(gltf.animations.map(a=>a.name));for(const name of ['idle','walk','run','sprint','forward_left','forward_right','backward','strafe_left','strafe_right','jump','land','crouch','stand','slide','reload','aim','ads','fire','switch','melee','damage','death','victory'])assert.ok(names.has(name),name);
  assert.ok(gltf.meshes[0].primitives.every(p=>p.attributes.JOINTS_0!==undefined&&p.attributes.WEIGHTS_0!==undefined));
  const triangles=gltf.meshes[0].primitives.reduce((sum,p)=>sum+gltf.accessors[p.indices].count/3,0);assert.ok(triangles>4000&&triangles<6000);assert.equal(gltf.images[0].mimeType,'image/png');
@@ -33,4 +35,21 @@ test('held fire runs on the input clock without render frames and respects clien
  for(let now=1000;now<=2000;now+=50)shooter.input(now);
  assert.equal(sent.length,7);assert.ok(sent.every(m=>m.type==='combat'&&m.combat.action==='fire'));
  shooter.actions.set('fire','finger',false);shooter.input(2200);assert.equal(sent.length,7);
+});
+
+test('imported operator paints owned slots without mutating other actors and retains the wave action',async()=>{
+ const THREE=await import('../vendor/three.module.js'),{GLTFLoader}=await import('../vendor/GLTFLoader.js'),{CharacterLibrary}=await import('../characters.js');
+ const bytes=await readFile(new URL('../assets/characters/operators/outrider.glb',import.meta.url));
+ const loader=new GLTFLoader();loader.register(()=>({name:'TEST_LOCAL_TEXTURE',loadTexture:async()=>new THREE.Texture()}));
+ const asset=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+ const library=new CharacterLibrary({loadAssets:false,operator:'operators/outrider'});library.asset=async key=>key===library.operator?asset:null;
+ const owner=library.create({top:'wardrobe/top/street_tee'},[],'owner'),observer=library.create({},[],'observer');
+ await new Promise(resolve=>setTimeout(resolve,0));
+ const material=(root,name)=>{let found;root.traverse(mesh=>{if(mesh.material?.name===name)found=mesh.material;});return found;};
+ assert.equal(owner.loaded.length,1);assert.equal(observer.loaded.length,1);
+ const source=material(asset.scene,'operator_top'),painted=material(owner.loaded[0],'operator_top');
+ assert.notEqual(painted,source);assert.equal(material(observer.loaded[0],'operator_top'),source);assert.notEqual(painted.color.getHexString(),source.color.getHexString());
+ assert.equal(material(owner.loaded[0],'operator_bottom'),material(observer.loaded[0],'operator_bottom'));
+ owner.operatorState={};owner.wave(1000);owner.update(.05,2,0,1100);assert.equal(owner.root.userData.animation,'wave');
+ library.dispose();const geometries=new Set(),materials=new Set();asset.scene.traverse(mesh=>{if(mesh.isMesh){geometries.add(mesh.geometry);materials.add(mesh.material);mesh.skeleton?.dispose();}});for(const geometry of geometries)geometry.dispose();for(const mat of materials){mat.map?.dispose();mat.dispose();}
 });

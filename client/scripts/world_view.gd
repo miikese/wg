@@ -1,17 +1,24 @@
 extends Node3D
 const Actor = preload("res://scripts/actor.gd")
+const TacticalCity = preload("res://scripts/tactical_city.gd")
+const ShooterRange = preload("res://scripts/shooter_range.gd")
 const Lighting = preload("res://scripts/lighting.gd")
 
 var model
 var stage: Node3D
 var actors: Dictionary = {}
+var city
+var practice_range
+var combat_state: Dictionary = {}
+var camera_focus := Vector3.ZERO
+var camera_focus_ready := false
 var camera: Camera3D
 var quality := "low" if OS.has_feature("mobile") else "medium"
 var first_person := false
 var operator_state: Dictionary = {}
 var yaw := 0.0
-var pitch := -0.55
-var distance := 8.0
+var pitch := 0.0
+var distance := 4.2
 var sun: DirectionalLight3D
 var environment: Environment
 var sky_material: ProceduralSkyMaterial
@@ -62,6 +69,9 @@ func box(parent: Node, point: Vector3, size: Vector3, color: Color) -> MeshInsta
 
 
 func _build_stage() -> void:
+	camera_focus_ready = false
+	practice_range = null
+	city = null
 	windows.clear()
 	markers.clear()
 	for child in stage.get_children():
@@ -80,62 +90,28 @@ func _build_stage() -> void:
 		Color("354e51")
 	)
 	if model.zone_id == "hub":
-		box(stage, Vector3(0, 0.01, 0), Vector3(60, 0.02, 8), Color("646d79"))
-		box(stage, Vector3(0, 0.015, 0), Vector3(8, 0.02, 60), Color("646d79"))
-		var art: Dictionary = JSON.parse_string(
-			FileAccess.get_file_as_string("res://data/client_hub.json")
+		practice_range = ShooterRange.new()
+		stage.add_child(practice_range)
+		var profiles: Dictionary = (
+			JSON
+			. parse_string(FileAccess.get_file_as_string("res://data/client_hub.json"))
+			. weapon_profiles
 		)
-		# Hub facade metadata moved into building content in the browser room phase.
-		# Native placeholder geometry reads the same authored dimensions.
-		if not art.has("buildings"):
-			art.buildings = []
-			for id in model.zone.get("building_ids", []):
-				var building: Dictionary = JSON.parse_string(
-					FileAccess.get_file_as_string("res://data/buildings/" + id + ".json")
-				)
-				art.buildings.append(
-					{
-						"position": [building.position.x, building.height / 2, building.position.z],
-						"size": [building.footprint.x, building.height, building.footprint.z],
-						"color": "#" + str(building.wall_color)
-					}
-				)
-		for building in art.get("buildings", []):
-			box(
-				stage,
-				Vector3(building.position[0], building.position[1], building.position[2]),
-				Vector3(building.size[0], building.size[1], building.size[2]),
-				Color(building.color)
+		practice_range.configure(model.zone, profiles, camera)
+		city = TacticalCity.new()
+		stage.add_child(city)
+		city.configure(model.zone)
+		if city.materials.has("glass"):
+			windows.append(city.materials.glass)
+		for id in model.zone.get("building_ids", []):
+			var building: Dictionary = JSON.parse_string(
+				FileAccess.get_file_as_string("res://data/buildings/" + id + ".json")
 			)
-			for level in range(1, maxi(2, int(building.size[1] / 2))):
-				for column in [-1, 0, 1]:
-					var window := box(
-						stage,
-						Vector3(
-							building.position[0] + column * 2,
-							level * 2,
-							building.position[2] + building.size[2] / 2 + 0.02
-						),
-						Vector3(0.9, 1, 0.04),
-						Color("ffc68b")
-					)
-					var material: StandardMaterial3D = window.material_override
-					material.emission_enabled = true
-					material.emission = Color("ffd39c")
-					windows.append(material)
-		if model.home.has("layout"):
-			var door: Dictionary = model.home.layout.door.position
-			box(stage, Vector3(door.x, 1, door.z - 1.3), Vector3(1.5, 2, 0.2), Color("d3ae68"))
-			_sign(stage, "Home door [H]", Vector3(door.x, 2.6, door.z - 1.3))
-		var board: Dictionary = art.board
-		box(stage, Vector3(board.x, 1, board.z), Vector3(1.8, 2, 0.2), Color("779f8c"))
-		_sign(stage, "Mission board [M]", Vector3(board.x, 2.7, board.z))
-		for store in model.zone.get("clothing_stores", []):
-			_sign(stage, "Clothing store", Vector3(store.position.x, 2.4, store.position.z))
-		for point in art.get("trees", []):
-			box(stage, Vector3(point[0], 1, point[1]), Vector3(0.5, 2, 0.5), Color("8c6b55"))
-			box(stage, Vector3(point[0], 3, point[1]), Vector3(2.5, 3, 2.5), Color("4f956e"))
-
+			_sign(
+				stage,
+				building.title,
+				Vector3(building.position.x, building.height + 0.7, building.position.z)
+			)
 	elif model.zone_id.begins_with("house:") and model.house.has("layout"):
 		var layout: Dictionary = model.house.layout
 		var mirror: Dictionary = layout.mirror.position
@@ -219,15 +195,49 @@ func _process(delta: float) -> void:
 			actors[id].visible = not first_person
 		else:
 			actors[id].interpolate(Time.get_ticks_msec())
-	var focus := Vector3(model.predicted.x, 1.2, model.predicted.y)
+	var focus := Vector3(
+		model.predicted.x,
+		1.5 + model.flight.x - (0.28 if operator_state.get("crouch", false) else 0.0),
+		model.predicted.y
+	)
+	focus += Vector3(cos(yaw) * 0.4, 0, -sin(yaw) * 0.4)
+	if not camera_focus_ready:
+		camera_focus = focus
+		camera_focus_ready = true
+	else:
+		camera_focus = camera_focus.lerp(focus, 1 - exp(-delta * 12))
+	focus = camera_focus
+	if is_instance_valid(city):
+		city.update_player(model.predicted, first_person)
+	if is_instance_valid(practice_range):
+		var kind := "rifle"
+		for weapon in model.zone.get("training", {}).get("weapons", []):
+			if weapon.id == combat_state.get("weapon", "ar4"):
+				kind = weapon.class
+		practice_range.update_view(kind, first_person, operator_state.get("aim", false))
 	var offset := Vector3(sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch)) * distance
-	camera.position = focus + offset
+	var desired := focus + offset
+	if desired.y < 0.2:
+		desired = focus.lerp(
+			desired, clampf((focus.y - 0.2) / maxf(0.001, focus.y - desired.y), 0, 1)
+		)
+	if is_instance_valid(city):
+		var query := PhysicsRayQueryParameters3D.create(focus, desired)
+		query.hit_from_inside = true
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if not hit.is_empty():
+			desired = hit.position + hit.normal * 0.15
+	camera.position = desired
 	camera.look_at(focus)
 	camera.fov = lerpf(
 		camera.fov, 55.0 if operator_state.get("aim", false) else 75.0, 1 - exp(-delta * 14)
 	)
 	if first_person:
-		camera.position = Vector3(model.predicted.x, 1.65 + model.flight.x, model.predicted.y)
+		camera.position = Vector3(
+			model.predicted.x,
+			1.65 + model.flight.x - (0.28 if operator_state.get("crouch", false) else 0.0),
+			model.predicted.y
+		)
 		camera.look_at(
 			camera.position + Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
 		)
@@ -312,3 +322,9 @@ func _sync_markers() -> void:
 func look(relative: Vector2) -> void:
 	yaw -= relative.x * 0.005
 	pitch = clampf(pitch - relative.y * 0.005, -1.25, 0.6)
+
+
+func receive_combat(state: Dictionary) -> void:
+	combat_state = state
+	if is_instance_valid(practice_range):
+		practice_range.receive(state)

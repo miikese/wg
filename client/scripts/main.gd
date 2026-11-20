@@ -243,7 +243,10 @@ func _enter_world(connect: bool = true) -> void:
 func _frame(frame: Dictionary) -> void:
 	if frame.get("type") == "combat":
 		combat_state = frame.combat
+		if is_instance_valid(view):
+			view.receive_combat(combat_state)
 		combat_reload = Time.get_ticks_msec() + int(combat_state.reload_ms)
+		return
 	if model == null:
 		return
 	if model.apply(frame):
@@ -307,6 +310,8 @@ func _physics_process(_delta: float) -> void:
 	)
 	direction = move * float(movement_config[mode])
 	view.operator_state = {
+		"yaw": view.yaw,
+		"move": move.rotated(view.yaw),
 		"crouch": crouch,
 		"aim": aim,
 		"sprint": sprint,
@@ -336,6 +341,7 @@ func _physics_process(_delta: float) -> void:
 	if (
 		operator_controls.enabled
 		and model.zone_id == "hub"
+		and model.entities.get(model.self_id, {}).get("pose", {}).get("kind", "") != "sit"
 		and model.mission.is_empty()
 		and now >= combat_next
 		and now >= combat_reload
@@ -353,7 +359,21 @@ func _physics_process(_delta: float) -> void:
 		combat_next = now + interval
 		NetClient.send(
 			"combat",
-			{"combat": {"action": "fire", "yaw": wrapf(view.yaw, -PI, PI), "pitch": view.pitch}}
+			{
+				"combat":
+				{
+					"action": "fire",
+					"yaw":
+					wrapf(view.yaw - (0.0 if view.first_person else atan2(0.4, 30.0)), -PI, PI),
+					"pitch":
+					(
+						view.pitch
+						+ atan2(
+							(0.15 if view.first_person else 0.0) - (0.28 if crouch else 0.0), 30.0
+						)
+					)
+				}
+			}
 		)
 		view.operator_state.fire = true
 	var intent: Dictionary = model.predict(direction, jump_queued)

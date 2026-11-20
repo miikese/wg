@@ -60,13 +60,19 @@ func interpolate(now_ms: int, delay_ms: int = 250) -> void:
 func _process(delta: float) -> void:
 	var displacement := position - _last_position
 	displacement.y = 0
+	var visual_height := 0.0
 	if displacement.length() > 0.001:
 		rotation.y = lerp_angle(
 			rotation.y, atan2(-displacement.x, -displacement.z), minf(1, delta * 12)
 		)
 		_walk_time += delta * 9
-		geometry.position.y = absf(sin(_walk_time)) * 0.05
-	else:
-		geometry.position.y = lerpf(geometry.position.y, 0, minf(1, delta * 12))
+		visual_height = absf(sin(_walk_time)) * 0.05
+	if operator_state.get("aim", false) or operator_state.get("fire", false):
+		rotation.y = lerp_angle(
+			rotation.y, float(operator_state.get("yaw", rotation.y)), minf(1, delta * 12)
+		)
+	if operator_state.get("crouch", false) and position.y <= 0.01:
+		visual_height -= 0.22
+	geometry.position.y = lerpf(geometry.position.y, visual_height, minf(1, delta * 12))
 	geometry.animate(displacement.length() / maxf(delta, 0.001), position.y > 0.01, operator_state)
 	_last_position = position

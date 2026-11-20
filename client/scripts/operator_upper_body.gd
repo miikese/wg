@@ -1,0 +1,49 @@
+extends SkeletonModifier3D
+## Apply imported arm/torso tracks after locomotion, without replacing leg poses.
+var animator: AnimationPlayer
+var action := ""
+var elapsed := 0.0
+var weight := 0.0
+var desired := 0.0
+
+
+func select(value: String) -> void:
+	if action != value and not value.is_empty():
+		elapsed = 0.0
+	if not value.is_empty():
+		action = value
+	desired = 0.0 if value.is_empty() else 1.0
+
+
+func _process(delta: float) -> void:
+	elapsed += delta
+	weight = lerpf(weight, desired, 1.0 - exp(-delta * 15.0))
+
+
+func _process_modification() -> void:
+	if weight < 0.001 or not is_instance_valid(animator) or not animator.has_animation(action):
+		return
+	var rig := get_skeleton()
+	var clip := animator.get_animation(action)
+	var sample := minf(elapsed, maxf(0.0, clip.length - 0.001))
+	if action in ["aim", "ads", "fire"]:
+		sample = fmod(elapsed, maxf(0.01, clip.length))
+	for track in range(clip.get_track_count()):
+		if clip.track_get_type(track) != Animation.TYPE_ROTATION_3D:
+			continue
+		var path := clip.track_get_path(track)
+		if path.get_subname_count() == 0:
+			continue
+		var bone_name: String = path.get_subname(0)
+		if not (
+			bone_name in ["spine", "head"]
+			or bone_name.begins_with("arm_")
+			or bone_name.begins_with("forearm_")
+			or bone_name.begins_with("hand_")
+		):
+			continue
+		var bone := rig.find_bone(bone_name)
+		if bone < 0:
+			continue
+		var target := clip.rotation_track_interpolate(track, sample)
+		rig.set_bone_pose_rotation(bone, rig.get_bone_pose_rotation(bone).slerp(target, weight))

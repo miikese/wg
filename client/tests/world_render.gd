@@ -28,7 +28,10 @@ func _run() -> void:
 	root.add_child(view)
 	view.sync_entities()
 	assert(view.actors.size() == 2)
-	assert(view.stage.get_child_count() > 10)
+	assert(view.stage.get_child_count() > 2)
+	assert(view.city.rooms.size() == state.zone.building_ids.size())
+	assert(view.city.records.has("box:solid"))
+	assert(view.practice_range.targets.size() == state.zone.training.targets.size())
 	for index in range(10):
 		await process_frame
 	view.update_lighting(0.5)
@@ -46,16 +49,22 @@ func _run() -> void:
 	root.get_texture().get_image().save_png("user://phase9-night.png")
 	state.apply(
 		{
-			"type": "delta", "zone_id": "hub", "tick": 11, "last_seq": 0,
+			"type": "delta",
+			"zone_id": "hub",
+			"tick": 11,
+			"last_seq": 0,
 			"self_position": {"x": 0, "z": 0},
 			"self_flight": {"height": 0.9, "velocity": 0},
-			"updated": [
+			"updated":
+			[
 				{
-					"id": "me", "position": {"x": 0, "z": 0},
+					"id": "me",
+					"position": {"x": 0, "z": 0},
 					"flight": {"height": 0.9, "velocity": 0}
 				},
 				{
-					"id": "other", "position": {"x": 2, "z": 0},
+					"id": "other",
+					"position": {"x": 2, "z": 0},
 					"flight": {"height": 0.9, "velocity": 0}
 				}
 			]

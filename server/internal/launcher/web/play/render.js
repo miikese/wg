@@ -117,7 +117,7 @@ export class Renderer {
     const seat=entity.pose&&this.furnishings?.targets.find(t=>t.id===entity.pose.target_id);
     const flight=this.model.renderFlight?.(entity)||{height:0,velocity:0};
     entry.rig.operatorState=entity.id===this.model.selfID?this.operatorState:null;
-    entry.group.position.set(position.x,flight.height,position.z);entry.rig.update(dt,speed,this.model.renderYaw?.(entity)??0,now,entity.pose?{...entity.pose,seatHeight:seat?.seatHeight,backOffset:seat?.backOffset}:null,flight);
+    entry.group.position.set(position.x,flight.height,position.z);entry.rig.update(dt,speed,entity.id===this.model.selfID&&(this.operatorState?.aim||this.operatorState?.fire)?this.yaw:this.model.renderYaw?.(entity)??0,now,entity.pose?{...entity.pose,seatHeight:seat?.seatHeight,backOffset:seat?.backOffset}:null,flight);
     entry.group.userData.label.textContent=entity.id===this.model.selfID?'You':/^Guest_[a-f0-9]{16}$/i.test(entity.name)?`Guest ${entity.name.slice(6,10)}`:entity.name;
     entry.last={...position};entry.seen=true;
   }
@@ -125,7 +125,7 @@ export class Renderer {
   updateLabels(camera) {
     for(const group of [...this.avatars.values()].map(e=>e.group).concat([...this.markers.values()])){
       const label=group.userData.label;this.projected.copy(group.position);this.projected.y+=2.8;this.projected.project(camera);
-      const visible=this.projected.z>-1&&this.projected.z<1&&Math.abs(this.projected.x)<1&&Math.abs(this.projected.y)<1;label.hidden=!visible;
+      const visible=this.projected.z>-1&&this.projected.z<1&&Math.abs(this.projected.x)<1&&Math.abs(this.projected.y)<1;label.hidden=!visible||group.visible===false;
       if(visible)label.style.transform=`translate(${(this.projected.x*.5+.5)*this.width}px,${(-this.projected.y*.5+.5)*this.height}px) translate(-50%,-100%)`;
     }
   }
@@ -139,6 +139,7 @@ export class Renderer {
     this.lamps.forEach((light,i)=>{light.visible=i<QUALITY[this.quality].lamps&&daylight<.3;light.intensity=6*(1-daylight);});
     for(const material of this.materials.values())if(material.emissive.getHex())material.emissiveIntensity=.08+(1-daylight)*.9;
     const self=this.model.entities.get(this.model.selfID),seat=self?.pose&&this.furnishings?.targets.find(t=>t.id===self.pose.target_id),focus=furnitureView(p,self?.yaw||0,seat);
+    if(this.shooterSettings&&!seat&&!this.topDown){focus.y=1.5+(this.model.flight?.height||0)-(this.operatorState?.crouch ? .28 : 0);focus.x+=Math.cos(this.yaw)*(this.shoulderOffset||0);focus.z-=Math.sin(this.yaw)*(this.shoulderOffset||0);}
     if((seat?.id||'')!==this.seatViewID){this.seatViewID=seat?.id||'';if(seat)this.yaw=furnitureCameraYaw(this.model.zone,p,seat,this.yaw,this.distance,this.pitch);}
     this.target.lerp(this.follow.set(focus.x,focus.y,focus.z),1-Math.exp(-dt*10));const aspect=this.width/this.height,reach=this.distance*1.2;
     Object.assign(this.overhead,{left:-reach*aspect,right:reach*aspect,top:reach,bottom:-reach});this.overhead.updateProjectionMatrix();this.overhead.position.set(this.target.x,60,this.target.z);this.overhead.up.set(0,0,-1);this.overhead.lookAt(this.target);

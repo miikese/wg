@@ -69,7 +69,7 @@ export class CharacterLibrary {
 export class CharacterRig {
   constructor(library,appearance,metadata,seed) {
     this.library=library;this.appearance={...appearance};this.styles=outfitStyles(appearance,metadata);this.root=new THREE.Group();this.root.name='character';this.body=new THREE.Group();this.root.add(this.body);
-    this.parts={};this.mounts={};this.seed=hashKey(seed);this.speed=0;this.stride=0;this.hopAge=1;this.moving=false;this.waveUntil=0;this.disposed=false;this.actions=[];this.loaded=[];this.rarity=Object.values(this.styles).reduce((best,s)=>(RANK[s.rarity]||0)>(RANK[best]||0)?s.rarity:best,'common');
+    this.parts={};this.mounts={};this.seed=hashKey(seed);this.speed=0;this.stride=0;this.hopAge=1;this.moving=false;this.waveUntil=0;this.disposed=false;this.ownedMaterials=new Set();this.actions=[];this.loaded=[];this.rarity=Object.values(this.styles).reduce((best,s)=>(RANK[s.rarity]||0)>(RANK[best]||0)?s.rarity:best,'common');
     this.build();this.root.userData.triangles=triangleCount(this.root);this.root.userData.mascot=this.mascot||'human';this.root.userData.rarity=this.rarity;
     for(const slot of SLOTS)if(appearance[slot])this.attachAsset(slot,appearance[slot]);
     if(!appearance.full_skin&&library.operator)this.attachAsset('full_skin',library.operator);
@@ -135,9 +135,22 @@ export class CharacterRig {
     if(triangleCount(object)+(replacing?0:triangleCount(this.root))>=6000)return;
     if(slot==='full_skin') {const box=new THREE.Box3().setFromObject(object),size=box.getSize(new THREE.Vector3());if(!Number.isFinite(size.y)||size.y<.001)return;this.body.visible=false;if(this.particles)this.particles.visible=false;this.root.add(object);object.scale.setScalar((key===this.library.operator?1.9:2.6)/size.y);object.position.y=-box.min.y*object.scale.y;}
     else {const mount=this.mounts[slot];mount.clear();mount.add(object);}
+    if(key===this.library.operator)this.paintOperator(object);
     this.loaded.push(object);const mixer=new THREE.AnimationMixer(object);const actions=Object.fromEntries(asset.animations.map(clip=>[clip.name.toLowerCase(),mixer.clipAction(clip)]));
-    const lowerActions=Object.fromEntries(asset.animations.filter(clip=>['idle','walk','run','sprint','crouch','backward','strafe_left','strafe_right'].includes(clip.name)).map(clip=>[clip.name,mixer.clipAction(new THREE.AnimationClip('lower_'+clip.name,clip.duration,clip.tracks.filter(track=>/thigh_|calf_|foot_/.test(track.name))))]));
-    actions.idle?.play();this.actions.push({mixer,actions,lowerActions,lowerCurrent:'',current:'idle',fullBody:slot==='full_skin',object,bindPosition:object.position.clone(),arm:object.getObjectByName('arm_right'),armBindZ:object.getObjectByName('arm_right')?.rotation.z||0});this.root.userData.asset=key;this.root.userData.triangles=triangleCount(this.root);
+    const lowerActions=Object.fromEntries(asset.animations.filter(clip=>['idle','walk','run','sprint','crouch','backward','strafe_left','strafe_right','forward_left','forward_right','backward_left','backward_right'].includes(clip.name)).map(clip=>[clip.name,mixer.clipAction(new THREE.AnimationClip('lower_'+clip.name,clip.duration,clip.tracks.filter(track=>/thigh_|calf_|foot_/.test(track.name))))]));
+    actions.idle?.play();this.actions.push({mixer,actions,lowerActions,lowerCurrent:'',current:'idle',fullBody:slot==='full_skin',operator:key===this.library.operator,object,bindPosition:object.position.clone(),arm:object.getObjectByName('arm_right'),armBindZ:object.getObjectByName('arm_right')?.rotation.z||0});this.root.userData.asset=key;this.root.userData.triangles=triangleCount(this.root);
+  }
+  paintOperator(object) {
+    const materials=new Map();
+    object.traverse(mesh=>{if(!mesh.isMesh)return;
+      const paint=source=>{
+        const slot=source.name?.startsWith('operator_')?source.name.slice(9):'';
+        if(!this.appearance[slot]||!this.styles[slot])return source;
+        if(!materials.has(source)){const material=source.clone();material.color.set(this.styles[slot].color).lerp(new THREE.Color('#9a9f83'),.4);materials.set(source,material);this.ownedMaterials.add(material);}
+        return materials.get(source);
+      };
+      mesh.material=Array.isArray(mesh.material)?mesh.material.map(paint):paint(mesh.material);
+    });
   }
   wave(now=performance.now()) {this.waveUntil=now+1800;}
   update(dt,speed,yaw,now,pose=null,flight=null) {
@@ -160,18 +173,20 @@ export class CharacterRig {
     if(this.tail)this.tail.rotation.z=Math.sin(now*.005)*.18;
     if(this.rim&&this.rarity==='mythic')this.rim.scale.set(1.6+Math.sin(now*.005)*.08,2.75,1.45);
     if(this.particles){for(let i=0;i<12;i++){const t=now*.001+i*Math.PI/6;this.matrix.makeScale(.07,.07,.07);this.matrix.setPosition(Math.cos(t)*.75,1.1+Math.sin(t*1.7)*1.05,Math.sin(t)*.75);this.particles.setMatrixAt(i,this.matrix);}this.particles.instanceMatrix.needsUpdate=true;}
-    const gait=sitting?'sit':jumping?'jump':this.speed>4?'run':moving?'walk':'idle';for(const entry of this.actions){let name=sitting?(entry.actions.sit?'sit':'idle'):wave&&entry.actions.wave?'wave':jumping&&!entry.actions.jump?'idle':gait;
-      if(!sitting&&!jumping&&this.operatorState){const state=this.operatorState;name=state.reload?'reload':state.fire?'fire':state.aim?'aim':state.crouch?'crouch':moving&&state.sprint?'sprint':gait;}
-      if(!entry.actions[name])name=gait;
+    const basicGait=sitting?'sit':jumping?'jump':this.speed>4?'run':moving?'walk':'idle';let gait=basicGait;
+    const move=this.operatorState?.move;if(moving&&!sitting&&!jumping&&move&&(this.operatorState.aim||this.operatorState.fire)){const side=move.x<-.2?'left':move.x>.2?'right':'';gait=move.z>.2?(side?'backward_'+side:'backward'):Math.abs(move.z)<.2&&side?'strafe_'+side:move.z<-.2&&side?'forward_'+side:basicGait;}
+    for(const entry of this.actions){let name=sitting?(entry.actions.sit?'sit':'idle'):wave&&entry.actions.wave?'wave':jumping&&!entry.actions.jump?'idle':gait;
+      if(!sitting&&!jumping&&this.operatorState){const state=this.operatorState;name=state.reload?'reload':state.fire?'fire':state.aim?'aim':state.crouch?'crouch':moving&&state.sprint?'sprint':wave&&entry.actions.wave?'wave':gait;}
+      if(!entry.actions[name])name=basicGait;
       if(entry.fullBody){const fallback=sitting&&!entry.actions.sit||wave&&!entry.actions.wave&&!entry.arm;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm&&!wave)entry.arm.rotation.z=entry.armBindZ;}
-      if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.18);entry.actions[name]?.reset().fadeIn(.18).play();entry.current=name;}const layered=entry.fullBody&&this.operatorState&&!sitting&&!jumping&&['aim','fire','reload'].includes(name);
+      if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.18);entry.actions[name]?.reset().fadeIn(.18).play();entry.current=name;}const layered=entry.fullBody&&this.operatorState&&!sitting&&!jumping&&['aim','fire','reload','wave'].includes(name);
       const lower=layered?(this.operatorState.crouch?'crouch':gait):'';
       if(entry.lowerCurrent!==lower){entry.lowerActions[entry.lowerCurrent]?.fadeOut(.18);entry.lowerActions[lower]?.reset().fadeIn(.18).play();entry.lowerCurrent=lower;}
       const active=entry.lowerActions[lower]||entry.actions[name];if(['walk','run','sprint'].includes(lower||name))active?.setEffectiveTimeScale(Math.max(.35,this.speed/((lower||name)==='walk'?2.4:(lower||name)==='sprint'?6:4.8)));
-      entry.mixer.update(dt);if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y:0)-(this.operatorState?.crouch ? .22 : 0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
+      entry.mixer.update(dt);if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y-(entry.operator ? .29 : 0):0)-(this.operatorState?.crouch ? .22 : 0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
     this.root.userData.animation=this.operatorState&&this.actions.length?this.actions[0].current:sitting?'sit':jumping?'jump':wave?'wave':gait;
   }
-  dispose() {if(this.disposed)return;this.disposed=true;for(const entry of this.actions){entry.mixer.stopAllAction();entry.mixer.uncacheRoot(entry.mixer.getRoot());}this.effectMaterial?.dispose();this.root.removeFromParent();this.library.rigs.delete(this);}
+  dispose() {if(this.disposed)return;this.disposed=true;for(const entry of this.actions){entry.mixer.stopAllAction();entry.mixer.uncacheRoot(entry.mixer.getRoot());}for(const material of this.ownedMaterials)material.dispose();const skeletons=new Set();for(const object of this.loaded)object.traverse(mesh=>{if(mesh.isSkinnedMesh&&!skeletons.has(mesh.skeleton)){skeletons.add(mesh.skeleton);mesh.skeleton.dispose();}});this.effectMaterial?.dispose();this.root.removeFromParent();this.library.rigs.delete(this);}
 }
 
 export class CharacterPreview {

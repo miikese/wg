@@ -12,8 +12,25 @@ func _run() -> void:
 	await process_frame
 	assert(is_instance_valid(rig.operator) and is_instance_valid(rig.animator))
 	assert(rig.animator.has_animation("walk") and rig.animator.has_animation("reload"))
+	assert(rig.animator.get_animation("walk").loop_mode == Animation.LOOP_LINEAR)
+	assert(is_instance_valid(rig.upper_body))
 	rig.animate(4.8, false, {"aim": true})
 	assert(rig.animation == "aim")
+	rig.animate(1.92, false, {"crouch": true})
+	assert(rig.animation == "crouch")
+	rig.animate(4.8, true, {"crouch": true})
+	assert(rig.animation == "jump")
+	rig.apply({"top": "wardrobe/top/street_tee"})
+	var painted := false
+	for mesh_node in rig.operator.find_children("*", "MeshInstance3D", true, false):
+		for surface in range(mesh_node.mesh.get_surface_count()):
+			var source = mesh_node.mesh.surface_get_material(surface)
+			if source.resource_name == "operator_top":
+				var override = mesh_node.get_surface_override_material(surface)
+				assert(override != null and override != source)
+				assert(override.albedo_color != source.albedo_color)
+				painted = true
+	assert(painted, "Owned outfit must recolour the imported operator")
 	for index in range(5):
 		await process_frame
 	rig.queue_free()

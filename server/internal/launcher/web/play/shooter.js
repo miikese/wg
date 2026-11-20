@@ -18,13 +18,15 @@ export class Shooter {
     Object.assign(this,{renderer,model,controls,send,blocked});
     this.actions=new HeldActions();this.controls.speedProvider=()=>movementScale(this.actions,this.model.content.hub.movement);this.events=new AbortController();this.state=null;this.shotAt=0;this.reloadUntil=0;this.hitUntil=0;this.nextRequest=0;this.effects=[];
     let saved={};try{saved=JSON.parse(localStorage.getItem('mission.shooter.settings')||'{}');}catch{}
+    renderer.pitch=0;renderer.distance=4.2;renderer.shoulderOffset=.4;
     this.settings=safeSettings(saved,matchMedia('(pointer:coarse)').matches);this.applySettings(this.settings);
     for(const action of ['fire','aim','sprint','crouch'])this.actions.bind($('touch-'+action),action);
+    $('touch-fire').addEventListener('pointerdown',()=>this.input(performance.now()),{signal:this.events.signal});
     bindPressAction($('touch-reload'),()=>this.command('reload'));
     $('settings-button').onclick=openSettings;
     $('capture-mouse').onclick=()=>renderer.canvas.requestPointerLock?.();
     const options={signal:this.events.signal};
-    renderer.canvas.addEventListener('pointerdown',event=>{if(event.pointerType==='touch')return;this.actions.set(event.button===2?'aim':'fire','mouse',true);},options);
+    renderer.canvas.addEventListener('pointerdown',event=>{if(event.pointerType==='touch')return;this.actions.set(event.button===2?'aim':'fire','mouse',true);if(event.button===0)this.input(performance.now());},options);
     window.addEventListener('pointerup',event=>{if(event.pointerType==='touch')return;this.actions.set(event.button===2?'aim':'fire','mouse',false);},options);
     const bindings={ShiftLeft:'sprint',ShiftRight:'sprint',ControlLeft:'crouch',ControlRight:'crouch',AltLeft:'walk',AltRight:'walk'};
     document.addEventListener('keydown',event=>{
@@ -48,7 +50,7 @@ export class Shooter {
   receive(state,now=performance.now()) {
     const previous=this.state;this.state=state;
     this.reloadUntil=now+state.reload_ms;
-    if(previous&&state.shots>previous.shots){this.shotAt=now;this.renderer.recoilKick=(this.renderer.recoilKick||0)+this.weapon.recoil*.008;this.flash(now);this.sound();}
+    if(state.shots>(previous?.shots||0)){this.shotAt=now;this.renderer.recoilKick=(this.renderer.recoilKick||0)+this.weapon.recoil*.008;this.flash(now);this.sound();}
     if(state.hit){this.hitUntil=now+180;const target=this.rangeTargets.get(state.hit);if(target)target.userData.hitUntil=now+180;}
   }
   update(now) {
@@ -60,7 +62,9 @@ export class Shooter {
     const aiming=this.actions.held('aim');this.weaponView.update(this.weapon.class,this.settings.perspective==='first',aiming,now,this.shotAt);
     this.controls.speedScale=blocked?1:movementScale(this.actions,this.model.content.hub.movement);
     this.renderer.aiming=aiming;
-    this.renderer.operatorState={aim:aiming,fire:now-this.shotAt<140,reload:now<this.reloadUntil,crouch:this.actions.held('crouch'),sprint:this.actions.held('sprint')};
+    const intent=this.model.intent||{x:0,z:0};
+    const move={x:intent.x*Math.cos(this.renderer.yaw)-intent.z*Math.sin(this.renderer.yaw),z:intent.x*Math.sin(this.renderer.yaw)+intent.z*Math.cos(this.renderer.yaw)};
+    this.renderer.operatorState={move,aim:aiming,fire:now-this.shotAt<140,reload:now<this.reloadUntil,crouch:this.actions.held('crouch'),sprint:this.actions.held('sprint')};
     $('combat-hud').hidden=blocked;$('crosshair').hidden=blocked;$('crosshair').classList.toggle('aiming',aiming);$('crosshair').classList.toggle('hit',now<this.hitUntil);
     $('weapon-name').textContent=this.weapon?.name||'OUTRIDER';$('weapon-class').textContent=this.weapon?.class?.toUpperCase()||'RIFLE';
     $('ammo-count').textContent=String(this.state?.ammo??this.weapon?.magazine??0).padStart(2,'0');$('ammo-max').textContent='/ '+(this.weapon?.magazine??0);
@@ -80,14 +84,18 @@ export class Shooter {
   input(now) {
     const blocked=this.blocked()||!!this.model.mission||this.model.zoneID.startsWith('house:');
     if(blocked){this.reset();return;}
+    if(this.model.entities?.get(this.model.selfID)?.pose?.kind==='sit')return;
     let pads=[];try{pads=navigator.getGamepads?.()||[];}catch{}
     const pad=[...pads].find(p=>p?.connected&&p.mapping==='standard');
     this.actions.set('fire','pad',this.controls.pad.armed&&(pad?.buttons[7]?.value||0)>.5);
     this.actions.set('aim','pad',this.controls.pad.armed&&(pad?.buttons[6]?.value||0)>.5);
     if(!blocked&&this.actions.held('fire')&&now>=this.nextRequest&&now>=this.reloadUntil){
       this.nextRequest=now+(this.weapon?.interval_ms||110);
-      const yaw=Math.atan2(Math.sin(this.renderer.yaw),Math.cos(this.renderer.yaw));
-      this.send('combat',{combat:{action:'fire',yaw,pitch:-this.renderer.pitch}});
+      const first=this.settings?.perspective==='first';
+      const heading=this.renderer.yaw-(first?0:Math.atan2(this.renderer.shoulderOffset||0,30));
+      const yaw=Math.atan2(Math.sin(heading),Math.cos(heading));
+      const height=(first ? .15 : 0)-(this.actions.held('crouch') ? .28 : 0);
+      this.send('combat',{combat:{action:'fire',yaw,pitch:-this.renderer.pitch+Math.atan2(height,30)}});
     }
   }
   applySettings(raw) {
