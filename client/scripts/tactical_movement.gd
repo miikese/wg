@@ -66,7 +66,13 @@ static func advance(
 	var aiming: bool = intent.get("aim", false)
 	if (
 		result.exhausted
-		and ((intent.stance not in ["sprint", "tactical"] and not (request.is_empty() and move.length() > config.run)) or result.stamina >= config.stamina * 0.25)
+		and (
+			(
+				intent.stance not in ["sprint", "tactical"]
+				and not (request.is_empty() and move.length() > config.run)
+			)
+			or result.stamina >= config.stamina * 0.25
+		)
 	):
 		result.exhausted = false
 	if not grounded and result.mode in ["slide", "dodge"]:

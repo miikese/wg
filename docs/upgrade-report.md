@@ -1,0 +1,112 @@
+# Verified upgrade report — 2026-11-20
+
+Project Mission retains **Godot 4.3/GDScript** as its primary native engine,
+**Three.js r160/WebGL** for browser playtesting, and the existing **Go**
+authoritative gateway with PostgreSQL and Redis. This report describes completed
+stages; the entire premium-game specification is still open.
+
+## Movement and multiplayer
+
+Shared Go locomotion now validates run/walk/crouch/aim, sprint/tactical sprint,
+acceleration/braking, stamina, camera-relative directional dodge, sprint-to-slide,
+duration/cooldown and grounded entry. Continuous holds and normalized diagonals
+remain independent of the rendering clock. Go's fixed 20 Hz owner advances
+movement once per tick; flooding packets cannot add movement steps.
+
+Both clients predict and reconcile movement mode, velocity, stamina and timers.
+The hub, homes and all mission types use the same Go integrator. Thin-wall swept
+collision projects blocked velocity onto actual displacement. Home transitions
+cancel momentum while retaining costs and cooldowns. Legacy intent omission does
+not bypass sprint stamina. Native prediction loads the existing authenticated
+expanded world metadata, including building walls and furniture.
+
+Native keyboard/mouse supports WASD, Shift sprint, Z tactical sprint, Ctrl
+crouch/slide, Q/G side dodges, X directional evade, Space jump, mouse fire/aim,
+R reload, 1–4 practice weapons and C perspective. E interaction/F social are
+preserved. Controller and independent touch move/look/action sources remain.
+Actual Windows execution and Android-device input acceptance remain pending.
+
+## Models, animation and graphics
+
+The existing original Outrider GLB is shared unchanged in format between clients:
+5,908 triangles, sixteen joints, twelve material surfaces. It now contains 29
+clips, including a stationary crouch pose, a braced slide and dodge. Native and
+browser locomotion timing uses shared authored nominal speeds. Slide/dodge states
+are replicated to other players; sprint FOV and slide camera height respond to
+movement. The original character remains stylized mobile-budget artwork, requiring
+a production sculpt/rig/texture pass to meet the requested realistic standard.
+
+Godot's native wardrobe now has a large independently lit 3D showroom, full-body
+framing, mouse/touch rotation, zoom, front/rear inspection, idle/run/sprint/aim
+previews, existing-slot filtering, rarity/equipped labels and outfit presets.
+Preview changes are local visual inspection; equip/unequip/save/load continue
+through the real server APIs. Existing appearance persistence and observer
+synchronization are retained. No inventory schema or player-data migration occurred.
+
+![Native operator showroom](media/native-showroom.png)
+
+The showroom adds PBR presentation, warm key/cool rim lighting and filmic tone
+mapping. Native texture imports enable Windows S3TC/BPTC and Android ETC2/ASTC
+variants. Existing town, interiors, missions and batched environment props are
+preserved; this stage does not claim a completed realistic environment redesign.
+
+## Builds
+
+`client/export_presets.cfg` and `client/tools/build_native.py` export the actual
+Godot project, with Internet permission, an arm64 Android preset and x86_64 Windows
+preset. Artifacts are ignored build outputs:
+
+- `.devdata/exports/windows/ProjectMission.exe` — Windows release export, unsigned.
+- `.devdata/exports/android/ProjectMission-debug.apk` — Android debug export,
+  locally signed and verified using APK signature schemes v1/v2/v3.
+
+The APK archive contains the arm64 native Godot engine, GDScript bytecode and
+synchronized JSON, and excludes test scripts. Windows PE format and build checks
+passed. These exports are not store releases or physical-device acceptance.
+See [native export instructions](client-exports.md) for server addresses and tools.
+
+## Validation and performance
+
+- Full Go suite passed, including accounts, bots, houses, missions, social,
+  wardrobe, realtime, persistence and migrations; focused follow-up tests cover
+  home cooldown retention and legacy stamina restrictions.
+- 149 Node checks passed, including real GLB parsing/material isolation, new action
+  clips, gait timing and all six shared movement trajectories.
+- Godot import, unit and graphical checks passed. Showroom tests cover full-body
+  framing, filters, rotate/zoom, preview animation and correct server commands.
+- Native live tests verify equip location checks, preset save/load, observer
+  appearances, sustained run/release, sprint/slide and directional dodges.
+- Two actual graphical Godot main-scene processes verify accounts, visibility,
+  held keyboard movement, wardrobe commands, missions and return to town.
+- Browser live acceptance covers 19 checks, including continuous directions,
+  diagonal normalization, slide recovery, side dodges, moving jumps, combat,
+  camera changes, four simultaneous touch contacts and portrait layout.
+- Go/GDScript linters pass. Build/signature/archive checks pass.
+
+Live testing found and fixed a lost-dodge packet ordering bug, plus a native
+standing-pose null error that stopped the full scene's input loop. Tests now cover
+these paths. The two-window keyboard test explicitly focuses the receiving window
+and waits for authoritative movement rather than relying on shader startup timing.
+
+Graphical correctness checks used Mesa llvmpipe and browser SwiftShader. The
+software browser sample was below the 30 FPS target (around 2–3 FPS); it is **not**
+hardware performance acceptance. Android/Windows device FPS, memory, resolution
+and thermal measurements are still required. Geometry budgets and synchronized
+fixed-step inputs are verified; playable hardware frame rates are not yet accepted.
+
+## Remaining limitations
+
+- Height-aware world navigation, slopes/steps, vault/mantle/climb, prone and
+  collision-aware crouched height. Current mission geometry is bounds-only.
+- Realistic production operators, modular outfits, detailed weapon/environment
+  assets, production IK/foot contact and a complete contextual animation set.
+- Full authoritative PvE/PvP, enemies, damage/death/respawn, lag compensation and
+  combat rewards. Existing shooting remains a safe practice range.
+- Expanded face/hair/vest/glove/backpack inventory categories and actual item
+  thumbnails; current showroom exposes existing catalog slots.
+- Native draggable touch layouts, key remapping, complete quality/settings menus,
+  footsteps/spatial combat audio and richer environmental interactions/weather.
+- Physical Android and Windows runtime/performance acceptance and release signing.
+
+Follow the staged roadmap in [PROGRESS.md](../PROGRESS.md); included assets or
+clips alone are not claims that missing gameplay has been implemented.

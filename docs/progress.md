@@ -357,3 +357,13 @@ rejection, exhaustion and portal cooldown retention are tested. Full Go suite,
 149 Node checks, native import/unit/render checks and both linters passed, with
 19 browser live checks and native multiplayer movement acceptance. Build/device
 and art limits remain explicit in root PROGRESS.md and docs/tactical-movement.md.
+
+## Native showroom and exports
+
+Large full-body Godot preview, drag rotation/zoom, front/rear controls, gait/aim
+previews, existing-slot filtering and real outfit presets are implemented. Shared
+operator clips now number 29, with static crouch idle and braced slide poses;
+locomotion timing follows authored speed metadata. Actual two-window gameplay
+acceptance caught and fixed nullable standing-pose handling in the native input
+loop. Windows and signed arm64 Android export tooling is tracked. The detailed
+report and open production/device gates are in docs/upgrade-report.md.

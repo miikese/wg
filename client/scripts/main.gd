@@ -254,7 +254,9 @@ func _enter_world(connect: bool = true) -> void:
 		if model != joining_model:
 			return
 		if not content.ok:
-			_show_message("Could not load world collision: " + str(content.get("message", "retry login")))
+			_show_message(
+				"Could not load world collision: " + str(content.get("message", "retry login"))
+			)
 			return
 		model.world = content.world
 		NetClient.connect_world()

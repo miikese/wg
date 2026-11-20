@@ -1,6 +1,6 @@
 # Project Mission client assets
 
-The playable client uses primitive meshes defined by `content/client_rig.json` and decoration in `content/client_hub.json`. They are copied into `client/data` by `python3 client/tools/sync_content.py`; edit their source JSON, then regenerate. World bounds, speeds, store positions, house layouts, and cosmetic IDs also come from server content. Mission geometry comes from authenticated board/state responses.
+The default operator uses the original skinned Outrider GLB. Legacy catalog scenes and neutral fallbacks remain supported; decoration and animation tuning come from `content/client_hub.json`. They are copied into `client/data` by `python3 client/tools/sync_content.py`; edit their source JSON, then regenerate. World bounds, speeds, store positions, house layouts, and cosmetic IDs also come from server content. Mission geometry comes from authenticated board/state responses.
 
 For real cosmetics, add a Godot scene at `client/assets/<asset_key>.tscn`, for example `client/assets/wardrobe/head/canvas_cap.tscn`. Catalog keys must exist in `content/items.json`. The rig resolves only matching catalog slot/key pairs and falls back to a colored primitive when no scene exists. Unknown server keys render a neutral placeholder. No player text or unknown key is used as an arbitrary resource path.
 
@@ -16,7 +16,7 @@ Keep `client/data` for generated JSON only; synchronization removes obsolete cop
 
 `assets/operators/outrider.glb` and the browser copy are identical, self-contained
 original Project Mission artwork. Rebuild with `python3 tools/build_operator.py`.
-The source defines contour anatomy, sixteen skin joints, twenty-seven animation
+The source defines contour anatomy, sixteen skin joints, twenty-nine animation
 clips, tactical equipment, embedded camouflage and PBR materials. No downloaded
 character, commercial shooter asset or proprietary reference artwork is bundled.
 The asset is a 5,908-triangle stylized operator; production facial art, IK and

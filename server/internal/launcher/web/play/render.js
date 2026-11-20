@@ -20,7 +20,7 @@ export class Renderer {
   constructor(canvas,minimap,model,scene) {
     this.canvas=canvas;this.map=minimap;this.model=model;this.scene=scene;
     this.topDown=false;this.yaw=0;this.pitch=Math.atan2(1.2,5);this.distance=5;this.width=0;this.height=0;this.zoneKey='';this.lastAt=0;this.frames=0;this.fpsAt=0;this.renderFrames=0;
-    this.characters=new CharacterLibrary({operator:scene.operator});this.geometries=new Map();this.materials=new Map();this.avatars=new Map();this.markers=new Map();this.lamps=[];this.qualityBudget=new LowQualityBudget();
+    this.characters=new CharacterLibrary({operator:scene.operator,gaitSpeeds:scene.animation_speeds});this.geometries=new Map();this.materials=new Map();this.avatars=new Map();this.markers=new Map();this.lamps=[];this.qualityBudget=new LowQualityBudget();
     this.root=new THREE.Scene();this.root.background=null;this.root.fog=new THREE.Fog('#b8dfe8',45,115);this.skyCycle=new SkyCycle(model.content.world.clock);this.root.add(this.skyCycle.root);this.city=null;
     this.world=new THREE.Group();this.root.add(this.world);
     this.camera=new THREE.PerspectiveCamera(55,1,.1,180);this.overhead=new THREE.OrthographicCamera(-20,20,20,-20,.1,180);

@@ -160,6 +160,8 @@ func _merge_entity(incoming: Dictionary) -> void:
 	# Appearance omission preserves cache; explicit {} clears it.
 	for key in incoming:
 		merged[key] = incoming[key]
+	# Standing is an explicit null on the wire; legacy frames may omit pose.
+	merged.pose = incoming.get("pose", {}) if incoming.get("pose") is Dictionary else {}
 	entities[id] = merged
 	if id == self_id:
 		public_self = merged.duplicate(true)

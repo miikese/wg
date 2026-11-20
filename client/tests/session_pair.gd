@@ -94,7 +94,7 @@ func _owner() -> void:
 	var item: Dictionary = game.model.wardrobe.items[0]
 	game.wardrobe_ui.inventory.select(0)
 	game.wardrobe_ui.inventory.item_selected.emit(0)
-	var equip := find_button(game.wardrobe_ui, "Equip selected")
+	var equip := find_button(game.wardrobe_ui, "Equip selection")
 	assert(equip != null)
 	equip.pressed.emit()
 	await wait_for(
@@ -149,8 +149,18 @@ func _observer() -> void:
 			),
 		"Remote outfit missing"
 	)
+	# Explicitly focus the client that receives keyboard input and warm its renderer.
+	root.grab_focus()
+	root.gui_release_focus()
+	await wait_for(func(): return root.has_focus(), "Observer window did not receive focus")
+	for frame in range(4):
+		await process_frame
+	var start_x: float = game.model.entities[game.model.self_id].position.x
 	Input.action_press("move_right")
-	await create_timer(0.8).timeout
+	await wait_for(
+		func(): return game.model.entities[game.model.self_id].position.x > start_x + 2,
+		"Held keyboard movement did not reach the server"
+	)
 	Input.action_release("move_right")
 	await wait_for(
 		func(): return game.model.entities[game.model.self_id].position.x > 1,

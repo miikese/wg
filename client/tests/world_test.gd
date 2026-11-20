@@ -28,6 +28,13 @@ func _run() -> void:
 			]
 		}
 	)
+	assert(state.entities.me.pose.is_empty())
+	state._merge_entity({"id": "other", "position": {"x": 2, "z": 0}, "pose": {"kind": "sit"}})
+	assert(state.entities.other.pose.kind == "sit")
+	state._merge_entity({"id": "other", "position": {"x": 2, "z": 0}, "pose": null})
+	assert(
+		state.entities.other.pose.is_empty(), "null standing pose must be safe for the input loop"
+	)
 	var direction := Vector2(1, 1)
 	assert(state.predict(direction).seq == 1)
 	assert(state.predicted.length() <= float(state.zone.speed) * 0.05 + 0.00001)

@@ -396,3 +396,9 @@ with Godot/Three.js prediction and replicated animation states. Hold **Z** for
 tactical sprint, **Q/G** to dodge left/right, **X** to evade in the held direction,
 and **Ctrl** while sprinting to slide. The detailed roadmap and acceptance status
 are in [PROGRESS.md](PROGRESS.md).
+
+The native wardrobe now provides full-body 3D inspection, rotate/zoom and animation
+previews while keeping server-backed equipment and outfits. Build with
+`make native-build PLATFORM=Windows` or `PLATFORM=Android` after installing the
+matching templates/tools. See the [verified upgrade report](docs/upgrade-report.md)
+for acceptance evidence, downloads/build paths and remaining production work.

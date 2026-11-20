@@ -447,3 +447,15 @@ the overlapping labels found in the final shared-sofa screenshot.
 - Native swept-circle prediction mirrors authored server obstacles rather than
   locally trusting CharacterBody3D positions. Vertical traversal is a separate
   geometry/authority phase, not a cosmetic animation toggle.
+
+### Native presentation and build acceptance
+
+- Preserve the six authoritative wardrobe slots; expose real owned items and
+  existing presets instead of creating unused categories or mock inventory.
+- Keep showroom rendering in a separate native SubViewport with bounded geometry;
+  fit the full body and expose manual inspection instead of automatic spinning.
+- Normalize nullable/legacy standing poses at native state ingestion. Connected
+  graphical tests exercise the full input loop as well as disposable prediction.
+- Enable platform texture imports required by Android exports. Export arm64 debug
+  APKs with a local debug key and verify signatures; Windows exports remain unsigned.
+  Build outputs, SDKs and signing keys stay outside Git.

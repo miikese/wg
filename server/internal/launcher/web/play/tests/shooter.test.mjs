@@ -22,7 +22,7 @@ test('original operator is a self contained skinned glTF with all authored actio
  const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());assert.equal(gltf.skins[0].joints.length,16);
  for(const clip of gltf.animations){const targets=new Set();for(const channel of clip.channels){const key=channel.target.node+':'+channel.target.path;assert.ok(!targets.has(key),'duplicate animation channel '+clip.name);targets.add(key);}}
  for(const slot of ['head','top','bottom','shoes','accessory'])assert.ok(gltf.materials.some(m=>m.name==='operator_'+slot),'wardrobe material '+slot);
- const names=new Set(gltf.animations.map(a=>a.name));for(const name of ['idle','walk','run','sprint','forward_left','forward_right','backward','strafe_left','strafe_right','jump','land','crouch','stand','slide','reload','aim','ads','fire','switch','melee','damage','death','victory'])assert.ok(names.has(name),name);
+ const names=new Set(gltf.animations.map(a=>a.name));for(const name of ['idle','walk','run','sprint','forward_left','forward_right','backward','strafe_left','strafe_right','jump','land','crouch','crouch_idle','dodge','stand','slide','reload','aim','ads','fire','switch','melee','damage','death','victory'])assert.ok(names.has(name),name);
  assert.ok(gltf.meshes[0].primitives.every(p=>p.attributes.JOINTS_0!==undefined&&p.attributes.WEIGHTS_0!==undefined));
  const triangles=gltf.meshes[0].primitives.reduce((sum,p)=>sum+gltf.accessors[p.indices].count/3,0);assert.ok(triangles>4000&&triangles<6000);assert.equal(gltf.images[0].mimeType,'image/png');
  const native=await readFile(new URL('../../../../../../client/assets/operators/outrider.glb',import.meta.url));assert.deepEqual(native,bytes);
@@ -42,7 +42,7 @@ test('imported operator paints owned slots without mutating other actors and ret
  const bytes=await readFile(new URL('../assets/characters/operators/outrider.glb',import.meta.url));
  const loader=new GLTFLoader();loader.register(()=>({name:'TEST_LOCAL_TEXTURE',loadTexture:async()=>new THREE.Texture()}));
  const asset=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
- const library=new CharacterLibrary({loadAssets:false,operator:'operators/outrider'});library.asset=async key=>key===library.operator?asset:null;
+ const library=new CharacterLibrary({loadAssets:false,operator:'operators/outrider',gaitSpeeds:{sprint:6,walk:2.4,run:4.8,crouch:1.92}});library.asset=async key=>key===library.operator?asset:null;
  const owner=library.create({top:'wardrobe/top/street_tee'},[],'owner'),observer=library.create({},[],'observer');
  await new Promise(resolve=>setTimeout(resolve,0));
  const material=(root,name)=>{let found;root.traverse(mesh=>{if(mesh.material?.name===name)found=mesh.material;});return found;};
@@ -51,5 +51,8 @@ test('imported operator paints owned slots without mutating other actors and ret
  assert.notEqual(painted,source);assert.equal(material(observer.loaded[0],'operator_top'),source);assert.notEqual(painted.color.getHexString(),source.color.getHexString());
  assert.equal(material(owner.loaded[0],'operator_bottom'),material(observer.loaded[0],'operator_bottom'));
  owner.operatorState={};owner.wave(1000);owner.update(.05,2,0,1100);assert.equal(owner.root.userData.animation,'wave');
+ owner.operatorState={crouch:true};owner.speed=0;owner.update(.05,0,0,3100);assert.equal(owner.root.userData.animation,'crouch_idle');
+ owner.operatorState={sprint:true};owner.speed=7.2;owner.update(.05,7.2,0,3200);assert.equal(owner.root.userData.animation,'sprint');assert.ok(Math.abs(owner.actions[0].actions.sprint.getEffectiveTimeScale()-1.2)<1e-6);
+ owner.operatorState={slide:true};owner.update(.05,5,0,3300);assert.equal(owner.root.userData.animation,'slide');assert.equal(owner.actions[0].actions.slide.getClip().duration,.75);
  library.dispose();const geometries=new Set(),materials=new Set();asset.scene.traverse(mesh=>{if(mesh.isMesh){geometries.add(mesh.geometry);materials.add(mesh.material);mesh.skeleton?.dispose();}});for(const geometry of geometries)geometry.dispose();for(const mat of materials){mat.map?.dispose();mat.dispose();}
 });

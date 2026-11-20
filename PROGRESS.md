@@ -61,3 +61,18 @@ The existing implementation is not the completed premium-game specification.
 The next native presentation stage targets a larger interactive wardrobe showroom.
 Remaining production systems are still listed in the roadmap; this is verified
 progress, not completion of the full premium-game directive.
+
+## Native presentation and build stage
+
+- Replaced the small native wardrobe panel with an interactive full-body showroom,
+  category filters, equipment inspection and animation previews; kept all real
+  outfit APIs and persistence. Graphical and live outfit tests passed.
+- Shared original operator now has 29 clips. Crouched idle keeps legs still;
+  slide braces legs/arms, and gait speed follows movement in both clients.
+- Full connected Godot scenes found a nullable standing-pose error in the native
+  input loop. Normalized standing/legacy poses and added regression coverage.
+  Two graphical main-scene clients now pass movement/outfit/mission acceptance.
+- Added native Windows/Android export presets, original icon, platform texture
+  imports and a reproducible build script with mandatory APK signature checks.
+- See docs/upgrade-report.md for evidence, controls, build instructions, measured
+  software-renderer limits and the remaining production work.

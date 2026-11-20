@@ -6,6 +6,11 @@ var config: Dictionary = JSON.parse_string(
 	FileAccess.get_file_as_string("res://data/client_rig.json")
 )
 var items: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/items.json"))
+var gait_speeds: Dictionary = (
+	JSON
+	. parse_string(FileAccess.get_file_as_string("res://data/client_hub.json"))
+	. get("animation_speeds", {})
+)
 var skeleton: Skeleton3D
 var base: Node3D
 var anchors: Dictionary = {}
@@ -38,6 +43,7 @@ func _ready() -> void:
 			"run",
 			"sprint",
 			"crouch",
+			"crouch_idle",
 			"sit",
 			"backward",
 			"strafe_left",
@@ -144,7 +150,7 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 		return
 	var gait := "jump" if airborne else "run" if speed > 4 else "walk" if speed > 0.2 else "idle"
 	if not airborne and state.get("crouch", false):
-		gait = "crouch"
+		gait = "crouch" if speed > 0.2 else "crouch_idle"
 	var action := ""
 	if not airborne:
 		action = (
@@ -177,6 +183,9 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 	if locomotion != gait and animator.has_animation(gait):
 		animator.play(gait, 0.18)
 		locomotion = gait
+	animator.speed_scale = (
+		clampf(speed / float(gait_speeds[gait]), 0.35, 1.8) if gait_speeds.has(gait) else 1.0
+	)
 	if is_instance_valid(upper_body):
 		upper_body.select(action)
 	animation = action if not action.is_empty() else gait
