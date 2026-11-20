@@ -380,3 +380,54 @@ copies and removed decoration arrays. Include referenced building JSON in native
 exports and derive native placeholder facade dimensions/window lighting from that
 content. This restores the existing graphical checks while continuing to use the
 browser's furnished-room renderer for the richer shared interiors.
+
+
+### 2026-11-19 — Hardware acceptance and foreground tab behavior
+
+The browser acceptance runner gives focus emulation to the active tab and disables
+it for the observer; the observer remains connected and receives authoritative
+state. This represents normal browser tab behavior and avoids measuring two
+artificially foreground views on one GPU. Hardware checks use ANGLE/OpenGL and
+record the unmasked renderer, page visibility and actual rendered-frame samples.
+The Intel UHD Graphics 600 is available here through Mesa. Busy-host measurements
+near 30 FPS remain evidence of observed performance rather than proof of the
+sustained target. The original 20-player server timing thresholds remain unchanged;
+the final two-thread normal test passes them with durable rewards and no disconnects.
+
+
+### 2026-11-19 — Adaptive Low resolution and readable world labels
+
+A controlled Intel UHD Graphics 600 probe measured 28.4 FPS at ratio 1 and
+29.8 FPS at ratio 0.7, with median draw CPU cost falling from 7.7 ms to 5.5 ms
+and the 95th percentile from 21.5 ms to 14.3 ms. Keep Low's 30 FPS cap and initial
+ratio 1; reduce 3D resolution in 0.1 steps every two seconds when frames fall
+below 28.5 FPS, bounded at 0.7. Restore 0.05 after ten seconds of stable frames.
+Other quality presets retain their configured resolution. Background tabs and
+long pauses reset the stability timer. HUD text remains at normal resolution.
+This responds to rendering cost without changing gameplay inputs or simulation.
+
+Use "You" and compact generated guest labels over avatars, and hide seat prompts
+while the player is seated. The existing Stand prompt stays visible. This removes
+the overlapping labels found in the final shared-sofa screenshot.
+
+### Outrider upgrade (2026-11-20)
+
+- Preserve Go/Godot/Three.js architecture and existing social, wardrobe and mission
+  contracts; add original military art and a safe practice range incrementally.
+- Keep movement strength as normalized intent below the server's configured cap.
+  Sample modifiers independently of render FPS and allow release during prediction
+  suspension. Pointer release belongs to its own input source.
+- Practice combat is serialized on the world owner with bounded authored handling,
+  exact horizontal obstruction, private ammo/score and no persistent rewards.
+  Full PvE/PvP requires a separate authority, replication and mission design pass.
+- Use reproducible self-contained original skinned GLBs shared by native/browser,
+  under the existing 6,000-triangle character budget. Keep legacy owned skins and
+  modular slots. Included clips do not imply implemented physical actions.
+- Record hardware/export limitations explicitly; software-rendered browser counters
+  are not phone performance acceptance. Detailed status is in shooter-upgrade.md.
+
+- Native rendering batches authored obstacle geometry and provides camera-only
+  physics shapes; authoritative player movement remains on the Go server.
+- Imported animation libraries are cloned per native actor before enabling loop
+  modes. Upper-body modifier tracks layer over locomotion; materials are cloned
+  only for painted outfit slots, and cloned skeleton resources are released.

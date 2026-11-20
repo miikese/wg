@@ -18,6 +18,14 @@ movement plus jumping, no repeated jumps while holding Space, and chat focus
 suppression. The duplicate import from simultaneous edits is reconciled. See
 `docs/jumping-test.md`; software WebGL FPS does not establish the hardware target.
 
+The hardware control run passes all movement and multitouch checks on Intel
+UHD Graphics 600 through ANGLE/Mesa. A controlled 0.7-resolution probe reaches
+29.8 FPS. Low now adjusts 3D resolution under load and gradually restores it;
+all 134 browser cases and final software-rendered controls pass. Final hardware
+30 FPS verification is blocked by this session losing access to the GPU device. The 20-player operation now passes
+its original timing gate at 20.0013 Hz / 17.9863 ms maximum work, clearing Phase
+11e. See `docs/controls-acceptance.md` and `docs/phase11e-test.md`.
+
 ## Phases 11f and 11g
 
 | Phase | Status | Scope |
@@ -303,7 +311,7 @@ the hardware 30 FPS target and earlier phase timing status remain unchanged.
 
 | Phase | Status | Scope |
 | --- | --- | --- |
-| 11e: Collision | In progress | Implementation committed; 95 browser cases, focused Go normal/race checks, CI lint and live collision/two-tab gameplay pass. Broader 20-player timing acceptance remains pending on the saturated host; the pre-collision baseline also fails. See docs/phase11e-test.md. |
+| 11e: Collision | Done | Implementation, shared prediction, collision/gameplay checks and CI lint pass. Final isolated 20-player acceptance passes at 20.0013 Hz with 17.9863 ms maximum work and zero disconnects. See docs/phase11e-test.md. |
 
 - Server collision and owner-only feedback are saved in `5094822`; shared browser
   prediction/rendering, debug outlines and CI regression checks are in `54461aa`.
@@ -318,4 +326,22 @@ the hardware 30 FPS target and earlier phase timing status remain unchanged.
   zero times. The final current-code run measures 16.65 Hz/345.21 ms maximum work;
   isolated pre-collision commit `1ca4275` also fails at 19.63 Hz/221.61 ms. The host
   measured zero idle CPU and heavy swapping. These runs are not performance
-  acceptance; the phase stays in progress. Thresholds and mission code are intact.
+  acceptance; those runs initially left the phase in progress. Thresholds and mission code are intact. The final isolated run in docs/phase11e-test.md now passes the original gate.
+
+
+### 2026-11-20 — Outrider shooter foundation
+
+- Added server-owned practice ammunition, cadence, reloads, nearest-target hits,
+  exact obstruction and private score without changing existing rewards.
+- Fixed per-pointer release and prediction-stall stops; sampled held modifiers
+  and firing on the input clock so rendering cannot cancel gameplay input.
+- Added an original 5,908-triangle, sixteen-joint operator with 27 clips and
+  independently recoloured outfit slots. Native locomotion loops and upper-body
+  layers preserve movement while aiming/reloading.
+- Added weapon views, HUD/settings, practice targets, an accessible logistics
+  depot and richer native town geometry/camera collision.
+- Full Go checks, focused race checks, 142 Node checks, Godot import/render/input
+  checks and both linters pass. Live multitouch/desktop acceptance is recorded in
+  docs/shooter-upgrade.md. This is a tested original stylized foundation; AAA
+  visual parity, full combat missions, vertical physics and device acceptance
+  remain open. Existing unrelated local documentation edits are preserved.
