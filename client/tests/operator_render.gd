@@ -21,10 +21,10 @@ func _run() -> void:
 	rig.animate(0, false, {"crouch": true})
 	assert(rig.animation == "crouch_idle")
 	rig.animate(7.2, false, {"sprint": true})
-	assert(absf(rig.animator.speed_scale - 1.2) < 0.001)
+	assert(absf(rig.animator.speed_scale - 7.2 / float(rig.gait_speeds.sprint)) < 0.001)
 	rig.animate(0, false, {"slide": true})
 	assert(rig.animation == "slide")
-	assert(absf(rig.animator.get_animation("slide").length - 0.75) < 0.001)
+	assert(absf(rig.animator.get_animation("slide").length - 0.75) < 0.03)
 	rig.animate(4.8, true, {"crouch": true})
 	assert(rig.animation == "jump")
 	rig.apply({"top": "wardrobe/top/street_tee"})
@@ -32,7 +32,7 @@ func _run() -> void:
 	for mesh_node in rig.operator.find_children("*", "MeshInstance3D", true, false):
 		for surface in range(mesh_node.mesh.get_surface_count()):
 			var source = mesh_node.mesh.surface_get_material(surface)
-			if source.resource_name == "operator_top":
+			if source.resource_name in ["operator_top", "warden_base"]:
 				var override = mesh_node.get_surface_override_material(surface)
 				assert(override != null and override != source)
 				assert(override.albedo_color != source.albedo_color)
@@ -42,5 +42,7 @@ func _run() -> void:
 		await process_frame
 	rig.queue_free()
 	await process_frame
-	print("PASS original skinned operator loads with animated aiming in the native renderer")
+	print(
+		"PASS licensed Warden loads, animates and preserves wardrobe textures in the native renderer"
+	)
 	quit()

@@ -6,6 +6,11 @@ var config: Dictionary = JSON.parse_string(
 	FileAccess.get_file_as_string("res://data/client_rig.json")
 )
 var items: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/items.json"))
+var operator_profile: Dictionary = (
+	JSON
+	. parse_string(FileAccess.get_file_as_string("res://data/client_hub.json"))
+	. get("operator_profile", {})
+)
 var gait_speeds: Dictionary = (
 	JSON
 	. parse_string(FileAccess.get_file_as_string("res://data/client_hub.json"))
@@ -19,6 +24,8 @@ var operator: Node3D
 var animator: AnimationPlayer
 var animation := ""
 var locomotion := ""
+var was_airborne := false
+var landing_remaining := 0.0
 var upper_body
 
 
@@ -28,7 +35,7 @@ func _ready() -> void:
 	skeleton.add_bone("root")
 	base = Node3D.new()
 	add_child(base)
-	var imported = load("res://assets/operators/outrider.glb")
+	var imported = load(operator_profile.get("native_model", "res://assets/operators/outrider.glb"))
 	if imported is PackedScene:
 		operator = imported.instantiate()
 		base.add_child(operator)
@@ -44,6 +51,9 @@ func _ready() -> void:
 			"sprint",
 			"crouch",
 			"crouch_idle",
+			"jog",
+			"tactical",
+			"fall",
 			"sit",
 			"backward",
 			"strafe_left",
@@ -59,6 +69,7 @@ func _ready() -> void:
 		if not rigs.is_empty():
 			upper_body = UpperBody.new()
 			upper_body.animator = animator
+			upper_body.bone_prefixes = operator_profile.get("upper_body", [])
 			rigs[0].add_child(upper_body)
 		animate(0, false)
 	else:
@@ -145,10 +156,26 @@ static func preview_outfit(wardrobe: Dictionary, chosen_id: String = "") -> Dict
 	return public
 
 
+func _process(delta: float) -> void:
+	landing_remaining = maxf(0, landing_remaining - delta)
+
+
 func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 	if not is_instance_valid(animator):
 		return
-	var gait := "jump" if airborne else "run" if speed > 4 else "walk" if speed > 0.2 else "idle"
+	var traversal_active: bool = state.get("mode", "") in ["vault", "mantle"]
+	if was_airborne and not airborne and not traversal_active:
+		landing_remaining = 0.2
+	was_airborne = airborne
+	var gait := (
+		"jump"
+		if airborne
+		else "run" if speed > 4 else "jog" if speed > 2.6 else "walk" if speed > 0.2 else "idle"
+	)
+	if airborne and float(state.get("vertical_velocity", 0)) < 0 and animator.has_animation("fall"):
+		gait = "fall"
+	elif not airborne and landing_remaining > 0 and animator.has_animation("land"):
+		gait = "land"
 	if not airborne and state.get("crouch", false):
 		gait = "crouch" if speed > 0.2 else "crouch_idle"
 	var action := ""
@@ -159,7 +186,7 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 			else "fire" if state.get("fire", false) else "aim" if state.get("aim", false) else ""
 		)
 		if state.get("sprint", false) and speed > 0.2 and action.is_empty():
-			gait = "sprint"
+			gait = "tactical" if state.get("mode", "") == "tactical" else "sprint"
 	var movement: Vector2 = state.get("move", Vector2.ZERO)
 	if (
 		speed > 0.2
@@ -180,6 +207,9 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 	elif not airborne and state.get("dodge", false):
 		gait = "dodge"
 		action = ""
+	if not airborne and landing_remaining > 0 and not traversal_active:
+		gait = "land"
+		action = ""
 	var traversal_mode: String = state.get("mode", "")
 	if traversal_mode in ["vault", "mantle"]:
 		gait = traversal_mode
@@ -188,7 +218,13 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 		animator.play(gait, 0.18)
 		locomotion = gait
 	animator.speed_scale = (
-		clampf(speed / float(gait_speeds[gait]), 0.35, 1.8) if gait_speeds.has(gait) else 1.0
+		clampf(
+			speed / float(gait_speeds[gait]),
+			0.35,
+			float(operator_profile.get("max_animation_rate", 1.8))
+		)
+		if gait_speeds.has(gait) and float(gait_speeds[gait]) > 0
+		else 1.0
 	)
 	if gait in ["vault", "mantle"] and animator.has_animation(gait):
 		var duration := 0.9 if gait == "vault" else 0.7
@@ -215,10 +251,15 @@ func _paint_operator(outfit: Dictionary) -> void:
 			var source = mesh_node.mesh.surface_get_material(surface)
 			if (
 				not source is StandardMaterial3D
-				or not source.resource_name.begins_with("operator_")
+				or not (
+					source.resource_name.begins_with("operator_")
+					or operator_profile.get("material_slots", {}).has(source.resource_name)
+				)
 			):
 				continue
-			var slot: String = source.resource_name.trim_prefix("operator_")
+			var slot: String = operator_profile.get("material_slots", {}).get(
+				source.resource_name, source.resource_name.trim_prefix("operator_")
+			)
 			if not outfit.has(slot):
 				mesh_node.set_surface_override_material(surface, null)
 				continue
@@ -228,7 +269,12 @@ func _paint_operator(outfit: Dictionary) -> void:
 				if item.asset_key == key and item.slot == slot:
 					rarity = item.rarity
 			var material = source.duplicate()
-			material.albedo_color = Color(config.rarity_colors.get(rarity, "c8c8c8")).lightened(
+			var tint := Color(config.rarity_colors.get(rarity, "c8c8c8")).lightened(
 				float(posmod(key.hash(), 5)) * 0.07
+			)
+			material.albedo_color = (
+				source.albedo_color.lerp(tint, 0.16)
+				if operator_profile.get("id", "") == "warden"
+				else tint
 			)
 			mesh_node.set_surface_override_material(surface, material)

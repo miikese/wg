@@ -406,3 +406,10 @@ for acceptance evidence, downloads/build paths and remaining production work.
 ## Window vaulting and mantling
 
 Space selects a nearby valid open-window vault or obstacle mantle before ordinary jumping. The touch Jump button changes to Vault/Mantle. Both clients send the same `traverse` target request; Go owns admission and every movement step. The cafe's northwest rear window is open for traversal. A low crate at (-10, -10) and a raised platform at (8, -8) are mantle targets. Browser reproduction and current scoped checks are recorded in `docs/traversal-test.md`.
+
+The licensed Warden operator is now the shared default in native gameplay, browser
+play, and both wardrobe previews. It retains 122 bones, 29 clips and PBR textures
+within a configured 18,000-triangle operator budget. See
+[verified continuation and appearance limits](docs/upgrade-report.md#warden-continuation--2026-11-21)
+and the attribution shipped beside each GLB. Warden's futuristic armor does not
+match the contemporary cap-and-uniform reference.

@@ -3,7 +3,7 @@
     "x": 24,
     "z": 12
   },
-  "operator": "operators/outrider",
+  "operator": "operators/warden",
   "art": {
     "name": "OUTRIDER / DISTRICT 07",
     "ground": "#747b67",
@@ -229,16 +229,89 @@
     ]
   },
   "animation_speeds": {
-    "walk": 2.4,
-    "run": 4.8,
-    "sprint": 6,
-    "crouch": 1.92,
-    "forward_left": 2.4,
-    "forward_right": 2.4,
-    "backward": 2.4,
-    "backward_left": 2.4,
-    "backward_right": 2.4,
-    "strafe_left": 2.4,
-    "strafe_right": 2.4
+    "walk": 1.03,
+    "run": 2.47,
+    "sprint": 2.47,
+    "crouch": 1.04,
+    "forward_left": 1.03,
+    "forward_right": 1.03,
+    "backward": 1.03,
+    "backward_left": 1.03,
+    "backward_right": 1.03,
+    "strafe_left": 1.03,
+    "strafe_right": 1.03,
+    "tactical": 2.47,
+    "jog": 2.47
+  },
+  "operator_profile": {
+    "id": "warden",
+    "name": "Warden",
+    "native_model": "res://assets/operators/warden.glb",
+    "height": 1.9,
+    "max_triangles": 18000,
+    "license": "CC-BY-SA-2.5",
+    "bones": {
+      "pelvis": "hips",
+      "spine": "spine",
+      "head": "head",
+      "arm_left": "upper_arm.L",
+      "arm_right": "upper_arm.R",
+      "forearm_left": "forearm.L",
+      "forearm_right": "forearm.R",
+      "hand_left": "hand.L",
+      "hand_right": "hand.R",
+      "weapon": "tag_weapon"
+    },
+    "lower_body": [
+      "hips",
+      "thigh.",
+      "shin.",
+      "ankle.",
+      "foot.",
+      "toe."
+    ],
+    "upper_body": [
+      "spine",
+      "head",
+      "neck",
+      "shoulder.",
+      "upper_arm.",
+      "forearm.",
+      "hand.",
+      "finger_",
+      "thumb.",
+      "tag_weapon"
+    ],
+    "material_slots": {
+      "warden_base": "top",
+      "warden_armor": "accessory",
+      "warden_helmet": "head"
+    },
+    "mesh_slots": {
+      "head": [
+        "helmet"
+      ],
+      "accessory": [
+        "armor_chest",
+        "armor_shoulder.R",
+        "armor_shoulder.L",
+        "armor_neck"
+      ],
+      "bottom": [
+        "armor_thigh.R",
+        "armor_thigh.L",
+        "armor_knee.R",
+        "armor_knee.L",
+        "armor_groin"
+      ],
+      "shoes": [
+        "armor_shoe.R",
+        "armor_shoe.L",
+        "armor_shin.R",
+        "armor_shin.L"
+      ]
+    },
+    "max_animation_rate": 3.5,
+    "procedural_offsets": false
   }
 }

@@ -373,3 +373,5 @@ locomotion timing follows authored speed metadata. Actual two-window gameplay
 acceptance caught and fixed nullable standing-pose handling in the native input
 loop. Windows and signed arm64 Android export tooling is tracked. The detailed
 report and open production/device gates are in docs/upgrade-report.md.
+
+- 2026-11-21 Warden milestone: resumed existing conversion; repaired inward faces, configured both clients/previews, fall/landing/tactical clips and authored offsets; 27 focused Node checks, launcher tests, native import/operator/showroom/world checks and connected two-native-client acceptance passed. Connected browser Warden capture passed. Cleanup recovered 1.15 GB of disposable caches/installers; quota still above soft limit. Weapon sockets/gunsmith are next; see docs/upgrade-report.md.

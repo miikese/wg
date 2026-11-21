@@ -20,7 +20,7 @@ export class Renderer {
   constructor(canvas,minimap,model,scene) {
     this.canvas=canvas;this.map=minimap;this.model=model;this.scene=scene;
     this.topDown=false;this.yaw=0;this.pitch=Math.atan2(1.2,5);this.distance=5;this.width=0;this.height=0;this.zoneKey='';this.lastAt=0;this.frames=0;this.fpsAt=0;this.renderFrames=0;
-    this.characters=new CharacterLibrary({operator:scene.operator,gaitSpeeds:scene.animation_speeds});this.geometries=new Map();this.materials=new Map();this.avatars=new Map();this.markers=new Map();this.lamps=[];this.qualityBudget=new LowQualityBudget();
+    this.characters=new CharacterLibrary({operator:scene.operator,gaitSpeeds:scene.animation_speeds,profile:scene.operator_profile});this.geometries=new Map();this.materials=new Map();this.avatars=new Map();this.markers=new Map();this.lamps=[];this.qualityBudget=new LowQualityBudget();
     this.root=new THREE.Scene();this.root.background=null;this.root.fog=new THREE.Fog('#b8dfe8',45,115);this.skyCycle=new SkyCycle(model.content.world.clock);this.root.add(this.skyCycle.root);this.city=null;
     this.world=new THREE.Group();this.root.add(this.world);
     this.camera=new THREE.PerspectiveCamera(55,1,.1,180);this.overhead=new THREE.OrthographicCamera(-20,20,20,-20,.1,180);
@@ -172,7 +172,7 @@ export class Renderer {
       this.canvas.dataset.perspective=first?'first':'third';
     }
     this.webgl.render(this.root,camera);this.updateLabels(camera);this.drawMap(house,entities);
-    this.canvas.dataset.drawCalls=String(this.webgl.info.render.calls);this.canvas.dataset.triangles=String(this.webgl.info.render.triangles);this.canvas.dataset.cityInstances=String(this.city?.stats().instances||0);this.canvas.dataset.lampsOn=String(this.city?.root.userData.lampsOn||false);this.canvas.dataset.avatars=String(this.avatars.size);this.canvas.dataset.characterTriangles=String(Math.max(0,...[...this.avatars.values()].map(e=>e.rig.root.userData.triangles)));this.canvas.dataset.jumpHeight=String(this.model.renderFlight?.(this.model.entities.get(this.model.selfID)||{id:this.model.selfID})?.height||0);this.canvas.dataset.animation=this.avatars.get(this.model.selfID)?.rig.root.userData.animation||'idle';this.canvas.dataset.renderFrames=String(++this.renderFrames);this.frames++;
+    this.canvas.dataset.drawCalls=String(this.webgl.info.render.calls);this.canvas.dataset.triangles=String(this.webgl.info.render.triangles);this.canvas.dataset.cityInstances=String(this.city?.stats().instances||0);this.canvas.dataset.lampsOn=String(this.city?.root.userData.lampsOn||false);this.canvas.dataset.avatars=String(this.avatars.size);this.canvas.dataset.characterAsset=this.avatars.get(this.model.selfID)?.rig.root.userData.asset||'';this.canvas.dataset.characterTriangles=String(Math.max(0,...[...this.avatars.values()].map(e=>e.rig.root.userData.triangles)));this.canvas.dataset.jumpHeight=String(this.model.renderFlight?.(this.model.entities.get(this.model.selfID)||{id:this.model.selfID})?.height||0);this.canvas.dataset.animation=this.avatars.get(this.model.selfID)?.rig.root.userData.animation||'idle';this.canvas.dataset.renderFrames=String(++this.renderFrames);this.frames++;
     if(now-this.fpsAt>=1000){
       const elapsed=now-this.fpsAt,fps=this.frames*1000/elapsed;this.canvas.dataset.fps=String(Math.round(fps));
       if(this.quality==='low'){

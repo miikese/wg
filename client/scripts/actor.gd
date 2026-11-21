@@ -7,10 +7,10 @@ var label: Label3D
 var appearance_version := -1
 var geometry
 var operator_state: Dictionary = {}
-var _last_position := Vector3.ZERO
-var _walk_time := 0.0
 var ground_height := 0.0
 var authoritative_yaw := 0.0
+var _last_position := Vector3.ZERO
+var _walk_time := 0.0
 
 
 func _ready() -> void:
@@ -28,6 +28,7 @@ func receive(entity: Dictionary) -> void:
 	operator_state = preload("res://scripts/tactical_movement.gd").presentation(
 		entity.get("movement", {})
 	)
+	operator_state.vertical_velocity = float(entity.get("flight", {}).get("velocity", 0))
 	ground_height = float(entity.get("flight", {}).get("ground", 0))
 	authoritative_yaw = float(entity.get("yaw", rotation.y))
 	label.text = entity.get("name", "Partner")
@@ -78,7 +79,13 @@ func _process(delta: float) -> void:
 		rotation.y = lerp_angle(
 			rotation.y, float(operator_state.get("yaw", rotation.y)), minf(1, delta * 12)
 		)
-	if operator_state.get("crouch", false) and position.y <= 0.01:
+	if not geometry.operator_profile.get("procedural_offsets", true):
+		visual_height = 0.0
+	if (
+		geometry.operator_profile.get("procedural_offsets", true)
+		and operator_state.get("crouch", false)
+		and position.y <= 0.01
+	):
 		visual_height -= 0.2 if operator_state.get("slide", false) else 0.22
 	geometry.position.y = lerpf(geometry.position.y, visual_height, minf(1, delta * 12))
 	if operator_state.get("mode", "") in ["vault", "mantle"]:

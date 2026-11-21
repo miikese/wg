@@ -120,3 +120,51 @@ clients. The requested Go packages, targeted Node checks and isolated connected
 browser mantle/vault acceptance pass. Native scripts parse; native graphical/device
 acceptance was not run in this scoped continuation. See [traversal evidence and
 browser checklist](traversal-test.md). The remaining production upgrade stays open.
+
+## Warden continuation — 2026-11-21
+
+The previous session had converted and copied a licensed Unvanquished human
+operator and started profile wiring; those changes were preserved. Native and
+browser now select the existing Warden GLB in gameplay and wardrobe previews.
+Runtime GLBs are byte-identical: 11,836 triangles, 122 bones, 29 clips, separate
+armor/helmet/head/eye meshes, skinned finger/facial joints and 12 embedded PBR
+maps. No source download or full conversion was repeated.
+
+Actual native captures revealed reversed face winding, making the model hollow.
+Existing indices were repaired and a normals/winding regression was added. The
+6,000-triangle default remains for original fallback art; the shared Warden
+profile permits 18,000. Native fall/landing state, looping jog/tactical/fall,
+browser one-shot action handling, lower-body masks and authored motion offsets
+were corrected. Wardrobe recoloring retains textures and full-skin replacements;
+existing clothes remain tints/legacy assets, not newly tailored Warden outfits.
+
+![Warden native showroom](media/warden-native-showroom.png)
+![Warden native world](media/warden-native-world.png)
+![Warden connected native gameplay](media/warden-native-gameplay.png)
+![Warden connected browser gameplay](media/warden-browser-gameplay.png)
+
+The player visibly changes from the original Outrider. Warden is futuristic
+armored infantry, **not** the supplied contemporary cap/uniform reference.
+Matching that requires a separately licensed contemporary human operator with
+a cap, uniform, tactical vest/pouches, compatible hand/weapon poses, and modular
+clothes. Current source fingers/facial bones are retained; production facial
+controls, terrain-aware foot IK and weapon-specific hand IK remain open.
+
+Validation actually run this session: 27 focused Node checks pass (operator
+profile, characters, shooter, traversal); focused Go launcher assets/content
+tests pass; Godot import and operator/showroom/world graphical checks pass; two
+connected graphical native main scenes pass accounts, wardrobe synchronization,
+held movement and mission return. A focused connected Chrome Warden capture
+passes with no JS exceptions. The longer shooter smoke reached 15 passing
+checks before interruption, so its remaining touch checks are **not** accepted
+by this run. Screenshots use llvmpipe/SwiftShader, not device FPS acceptance.
+
+Disk inspection found user quota at 29,164 MiB against a 30,720 MiB hard limit
+despite 114 GB filesystem free. Removed only `/tmp/project-mission-go-cache`,
+already-extracted Godot/JDK installers and importer bytecode, recovering about
+1.15 GB; immediate quota fell to 27,987 MiB and a write probe passed. Source,
+models, databases, history, exports and user changes were preserved. The quota
+remains above its 20 GiB soft limit with grace, so more user-owned cache cleanup
+will eventually be needed.
+
+Focused GDScript formatting/lint passes after restoring gdtoolkit 4.3.3.

@@ -194,7 +194,8 @@ func _process(delta: float) -> void:
 		if id == model.self_id:
 			var target := Vector3(model.predicted.x, model.flight.x, model.predicted.y)
 			actors[id].position = actors[id].position.lerp(target, 1 - exp(-18 * delta))
-			actors[id].operator_state = operator_state
+			actors[id].operator_state = operator_state.duplicate()
+			actors[id].operator_state.vertical_velocity = model.flight.y
 			actors[id].ground_height = model.flight_ground
 			actors[id].visible = not first_person or traversing
 		else:

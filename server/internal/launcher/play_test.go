@@ -39,10 +39,12 @@ func TestPlayAssets(t *testing.T) {
 			t.Fatalf("module %s has incompatible MIME type %s", asset, res.Header().Get("Content-Type"))
 		}
 	}
-	operator := httptest.NewRecorder()
-	PlayAssets().ServeHTTP(operator, httptest.NewRequest(http.MethodGet, "/play/assets/assets/characters/operators/outrider.glb", nil))
-	if operator.Code != http.StatusOK || operator.Body.Len() < 12 || string(operator.Body.Bytes()[:4]) != "glTF" {
-		t.Fatal("original operator GLB is not embedded")
+	for _, name := range []string{"outrider", "warden"} {
+		operator := httptest.NewRecorder()
+		PlayAssets().ServeHTTP(operator, httptest.NewRequest(http.MethodGet, "/play/assets/assets/characters/operators/"+name+".glb", nil))
+		if operator.Code != http.StatusOK || operator.Body.Len() < 12 || string(operator.Body.Bytes()[:4]) != "glTF" {
+			t.Fatalf("operator %s GLB is not embedded", name)
+		}
 	}
 	missing := httptest.NewRecorder()
 	for _, asset := range []string{"vendor/three.module.js", "vendor/LICENSE-three.txt"} {

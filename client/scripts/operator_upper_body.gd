@@ -5,6 +5,7 @@ var action := ""
 var elapsed := 0.0
 var weight := 0.0
 var desired := 0.0
+var bone_prefixes: Array = []
 
 
 func select(value: String) -> void:
@@ -36,7 +37,8 @@ func _process_modification() -> void:
 			continue
 		var bone_name: String = path.get_subname(0)
 		if not (
-			bone_name in ["spine", "head"]
+			bone_prefixes.any(func(prefix): return bone_name.begins_with(prefix))
+			or bone_name in ["spine", "head"]
 			or bone_name.begins_with("arm_")
 			or bone_name.begins_with("forearm_")
 			or bone_name.begins_with("hand_")

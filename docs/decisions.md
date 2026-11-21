@@ -469,3 +469,13 @@ support before the player radius cleared the platform. Go and both predictions
 now retain contact until the whole radius clears the edge; Go and Node regressions
 cover walking off after a mantle. Preserve the existing development server while
 using separate dependencies for connected browser acceptance.
+
+### 2026-11-21: Resume licensed Warden and repair existing indices
+
+Use the existing 11,836-triangle, 122-bone CC BY-SA 2.5 Warden conversion as
+the shared default; retain Outrider and existing assets. Operator budget is
+data-driven at 18,000 triangles. Actual captures exposed reversed IQE winding:
+repair triangle indices in the existing runtime GLBs without redownloading or
+reconverting; correct the importer for future reproducibility. Keep full rig
+and source textures, disable procedural crouch/bounce offsets for authored
+Warden animation, and explicitly retain the contemporary military art gap.

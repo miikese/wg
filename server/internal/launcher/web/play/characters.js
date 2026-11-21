@@ -26,8 +26,8 @@ export function triangleCount(root) {let count=0;root.traverseVisible(o=>{if(o.i
 function disposeLoaded(root) {const geometries=new Set(),materials=new Set(),textures=new Set();root.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);}}});for(const t of textures)t.dispose();for(const m of materials)m.dispose();for(const g of geometries)g.dispose();}
 
 export class CharacterLibrary {
-  constructor({loadAssets=true,operator='',gaitSpeeds={}}={}) {
-    this.operator=operator;this.gaitSpeeds=gaitSpeeds;
+  constructor({loadAssets=true,operator='',gaitSpeeds={},profile={}}={}) {
+    this.operator=operator;this.gaitSpeeds=gaitSpeeds;this.profile=profile;this.maxTriangles=profile.max_triangles||6000;
     this.loadAssets=loadAssets;this.geometries=new Map();this.materials=new Map();this.requests=new Map();this.rigs=new Set();this.closed=false;
     this.outline=new THREE.MeshBasicMaterial({color:'#172039',side:THREE.BackSide});this.loader=new GLTFLoader(new THREE.LoadingManager());this.loader.register(parser=>{parser.textureLoader=new THREE.TextureLoader(parser.options.manager);return {name:'MISSION_EMBEDDED_TEXTURES'};});
     // External resources inside GLBs are deliberately rejected; assets are self-contained.
@@ -52,7 +52,7 @@ export class CharacterLibrary {
         const bytes=await response.arrayBuffer();if(this.closed)return null;
         const asset=await this.loader.parseAsync(bytes,new URL('.',url).href);
         const names=new Set(asset.animations.map(a=>a.name.toLowerCase()));
-        if(triangleCount(asset.scene)<1||triangleCount(asset.scene)>=6000||!['idle','walk','run'].every(name=>names.has(name))){disposeLoaded(asset.scene);return null;}
+        if(triangleCount(asset.scene)<1||triangleCount(asset.scene)>=this.maxTriangles||!['idle','walk','run'].every(name=>names.has(name))){disposeLoaded(asset.scene);return null;}
         // Bound source designs so optional art cannot explode visual/resource cost.
         if(this.closed){disposeLoaded(asset.scene);return null;}return asset;
       }catch{return null;}
@@ -132,21 +132,22 @@ export class CharacterRig {
     const asset=await this.library.asset(key);if(!asset||this.disposed)return;
     // Each clone keeps immutable geometry/materials; mixers are per character.
     const object=cloneRig(asset.scene);object.updateMatrixWorld(true);object.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.update();});const replacing=slot==='full_skin';
-    if(triangleCount(object)+(replacing?0:triangleCount(this.root))>=6000)return;
-    if(slot==='full_skin') {const box=new THREE.Box3().setFromObject(object),size=box.getSize(new THREE.Vector3());if(!Number.isFinite(size.y)||size.y<.001)return;this.body.visible=false;if(this.particles)this.particles.visible=false;this.root.add(object);object.scale.setScalar((key===this.library.operator?1.9:2.6)/size.y);object.position.y=-box.min.y*object.scale.y;}
+    if(triangleCount(object)+(replacing?0:triangleCount(this.root))>=this.library.maxTriangles)return;
+    if(slot==='full_skin') {const box=new THREE.Box3().setFromObject(object),size=box.getSize(new THREE.Vector3());if(!Number.isFinite(size.y)||size.y<.001)return;this.body.visible=false;if(this.particles)this.particles.visible=false;this.root.add(object);object.scale.setScalar((key===this.library.operator?(this.library.profile.height||1.9):2.6)/size.y);object.position.y=-box.min.y*object.scale.y;}
     else {const mount=this.mounts[slot];mount.clear();mount.add(object);}
     if(key===this.library.operator)this.paintOperator(object);
     this.loaded.push(object);const mixer=new THREE.AnimationMixer(object);const actions=Object.fromEntries(asset.animations.map(clip=>[clip.name.toLowerCase(),mixer.clipAction(clip)]));
-    const lowerActions=Object.fromEntries(asset.animations.filter(clip=>['idle','walk','run','sprint','crouch','backward','strafe_left','strafe_right','forward_left','forward_right','backward_left','backward_right'].includes(clip.name)).map(clip=>[clip.name,mixer.clipAction(new THREE.AnimationClip('lower_'+clip.name,clip.duration,clip.tracks.filter(track=>/thigh_|calf_|foot_/.test(track.name))))]));
+    const lowerActions=Object.fromEntries(asset.animations.filter(clip=>['idle','walk','jog','run','sprint','tactical','crouch','crouch_idle','backward','strafe_left','strafe_right','forward_left','forward_right','backward_left','backward_right'].includes(clip.name)).map(clip=>[clip.name,mixer.clipAction(new THREE.AnimationClip('lower_'+clip.name,clip.duration,clip.tracks.filter(track=>(this.library.profile.lower_body||['thigh_','calf_','foot_']).some(name=>track.name.includes(name.replace(/[.:]/g,''))))))]));
+    for(const name of ['jump','land','vault','mantle','slide','dodge','reload','switch'])if(actions[name]){actions[name].setLoop(THREE.LoopOnce,1);actions[name].clampWhenFinished=true;}
     actions.idle?.play();this.actions.push({mixer,actions,lowerActions,lowerCurrent:'',current:'idle',fullBody:slot==='full_skin',operator:key===this.library.operator,object,bindPosition:object.position.clone(),arm:object.getObjectByName('arm_right'),armBindZ:object.getObjectByName('arm_right')?.rotation.z||0});this.root.userData.asset=key;this.root.userData.triangles=triangleCount(this.root);
   }
   paintOperator(object) {
     const materials=new Map();
     object.traverse(mesh=>{if(!mesh.isMesh)return;
       const paint=source=>{
-        const slot=source.name?.startsWith('operator_')?source.name.slice(9):'';
+        const slot=this.library.profile.material_slots?.[source.name]||(source.name?.startsWith('operator_')?source.name.slice(9):'');
         if(!this.appearance[slot]||!this.styles[slot])return source;
-        if(!materials.has(source)){const material=source.clone();material.color.set(this.styles[slot].color).lerp(new THREE.Color('#9a9f83'),.4);materials.set(source,material);this.ownedMaterials.add(material);}
+        if(!materials.has(source)){const material=source.clone();this.library.profile.id==='warden'?material.color.lerp(new THREE.Color(this.styles[slot].color),.16):material.color.set(this.styles[slot].color).lerp(new THREE.Color('#9a9f83'),.4);materials.set(source,material);this.ownedMaterials.add(material);}
         return materials.get(source);
       };
       mesh.material=Array.isArray(mesh.material)?mesh.material.map(paint):paint(mesh.material);
@@ -157,6 +158,7 @@ export class CharacterRig {
     dt=Math.min(.1,Math.max(0,dt));this.speed+= (Math.min(12,speed)-this.speed)*(1-Math.exp(-dt*12));
     const traversal=['vault','mantle'].includes(pose?.kind)?pose.kind:'';
     const jumping=!traversal&&((flight?.height||0)>(flight?.ground||0)||(flight?.velocity||0)>0);
+    if(this.wasAirborne&&!jumping&&!traversal)this.landUntil=now+200;this.wasAirborne=jumping;const landing=!traversal&&this.actions.some(entry=>entry.actions.land)&&now<(this.landUntil||0);
     const sitting=!jumping&&pose?.kind==='sit';if(sitting)this.speed=0;
     const moving=this.speed>.3;if(moving!==this.moving){this.hopAge=0;this.moving=moving;}this.hopAge+=dt;
     this.stride+=this.speed*dt*(this.speed>4?3:2.3);const swing=Math.sin(this.stride)*(this.speed>4?.7:.45)*Math.min(1,this.speed);
@@ -174,19 +176,19 @@ export class CharacterRig {
     if(this.tail)this.tail.rotation.z=Math.sin(now*.005)*.18;
     if(this.rim&&this.rarity==='mythic')this.rim.scale.set(1.6+Math.sin(now*.005)*.08,2.75,1.45);
     if(this.particles){for(let i=0;i<12;i++){const t=now*.001+i*Math.PI/6;this.matrix.makeScale(.07,.07,.07);this.matrix.setPosition(Math.cos(t)*.75,1.1+Math.sin(t*1.7)*1.05,Math.sin(t)*.75);this.particles.setMatrixAt(i,this.matrix);}this.particles.instanceMatrix.needsUpdate=true;}
-    const basicGait=sitting?'sit':jumping?'jump':this.speed>4?'run':moving?'walk':'idle';let gait=basicGait;
+    const basicGait=sitting?'sit':jumping?((flight?.velocity||0)<0?'fall':'jump'):landing?'land':this.speed>4?'run':this.speed>2.6?'jog':moving?'walk':'idle';let gait=basicGait;
     const move=this.operatorState?.move;if(moving&&!sitting&&!jumping&&move&&(this.operatorState.aim||this.operatorState.fire)){const side=move.x<-.2?'left':move.x>.2?'right':'';gait=move.z>.2?(side?'backward_'+side:'backward'):Math.abs(move.z)<.2&&side?'strafe_'+side:move.z<-.2&&side?'forward_'+side:basicGait;}
     for(const entry of this.actions){let name=sitting?(entry.actions.sit?'sit':'idle'):wave&&entry.actions.wave?'wave':jumping&&!entry.actions.jump?'idle':gait;
-      if(!sitting&&!jumping&&this.operatorState){const state=this.operatorState;name=state.slide?'slide':state.dodge?'dodge':state.reload?'reload':state.fire?'fire':state.aim?'aim':state.crouch?(moving?'crouch':'crouch_idle'):moving&&state.sprint?'sprint':wave&&entry.actions.wave?'wave':gait;}
-      if(traversal)name=traversal;
+      if(!sitting&&!jumping&&this.operatorState){const state=this.operatorState;name=state.slide?'slide':state.dodge?'dodge':state.reload?'reload':state.fire?'fire':state.aim?'aim':state.crouch?(moving?'crouch':'crouch_idle'):moving&&state.mode==='tactical'?'tactical':moving&&state.sprint?'sprint':wave&&entry.actions.wave?'wave':gait;}
+      if(traversal)name=traversal;else if(landing)name='land';
       if(!entry.actions[name])name=basicGait;
       if(entry.fullBody){const fallback=sitting&&!entry.actions.sit||wave&&!entry.actions.wave&&!entry.arm;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm&&!wave)entry.arm.rotation.z=entry.armBindZ;}
       if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.18);entry.actions[name]?.reset().fadeIn(.18).play();entry.current=name;}const layered=entry.fullBody&&this.operatorState&&!sitting&&!jumping&&['aim','fire','reload','wave'].includes(name);
       const lower=layered?(this.operatorState.crouch?(moving?'crouch':'crouch_idle'):gait):'';
       if(entry.lowerCurrent!==lower){entry.lowerActions[entry.lowerCurrent]?.fadeOut(.18);entry.lowerActions[lower]?.reset().fadeIn(.18).play();entry.lowerCurrent=lower;}
-      const active=entry.lowerActions[lower]||entry.actions[name];const nominal=this.library.gaitSpeeds?.[lower||name];if(nominal)active?.setEffectiveTimeScale(Math.max(.35,Math.min(1.8,this.speed/nominal)));
+      const active=entry.lowerActions[lower]||entry.actions[name];const nominal=this.library.gaitSpeeds?.[lower||name];if(nominal)active?.setEffectiveTimeScale(Math.max(.35,Math.min(this.library.profile.max_animation_rate||1.8,this.speed/nominal)));
       if(traversal){const progress=this.operatorState?.traversal?.elapsed;const routeDuration=traversal==='vault'?.9:.7;entry.actions[name]?.setEffectiveTimeScale(0);if(Number.isFinite(progress))entry.actions[name].time=Math.min(entry.actions[name].getClip().duration-.001,progress/routeDuration*entry.actions[name].getClip().duration);}else if(!nominal)active?.setEffectiveTimeScale(1);
-      entry.mixer.update(dt);if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y-(entry.operator ? .29 : 0):0)-(this.operatorState?.slide ? .2 : this.operatorState?.crouch ? .22 : 0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
+      entry.mixer.update(dt);if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y-(entry.operator ? .29 : 0):0)-(this.library.profile.procedural_offsets===false?0:this.operatorState?.slide ? .2 : this.operatorState?.crouch ? .22 : 0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
     this.root.userData.animation=this.operatorState&&this.actions.length?this.actions[0].current:sitting?'sit':jumping?'jump':wave?'wave':gait;
   }
   dispose() {if(this.disposed)return;this.disposed=true;for(const entry of this.actions){entry.mixer.stopAllAction();entry.mixer.uncacheRoot(entry.mixer.getRoot());}for(const material of this.ownedMaterials)material.dispose();const skeletons=new Set();for(const object of this.loaded)object.traverse(mesh=>{if(mesh.isSkinnedMesh&&!skeletons.has(mesh.skeleton)){skeletons.add(mesh.skeleton);mesh.skeleton.dispose();}});this.effectMaterial?.dispose();this.root.removeFromParent();this.library.rigs.delete(this);}
