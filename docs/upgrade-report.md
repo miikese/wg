@@ -257,3 +257,22 @@ physical Windows/Android performance and updated exports. Software rendering
 remains around 2 FPS in the browser sample, not hardware performance acceptance.
 The earlier full Go/race/device claims apply to their earlier stages; no full
 Go/race/browser suite was claimed for this continuation.
+
+## Final local runtime and quota
+
+Code milestones are committed on the existing `main` branch as `c71b2ad`,
+`7b948e5`, and `6ef1d00`; nothing was pushed. The original localhost:8080
+development gateway was gracefully restarted from the current build with its
+original environment and persistent database/Redis directories. Readiness and
+the served Warden GLB's exact match to the native file pass. A connected
+localhost:8080 gameplay capture passes with no JS exceptions. Refresh `/play`
+and log in again because restarting an ephemeral development key ends old logins.
+
+After verification, `go clean -cache` removed only the remaining regenerable
+Go compiler cache (about 1.2 GiB). Together with initial cache/installer cleanup,
+about 2.3 GiB of disposable files were removed. Final user quota: **27,597 MiB
+of 30,720 MiB**, leaving 3,123 MiB hard-limit headroom; filesystem free space
+116 GB. A final write probe passes. The 20 GiB soft quota is still exceeded
+with two days of grace. This restores working room, not a permanent resolution
+of all user-owned disk usage. No source, game assets, user/database data, Git
+history, exports or uncommitted work was discarded.
