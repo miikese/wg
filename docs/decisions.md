@@ -479,3 +479,13 @@ repair triangle indices in the existing runtime GLBs without redownloading or
 reconverting; correct the importer for future reproducibility. Keep full rig
 and source textures, disable procedural crouch/bounce offsets for authored
 Warden animation, and explicitly retain the contemporary military art gap.
+
+### 2026-11-21: Authoritative practice gunsmith and private durable builds
+
+Extend the existing town practice range with seven catalog classes and bounded
+compatible attachment data. Never add client-selected handling/rewards: resolve
+IDs on Go, preserve per-weapon ammo/cadence and publish only equipment selections.
+Use five player-scoped PostgreSQL JSONB presets in migration 9; revalidate when
+loading and retain the additive version-one protocol. Weapon contours remain the
+existing original art; production firearms and weapon-specific reload animations
+are separate art work.

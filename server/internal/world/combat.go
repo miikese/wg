@@ -52,6 +52,10 @@ func (w *World) applyCombat(cmd command, now time.Time) result {
 	if err != nil {
 		return result{err: ErrInput}
 	}
+	if !protocol.SameEquipment(p.entity.Equipment, &state.Loadout) {
+		equipment := state.Loadout
+		p.entity.Equipment = &equipment
+	}
 	w.send(cmd.sub, protocol.ServerMessage{Version: protocol.Version, Type: "combat", Combat: &state})
 	return result{}
 }

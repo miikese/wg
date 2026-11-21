@@ -406,7 +406,7 @@ func (w *World) step(now time.Time) {
 				visible[entity.ID] = entity
 				if old, ok := p.visible[entity.ID]; !ok {
 					msg.Added = append(msg.Added, entity)
-				} else if old.ID != entity.ID || old.Name != entity.Name || old.Position != entity.Position || old.Yaw != entity.Yaw || old.Flight != entity.Flight || old.Movement != entity.Movement || old.Pose != entity.Pose || old.AppearanceVersion != entity.AppearanceVersion {
+				} else if old.ID != entity.ID || old.Name != entity.Name || old.Position != entity.Position || old.Yaw != entity.Yaw || old.Flight != entity.Flight || old.Movement != entity.Movement || old.Pose != entity.Pose || !protocol.SameEquipment(old.Equipment, entity.Equipment) || old.AppearanceVersion != entity.AppearanceVersion {
 					if msg.Updated == nil {
 						msg.Updated = make([]protocol.Entity, 0, len(p.visible))
 					}

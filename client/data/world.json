@@ -647,6 +647,39 @@
             "damage": 100,
             "range": 160,
             "recoil": 1.8
+          },
+          {
+            "id": "sm9",
+            "name": "SM-9 RAPID",
+            "class": "smg",
+            "magazine": 32,
+            "interval_ms": 80,
+            "reload_ms": 1500,
+            "damage": 17,
+            "range": 65,
+            "recoil": 0.4
+          },
+          {
+            "id": "mr6",
+            "name": "MR-6 SCOUT",
+            "class": "marksman",
+            "magazine": 15,
+            "interval_ms": 400,
+            "reload_ms": 2200,
+            "damage": 55,
+            "range": 140,
+            "recoil": 1.1
+          },
+          {
+            "id": "lm60",
+            "name": "LM-60 SUPPORT",
+            "class": "lmg",
+            "magazine": 80,
+            "interval_ms": 130,
+            "reload_ms": 4200,
+            "damage": 30,
+            "range": 120,
+            "recoil": 0.95
           }
         ],
         "targets": [
@@ -670,6 +703,158 @@
             "y": 1.5,
             "z": -34,
             "radius": 0.42
+          }
+        ],
+        "attachments": [
+          {
+            "id": "reflex",
+            "name": "Reflex 1\u00d7",
+            "slot": "optic",
+            "classes": [
+              "rifle",
+              "pistol",
+              "shotgun",
+              "sniper",
+              "smg",
+              "marksman",
+              "lmg"
+            ],
+            "magnification": 1,
+            "recoil_multiplier": 1,
+            "range_multiplier": 1,
+            "position": [
+              0,
+              0.12,
+              -0.43
+            ],
+            "size": [
+              0.07,
+              0.09,
+              0.1
+            ]
+          },
+          {
+            "id": "scope4",
+            "name": "Combat scope 4\u00d7",
+            "slot": "optic",
+            "classes": [
+              "rifle",
+              "sniper",
+              "marksman",
+              "lmg"
+            ],
+            "magnification": 4,
+            "recoil_multiplier": 1,
+            "range_multiplier": 1,
+            "position": [
+              0,
+              0.13,
+              -0.48
+            ],
+            "size": [
+              0.09,
+              0.09,
+              0.23
+            ]
+          },
+          {
+            "id": "scope8",
+            "name": "Precision scope 8\u00d7",
+            "slot": "optic",
+            "classes": [
+              "sniper"
+            ],
+            "magnification": 8,
+            "recoil_multiplier": 1,
+            "range_multiplier": 1,
+            "position": [
+              0,
+              0.13,
+              -0.48
+            ],
+            "size": [
+              0.1,
+              0.1,
+              0.3
+            ]
+          },
+          {
+            "id": "suppressor",
+            "name": "Suppressor",
+            "slot": "muzzle",
+            "classes": [
+              "rifle",
+              "shotgun",
+              "sniper",
+              "smg",
+              "marksman",
+              "lmg"
+            ],
+            "magnification": 1,
+            "recoil_multiplier": 0.85,
+            "range_multiplier": 0.9,
+            "position": [
+              0,
+              0.025,
+              -0.9
+            ],
+            "size": [
+              0.06,
+              0.06,
+              0.2
+            ]
+          },
+          {
+            "id": "compensator",
+            "name": "Compensator",
+            "slot": "muzzle",
+            "classes": [
+              "rifle",
+              "shotgun",
+              "sniper",
+              "smg",
+              "marksman",
+              "lmg"
+            ],
+            "magnification": 1,
+            "recoil_multiplier": 0.7,
+            "range_multiplier": 1,
+            "position": [
+              0,
+              0.025,
+              -0.87
+            ],
+            "size": [
+              0.07,
+              0.07,
+              0.09
+            ]
+          },
+          {
+            "id": "vertical_grip",
+            "name": "Vertical foregrip",
+            "slot": "grip",
+            "classes": [
+              "rifle",
+              "shotgun",
+              "sniper",
+              "smg",
+              "marksman",
+              "lmg"
+            ],
+            "magnification": 1,
+            "recoil_multiplier": 0.8,
+            "range_multiplier": 1,
+            "position": [
+              0,
+              -0.1,
+              -0.58
+            ],
+            "size": [
+              0.055,
+              0.15,
+              0.055
+            ]
           }
         ]
       },

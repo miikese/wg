@@ -53,3 +53,35 @@ func TestPracticeRangeUsesServerPositionAndPrivateState(t *testing.T) {
 		t.Fatal("weapons accepted outside range", err)
 	}
 }
+
+func TestStationaryEquipmentChangesReachObservers(t *testing.T) {
+	w, now := testWorld(t)
+	a := joinTest(t, w, "builder", now)
+	b := joinTest(t, w, "watcher", now)
+	l := combat.Loadout{Weapon: "sr7", Optic: "scope8"}
+	if err := w.apply(command{ctx: context.Background(), kind: "combat", sub: a, combat: combat.Intent{Action: "configure", Loadout: &l}}, now).err; err != nil {
+		t.Fatal(err)
+	}
+	private := drain(a)
+	if len(private) != 1 || private[0].Combat == nil || private[0].Combat.Magnification != 8 {
+		t.Fatal(private)
+	}
+	if len(drain(b)) != 0 {
+		t.Fatal("private build acknowledgment leaked")
+	}
+	w.step(now.Add(TickInterval))
+	found := false
+	for _, message := range drain(b) {
+		if message.Combat != nil || len(message.Gunsmith) > 0 {
+			t.Fatal("private state leaked")
+		}
+		for _, e := range append(message.Added, message.Updated...) {
+			if e.ID == a.character && e.Equipment != nil && *e.Equipment == l {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Fatal("stationary observer did not receive attachment selection")
+	}
+}

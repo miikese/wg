@@ -31,6 +31,7 @@ func (v Vector) ValidDirection() bool {
 // ClientMessage accepts only inputs; identity and positions are never supplied.
 type ClientMessage struct {
 	Movement    *locomotion.Intent `json:"movement,omitempty"`
+	Gunsmith    json.RawMessage    `json:"gunsmith,omitempty"`
 	Combat      *combat.Intent     `json:"combat,omitempty"`
 	Jump        *bool              `json:"jump,omitempty"`
 	Social      json.RawMessage    `json:"social,omitempty"`
@@ -75,9 +76,14 @@ func DecodeClient(data []byte) (ClientMessage, error) {
 	}
 	expected := 0
 	switch m.Type {
+	case "gunsmith":
+		expected = 3
+		if _, err := combat.DecodeGunsmith(m.Gunsmith); err != nil {
+			return m, err
+		}
 	case "combat":
 		expected = 3
-		if m.Combat == nil || !m.Combat.Valid() {
+		if m.Combat == nil || !m.Combat.Valid() || m.Combat.Action == "configure" {
 			return m, errors.New("invalid combat intent")
 		}
 		var actionFields map[string]json.RawMessage
@@ -252,17 +258,19 @@ type Entity struct {
 	Movement          locomotion.State  `json:"movement"`
 	Flight            locomotion.Flight `json:"flight"`
 	encoding          *entityEncoding
-	ID                string      `json:"id"`
-	Name              string      `json:"name"`
-	Position          Vector      `json:"position"`
-	Yaw               float64     `json:"yaw"`
-	Pose              *Pose       `json:"pose"`
-	AppearanceVersion uint64      `json:"appearance_version,omitempty"`
-	Appearance        *Appearance `json:"appearance,omitempty"`
+	ID                string          `json:"id"`
+	Name              string          `json:"name"`
+	Position          Vector          `json:"position"`
+	Yaw               float64         `json:"yaw"`
+	Pose              *Pose           `json:"pose"`
+	AppearanceVersion uint64          `json:"appearance_version,omitempty"`
+	Appearance        *Appearance     `json:"appearance,omitempty"`
+	Equipment         *combat.Loadout `json:"equipment,omitempty"`
 }
 
 // entityEncoding is immutable so queued frames can safely share it across writers.
 type entityEncoding struct {
+	Equipment         *combat.Loadout
 	Movement          locomotion.State
 	Flight            locomotion.Flight
 	ID                string
@@ -277,8 +285,10 @@ type entityEncoding struct {
 }
 
 func (e Entity) encodingMatches() bool {
-	return e.encoding != nil && e.encoding.ID == e.ID && e.encoding.Name == e.Name && e.encoding.Position == e.Position && e.encoding.Flight == e.Flight && e.encoding.Movement == e.Movement && e.encoding.Yaw == e.Yaw && samePose(e.encoding.Pose, e.Pose) && e.encoding.AppearanceVersion == e.AppearanceVersion && (e.Appearance == nil || e.encoding.Appearance != nil && *e.encoding.Appearance == *e.Appearance)
+	return e.encoding != nil && e.encoding.ID == e.ID && e.encoding.Name == e.Name && e.encoding.Position == e.Position && e.encoding.Flight == e.Flight && e.encoding.Movement == e.Movement && e.encoding.Yaw == e.Yaw && SameEquipment(e.encoding.Equipment, e.Equipment) && samePose(e.encoding.Pose, e.Pose) && e.encoding.AppearanceVersion == e.AppearanceVersion && (e.Appearance == nil || e.encoding.Appearance != nil && *e.encoding.Appearance == *e.Appearance)
 }
+
+func SameEquipment(a, b *combat.Loadout) bool { return a == b || a != nil && b != nil && *a == *b }
 
 func samePose(a, b *Pose) bool {
 	return a == b || a != nil && b != nil && *a == *b
@@ -309,7 +319,12 @@ func (e Entity) WithCachedJSON() Entity {
 		value := *e.Pose
 		pose = &value
 	}
-	e.encoding = &entityEncoding{Movement: e.Movement, Flight: e.Flight, ID: e.ID, Name: e.Name, Position: e.Position, Yaw: e.Yaw, Pose: pose, AppearanceVersion: e.AppearanceVersion, Appearance: appearance, data: raw, withoutAppearance: withoutAppearance}
+	var equipment *combat.Loadout
+	if e.Equipment != nil {
+		value := *e.Equipment
+		equipment = &value
+	}
+	e.encoding = &entityEncoding{Equipment: equipment, Movement: e.Movement, Flight: e.Flight, ID: e.ID, Name: e.Name, Position: e.Position, Yaw: e.Yaw, Pose: pose, AppearanceVersion: e.AppearanceVersion, Appearance: appearance, data: raw, withoutAppearance: withoutAppearance}
 	return e
 }
 
@@ -359,6 +374,7 @@ type HouseState struct {
 
 // ServerMessage carries initial snapshots, tick deltas, clock updates, and errors.
 type ServerMessage struct {
+	Gunsmith     json.RawMessage    `json:"gunsmith,omitempty"`
 	SelfMovement *locomotion.State  `json:"self_movement,omitempty"`
 	Combat       *combat.State      `json:"combat,omitempty"`
 	SelfFlight   *locomotion.Flight `json:"self_flight,omitempty"`

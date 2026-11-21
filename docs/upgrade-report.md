@@ -168,3 +168,20 @@ remains above its 20 GiB soft limit with grace, so more user-owned cache cleanup
 will eventually be needed.
 
 Focused GDScript formatting/lint passes after restoring gdtoolkit 4.3.3.
+
+## Authoritative gunsmith continuation — 2026-11-21
+
+The existing range already had rifle, pistol, shotgun and sniper cadence/ammo,
+reload, obstruction and private scoring. It now also defines SMG, marksman and
+LMG handling in shared content. Compatible reflex/4×/8× optics, suppressor,
+compensator and vertical grip are resolved on Go, with bounded magnification and
+handling multipliers. Five private named build slots persist in PostgreSQL;
+save/load validate catalog compatibility and scope identity to the authenticated
+player. Configure cannot refill ammunition or bypass switching/reloading. Public
+snapshots/deltas carry only equipment IDs, including changes while stationary.
+
+Focused combat, protocol, world and migration suites actually passed, including
+owner isolation, a fresh service recovering saved builds, unknown/incompatible
+parts, private range state, cooldown/ammo preservation and equipment JSON caching.
+Client panels, grip solvers and optics are being verified; this server milestone
+does not yet claim client graphical acceptance.

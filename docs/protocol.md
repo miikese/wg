@@ -762,3 +762,32 @@ Building windows declare `traversable`, `open`, `sill_height`, and local `inside
 The server checks grounded state, cooldown, facing toward the landing, distance <=1.6 m from the route midpoint, approach alignment and capsule/path/standing-landing clearance. Invalid targets return the existing `invalid_input` or proximity error; the player stays in place. An accepted request starts an immutable 20 Hz path: lift, cross, lower; vault lasts 0.9 s and mantle 0.7 s. It never changes position on receipt. Input messages during the action only advance their sequence acknowledgment; movement, jumping and dodging are ignored until completion and fresh input.
 
 Owner and nearby observer deltas publish position, `flight` and `movement` on every traversal tick, including the landing tick; other world movement retains its configured snapshot cadence. Entity `pose` is `{ "kind":"vault"|"mantle", "target_id":"..." }` during traversal and null after landing. `movement.traversal` contains `route_id`, `elapsed`, authoritative `from`, and `returning`; `movement.traversal_cooldown` prevents repeated action spam. `flight.ground` (optional, default zero) retains a crate-top landing; jump heights are absolute above the zone floor. Disconnect removes membership; authorized zone transfers clear the action, pose and height. Published geometry is immutable. If an active path is blocked, the action reverses gradually along its checked path instead of teleporting to its start.
+
+### Version 1 additive practice gunsmith messages (2026-11-21)
+
+`gunsmith` accepts exactly `version`, `type`, `gunsmith`. The inner object is
+strict and carries no player identity, stats, ammo, damage, position or rewards:
+
+```json
+{"version":1,"type":"gunsmith","gunsmith":{"action":"configure","loadout":{"weapon":"sr7","optic":"scope8","muzzle":"suppressor"}}}
+{"version":1,"type":"gunsmith","gunsmith":{"action":"save","preset_id":2,"name":"Range sniper","loadout":{"weapon":"sr7","optic":"scope8"}}}
+{"version":1,"type":"gunsmith","gunsmith":{"action":"load","preset_id":2}}
+{"version":1,"type":"gunsmith","gunsmith":{"action":"list"}}
+```
+
+`loadout` allows only `weapon` (required), `optic`, `muzzle`, `grip` catalog IDs.
+Empty part IDs mean none. Server content defines compatibility, visible shape,
+magnification and handling multipliers. Configure/load require an active town
+range membership, reject reload/switch busy states and retain existing ammo and
+shot cadence. Save/list are private owner-scoped operations; slots are 1–5, names
+are at most 40 UTF-8 bytes, and saved builds persist in PostgreSQL. Loading
+revalidates current content. Missions reject gunsmith operations.
+
+The private `gunsmith` response includes `action` and `gunsmith.presets`, each
+with `preset_id`, `name`, and `loadout`. Equip additionally sends the existing
+private `combat` response with new additive `loadout`, `magnification`, `recoil`
+and `range` fields. Existing weapon switch inputs equip an unmodified build.
+Only the public `equipment` selection is added to entity snapshots/deltas;
+ammo, score, shots and saved presets remain private. Equipment is compared in
+the publication/cache path, so stationary observers receive attachment changes.
+Version stays 1 because these server fields and the command are additive.

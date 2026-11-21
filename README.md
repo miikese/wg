@@ -413,3 +413,8 @@ within a configured 18,000-triangle operator budget. See
 [verified continuation and appearance limits](docs/upgrade-report.md#warden-continuation--2026-11-21)
 and the attribution shipped beside each GLB. Warden's futuristic armor does not
 match the contemporary cap-and-uniform reference.
+
+Practice weapon content now covers assault rifle, SMG, sniper, marksman, shotgun,
+LMG and pistol. The authoritative gunsmith validates compatible optics/muzzle/
+grip parts and saves five named private builds in PostgreSQL (migration 9). See
+[protocol additions](docs/protocol.md#version-1-additive-practice-gunsmith-messages-2026-11-21).

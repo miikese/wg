@@ -32,8 +32,9 @@ type Target struct {
 
 // Config is an immutable, validated practice-range definition.
 type Config struct {
-	Weapons []Weapon `json:"weapons"`
-	Targets []Target `json:"targets"`
+	Weapons     []Weapon     `json:"weapons"`
+	Targets     []Target     `json:"targets"`
+	Attachments []Attachment `json:"attachments,omitempty"`
 }
 
 // Validate bounds content cost and rejects unsafe handling or target values.
@@ -43,6 +44,21 @@ func (c *Config) Validate() error {
 	}
 	if len(c.Weapons) < 1 || len(c.Weapons) > 8 || len(c.Targets) < 1 || len(c.Targets) > 32 {
 		return errors.New("invalid practice range size")
+	}
+	if len(c.Attachments) > 32 {
+		return errors.New("too many attachments")
+	}
+	parts := map[string]bool{}
+	for _, a := range c.Attachments {
+		if a.ID == "" || parts[a.ID] || (a.Slot != "optic" && a.Slot != "muzzle" && a.Slot != "grip") || len(a.Classes) == 0 || len(a.Classes) > 8 || !finite(a.Magnification, a.RecoilMultiplier, a.RangeMultiplier) || a.Magnification < 1 || a.Magnification > 12 || a.RecoilMultiplier < .5 || a.RecoilMultiplier > 1.5 || a.RangeMultiplier < .5 || a.RangeMultiplier > 1.5 {
+			return errors.New("invalid attachment")
+		}
+		for i := range 3 {
+			if !finite(a.Position[i], a.Size[i]) || math.Abs(a.Position[i]) > 2 || a.Size[i] <= 0 || a.Size[i] > 1 {
+				return errors.New("invalid attachment shape")
+			}
+		}
+		parts[a.ID] = true
 	}
 	seen := map[string]bool{}
 	for _, w := range c.Weapons {
@@ -72,25 +88,33 @@ func finite(values ...float64) bool {
 
 // Intent contains actions and view angles, never damage, ammunition or position.
 type Intent struct {
-	Action string  `json:"action"`
-	Weapon string  `json:"weapon,omitempty"`
-	Yaw    float64 `json:"yaw,omitempty"`
-	Pitch  float64 `json:"pitch,omitempty"`
+	Action  string   `json:"action"`
+	Weapon  string   `json:"weapon,omitempty"`
+	Yaw     float64  `json:"yaw,omitempty"`
+	Pitch   float64  `json:"pitch,omitempty"`
+	Loadout *Loadout `json:"loadout,omitempty"`
 }
 
 // Valid accepts only finite view angles and supported action fields.
 func (i Intent) Valid() bool {
-	return finite(i.Yaw, i.Pitch) && math.Abs(i.Yaw) <= math.Pi*2 && math.Abs(i.Pitch) <= math.Pi/2 && ((i.Action == "fire" && i.Weapon == "") || (i.Action == "reload" && i.Weapon == "" && i.Yaw == 0 && i.Pitch == 0) || (i.Action == "switch" && i.Weapon != "" && i.Yaw == 0 && i.Pitch == 0))
+	if i.Action == "configure" {
+		return i.Loadout != nil && i.Weapon == "" && i.Yaw == 0 && i.Pitch == 0
+	}
+	return i.Loadout == nil && finite(i.Yaw, i.Pitch) && math.Abs(i.Yaw) <= math.Pi*2 && math.Abs(i.Pitch) <= math.Pi/2 && ((i.Action == "fire" && i.Weapon == "") || (i.Action == "reload" && i.Weapon == "" && i.Yaw == 0 && i.Pitch == 0) || (i.Action == "switch" && i.Weapon != "" && i.Yaw == 0 && i.Pitch == 0))
 }
 
 // State is private, ephemeral range state. Shots and score are server-assigned.
 type State struct {
-	Weapon   string `json:"weapon"`
-	Ammo     int    `json:"ammo"`
-	Shots    uint64 `json:"shots"`
-	Score    int    `json:"score"`
-	Hit      string `json:"hit,omitempty"`
-	ReloadMS int64  `json:"reload_ms"`
+	Weapon        string  `json:"weapon"`
+	Loadout       Loadout `json:"loadout"`
+	Magnification float64 `json:"magnification"`
+	Recoil        float64 `json:"recoil"`
+	Range         float64 `json:"range"`
+	Ammo          int     `json:"ammo"`
+	Shots         uint64  `json:"shots"`
+	Score         int     `json:"score"`
+	Hit           string  `json:"hit,omitempty"`
+	ReloadMS      int64   `json:"reload_ms"`
 }
 
 // Session owns ammunition, score and cooldowns for one connected operator.
@@ -110,6 +134,8 @@ func New(c *Config) *Session {
 	}
 	s.state.Weapon = c.Weapons[0].ID
 	s.state.Ammo = c.Weapons[0].Magazine
+	s.state.Loadout = Loadout{Weapon: s.state.Weapon}
+	s.handling(c)
 	return s
 }
 
@@ -118,11 +144,9 @@ func (s *Session) Apply(c *Config, i Intent, x, y, z float64, now time.Time, cle
 	if !i.Valid() {
 		return State{}, errors.New("invalid combat intent")
 	}
-	var weapon Weapon
-	for _, w := range c.Weapons {
-		if w.ID == s.state.Weapon {
-			weapon = w
-		}
+	weapon, _, err := c.Resolve(s.state.Loadout)
+	if err != nil {
+		return State{}, err
 	}
 	if !s.reloadUntil.IsZero() && !now.Before(s.reloadUntil) {
 		s.ammo[weapon.ID] = weapon.Magazine
@@ -131,6 +155,20 @@ func (s *Session) Apply(c *Config, i Intent, x, y, z float64, now time.Time, cle
 	s.state.Hit = ""
 	s.state.ReloadMS = max(0, s.reloadUntil.Sub(now).Milliseconds())
 	s.state.Ammo = s.ammo[weapon.ID]
+	if i.Action == "configure" {
+		if now.Before(s.switchUntil) || now.Before(s.reloadUntil) {
+			return State{}, errors.New("weapon busy")
+		}
+		if _, _, err := c.Resolve(*i.Loadout); err != nil {
+			return State{}, err
+		}
+		s.state.Loadout = *i.Loadout
+		s.state.Weapon = i.Loadout.Weapon
+		s.state.Ammo = s.ammo[s.state.Weapon]
+		s.switchUntil = now.Add(300 * time.Millisecond)
+		s.handling(c)
+		return s.state, nil
+	}
 	if i.Action == "switch" {
 		if now.Before(s.switchUntil) || now.Before(s.reloadUntil) {
 			return s.state, nil
@@ -138,6 +176,8 @@ func (s *Session) Apply(c *Config, i Intent, x, y, z float64, now time.Time, cle
 		for _, w := range c.Weapons {
 			if w.ID == i.Weapon {
 				s.state.Weapon = w.ID
+				s.state.Loadout = Loadout{Weapon: w.ID}
+				s.handling(c)
 				s.state.Ammo = s.ammo[w.ID]
 				s.switchUntil = now.Add(300 * time.Millisecond)
 				return s.state, nil
@@ -178,4 +218,13 @@ func (s *Session) Apply(c *Config, i Intent, x, y, z float64, now time.Time, cle
 		s.state.Score += weapon.Damage
 	}
 	return s.state, nil
+}
+
+func (s *Session) handling(c *Config) {
+	w, zoom, err := c.Resolve(s.state.Loadout)
+	if err == nil {
+		s.state.Magnification = zoom
+		s.state.Recoil = w.Recoil
+		s.state.Range = w.Range
+	}
 }

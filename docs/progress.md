@@ -375,3 +375,5 @@ loop. Windows and signed arm64 Android export tooling is tracked. The detailed
 report and open production/device gates are in docs/upgrade-report.md.
 
 - 2026-11-21 Warden milestone: resumed existing conversion; repaired inward faces, configured both clients/previews, fall/landing/tactical clips and authored offsets; 27 focused Node checks, launcher tests, native import/operator/showroom/world checks and connected two-native-client acceptance passed. Connected browser Warden capture passed. Cleanup recovered 1.15 GB of disposable caches/installers; quota still above soft limit. Weapon sockets/gunsmith are next; see docs/upgrade-report.md.
+
+- 2026-11-21 server gunsmith milestone: seven practice classes, bounded compatible parts, server-derived zoom/handling, private PostgreSQL build slots and public equipment deltas implemented. Focused combat/protocol/world/migration suites pass, including private durable builds and ammo/cooldown preservation. Client panels/grip/optic work is underway; no client completion claim yet.

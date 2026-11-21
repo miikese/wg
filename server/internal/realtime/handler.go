@@ -12,6 +12,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/project-mission/project-mission/server/internal/auth"
+	"github.com/project-mission/project-mission/server/internal/combat"
 	"github.com/project-mission/project-mission/server/internal/houses"
 	"github.com/project-mission/project-mission/server/internal/missions"
 	"github.com/project-mission/project-mission/server/internal/observability"
@@ -47,6 +48,8 @@ type Handler struct {
 	missions       *missions.Manager
 	houses         *houses.Service
 	wardrobe       *wardrobe.Service
+	gunsmith       *combat.Service
+	gunsmithConfig *combat.Config
 }
 
 // NewHandler binds connection lifetime to gateway cancellation.
@@ -504,6 +507,14 @@ func (h *Handler) session(ctx context.Context, conn *websocket.Conn, playerID st
 				}
 			case "list_inventory", "equip", "unequip", "save_preset", "load_preset":
 				m := h.wardrobeRequest(ctx, playerID, sub, in.message)
+				response = &m
+			case "gunsmith":
+				if mission != nil {
+					m := errorMessage("range_unavailable", "Practice builds can be equipped in town.")
+					response = &m
+					break
+				}
+				m := h.gunsmithRequest(ctx, playerID, sub, in.message.Gunsmith)
 				response = &m
 			case "combat":
 				if sub == nil || mission != nil {

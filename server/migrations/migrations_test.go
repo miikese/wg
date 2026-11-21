@@ -48,6 +48,13 @@ func TestMigrationRoundTrip(t *testing.T) {
 	if err := migrations.Apply(deps.DatabaseURL, true); err != nil {
 		t.Fatal(err)
 	}
+	var builds *string
+	if err := conn.QueryRow(ctx, "SELECT to_regclass('weapon_loadouts')::text").Scan(&builds); err != nil || builds != nil {
+		t.Fatalf("weapon loadout rollback: %v %v", builds, err)
+	}
+	if err := migrations.Apply(deps.DatabaseURL, true); err != nil {
+		t.Fatal(err)
+	}
 	var social *string
 	if err := conn.QueryRow(ctx, "SELECT to_regclass('families')::text").Scan(&social); err != nil || social != nil {
 		t.Fatalf("social rollback: %v %v", social, err)

@@ -11,6 +11,7 @@ import (
 
 	"github.com/project-mission/project-mission/server/internal/auth"
 	"github.com/project-mission/project-mission/server/internal/buildinfo"
+	"github.com/project-mission/project-mission/server/internal/combat"
 	"github.com/project-mission/project-mission/server/internal/config"
 	"github.com/project-mission/project-mission/server/internal/debugworld"
 	"github.com/project-mission/project-mission/server/internal/embeddeddeps"
@@ -119,6 +120,9 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	realtimeHandler := realtime.NewMissionHandler(ctx, realtimeWorld, tokens, accounts, logger, wardrobes, homes, missionManager)
 	realtimeHandler.WithLimits(cfg.WSMaxConnections, cfg.WSMaxPerPlayer)
 	realtimeHandler.WithMetrics(metrics)
+	if content.Zones[0].Training != nil {
+		realtimeHandler.WithGunsmith(combat.NewService(resources.Postgres, content.Zones[0].Training), content.Zones[0].Training)
+	}
 	realtimeHandler.WithSocial(social.NewService(resources.Postgres, resources.Redis, socialPolicy, nil))
 	defer func() {
 		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cfg.ShutdownTimeout)
