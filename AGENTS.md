@@ -26,3 +26,9 @@ RULES
 6. Code quality: gofmt, vet, lint clean, context cancellation, graceful shutdown, structured logs, no global mutable state.
 7. Make sensible decisions yourself and record consequential ones in docs/decisions.md.
 8. Do not modify files unrelated to the current phase.
+
+## Working rules (to save limits)
+- Run only the tests for packages and files you changed. Run the full Go, race and browser suites only when I ask, or once at the very end of a phase.
+- Keep command output short (tail, grep). Do not print large files.
+- After each milestone: commit and add one line to docs/progress.md so a fresh session can resume cheaply.
+- Do not re-audit earlier phases; start from git status and git diff --stat.
