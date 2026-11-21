@@ -189,7 +189,7 @@ func DecodeClient(data []byte) (ClientMessage, error) {
 		if m.TargetID == "" || len(m.TargetID) > 64 {
 			return m, errors.New("invalid target")
 		}
-	case "furniture_interact":
+	case "traverse", "furniture_interact":
 		expected = 3
 		if m.TargetID == "" || len(m.TargetID) > 128 {
 			return m, errors.New("invalid furniture target")

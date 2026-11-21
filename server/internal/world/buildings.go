@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 
@@ -14,9 +15,13 @@ import (
 
 // Opening uses metres along a local wall and metres above the ground.
 type Opening struct {
-	Traversable bool `json:"traversable,omitempty"`
-	Side     string `json:"side"`
-	Position struct {
+	Open           bool             `json:"open,omitempty"`
+	SillHeight     float64          `json:"sill_height,omitempty"`
+	InsideLanding  *protocol.Vector `json:"inside_landing,omitempty"`
+	OutsideLanding *protocol.Vector `json:"outside_landing,omitempty"`
+	Traversable    bool             `json:"traversable,omitempty"`
+	Side           string           `json:"side"`
+	Position       struct {
 		Along float64 `json:"along"`
 		Y     float64 `json:"y"`
 	} `json:"position"`
@@ -144,8 +149,34 @@ func wallLength(b Building, side string) float64 {
 	return b.Footprint.Z
 }
 
+func normalFootprint(b Building, side string) float64 {
+	if side == "front" || side == "back" {
+		return b.Footprint.Z
+	}
+	return b.Footprint.X
+}
+
 func openingValid(b Building, o Opening, door bool, radius float64) bool {
-	if o.Traversable && (door || o.Size.Width < 2*radius+.1 || o.Size.Height < 1.15 || o.Position.Y-o.Size.Height/2 > 1.6) { return false }
+	if o.Traversable && (door || o.Size.Width < max(.8, 2*radius) || o.Size.Height < 1.15 || o.SillHeight < .6 || o.SillHeight > 1.2 || math.Abs(o.SillHeight-(o.Position.Y-o.Size.Height/2)) > 1e-8 || o.InsideLanding == nil || o.OutsideLanding == nil) {
+		return false
+	}
+	if o.Traversable {
+		if !finite(o.InsideLanding.X, o.InsideLanding.Z, o.OutsideLanding.X, o.OutsideLanding.Z) {
+			return false
+		}
+		a, landingOutside := *o.InsideLanding, *o.OutsideLanding
+		inside, outside, alongInside, alongOutside := a.Z, landingOutside.Z, a.X, landingOutside.X
+		sign, wall := 1.0, (normalFootprint(b, o.Side)-b.WallThickness)/2
+		if o.Side == "left" || o.Side == "right" {
+			inside, outside, alongInside, alongOutside = a.X, landingOutside.X, a.Z, landingOutside.Z
+		}
+		if o.Side == "back" || o.Side == "left" {
+			sign = -1
+		}
+		if sign*inside > wall-radius-.05 || sign*outside < wall+radius+.05 || math.Abs(alongInside-o.Position.Along) > o.Size.Width/2-radius || math.Abs(alongOutside-o.Position.Along) > o.Size.Width/2-radius {
+			return false
+		}
+	}
 	if !(o.Side == "front" || o.Side == "back" || o.Side == "left" || o.Side == "right") || !finite(o.Position.Along, o.Position.Y, o.Size.Width, o.Size.Height) || o.Size.Width <= 0 || o.Size.Height <= 0 {
 		return false
 	}

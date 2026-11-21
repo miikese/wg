@@ -476,6 +476,16 @@ func (h *Handler) session(ctx context.Context, conn *websocket.Conn, playerID st
 					m := houseError(err)
 					response = &m
 				}
+			case "traverse":
+				if sub == nil || mission != nil {
+					m := errorMessage("not_joined", "Traverse requires a public zone target.")
+					response = &m
+					break
+				}
+				if err := h.world.Traverse(ctx, sub, in.message.TargetID); err != nil {
+					m := worldError(err)
+					response = &m
+				}
 			case "furniture_interact", "furniture_stand":
 				if sub == nil {
 					m := errorMessage("not_joined", "Join a public zone first.")

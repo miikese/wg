@@ -60,6 +60,17 @@
       "size": {
         "width": 1.6,
         "height": 1.4
+      },
+      "traversable": true,
+      "open": true,
+      "sill_height": 0.95,
+      "outside_landing": {
+        "x": -1.8,
+        "z": -4.7
+      },
+      "inside_landing": {
+        "x": -1.8,
+        "z": -3.1
       }
     },
     {

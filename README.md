@@ -402,3 +402,7 @@ previews while keeping server-backed equipment and outfits. Build with
 `make native-build PLATFORM=Windows` or `PLATFORM=Android` after installing the
 matching templates/tools. See the [verified upgrade report](docs/upgrade-report.md)
 for acceptance evidence, downloads/build paths and remaining production work.
+
+## Window vaulting and mantling
+
+Space selects a nearby valid open-window vault or obstacle mantle before ordinary jumping. The touch Jump button changes to Vault/Mantle. Both clients send the same `traverse` target request; Go owns admission and every movement step. The cafe's northwest rear window is open for traversal. A low crate at (-10, -10) and a raised platform at (8, -8) are mantle targets. Browser reproduction and current scoped checks are recorded in `docs/traversal-test.md`.

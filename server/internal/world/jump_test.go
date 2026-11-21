@@ -107,7 +107,8 @@ func TestJumpStillCollidesWithWalls(t *testing.T) {
 	s := joinTest(t, w, "jumper", now)
 	z := w.zones["hub"]
 	// A thin wall immediately in front of the trusted fixture spawn.
-	z.collision = NewCollisionGrid([]Collider{{ID: "wall", Kind: "fence", Shape: "box", Position: protocol.Vector{X: 0.6}, Size: protocol.Vector{X: 0.1, Z: 4}}}, 0.4, 4)
+	z.cfg.Colliders = []Collider{{ID: "wall", Kind: "fence", Shape: "box", Position: protocol.Vector{X: .6}, Size: protocol.Vector{X: .1, Z: 4}, Height: 3}}
+	z.collision = NewCollisionGrid(z.cfg.Colliders, .4, 4)
 	if r := w.apply(command{ctx: context.Background(), kind: "input", sub: s, seq: 1, move: protocol.Vector{X: 1}, jump: true}, now); r.err != nil {
 		t.Fatal(r.err)
 	}

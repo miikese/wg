@@ -752,3 +752,13 @@ controls are detailed in [tactical-movement.md](tactical-movement.md).
 
 Legacy movement above the authored run speed also consumes sprint stamina and
 falls back to run on exhaustion. Omitting the new intent cannot bypass stamina.
+
+## Window vaulting and obstacle mantling (additive version 1)
+
+Send `{"version":1,"type":"traverse","target_id":"cafe:window:2:0"}` or an authored obstacle ID such as `traversal_platform`. The authenticated public-zone subscription supplies identity. No endpoint, speed, height, duration, reward or position is accepted. Private homes and missions have no traversal targets in this stage.
+
+Building windows declare `traversable`, `open`, `sill_height`, and local `inside_landing` / `outside_landing` X/Z points. Width and opening height come from `size`. IDs are `<building>:window:<index>:0` for outside-to-inside and `:1` for the reverse. Only open marked windows with sill 0.6–1.2 m and width at least max(0.8 m, twice the configured player radius) are admitted. Obstacle `mantle` metadata supplies height, depth, approach, landing and landing height. Existing content metadata publishes these fields to both clients.
+
+The server checks grounded state, cooldown, facing toward the landing, distance <=1.6 m from the route midpoint, approach alignment and capsule/path/standing-landing clearance. Invalid targets return the existing `invalid_input` or proximity error; the player stays in place. An accepted request starts an immutable 20 Hz path: lift, cross, lower; vault lasts 0.9 s and mantle 0.7 s. It never changes position on receipt. Input messages during the action only advance their sequence acknowledgment; movement, jumping and dodging are ignored until completion and fresh input.
+
+Owner and nearby observer deltas publish position, `flight` and `movement` on every traversal tick, including the landing tick; other world movement retains its configured snapshot cadence. Entity `pose` is `{ "kind":"vault"|"mantle", "target_id":"..." }` during traversal and null after landing. `movement.traversal` contains `route_id`, `elapsed`, authoritative `from`, and `returning`; `movement.traversal_cooldown` prevents repeated action spam. `flight.ground` (optional, default zero) retains a crate-top landing; jump heights are absolute above the zone floor. Disconnect removes membership; authorized zone transfers clear the action, pose and height. Published geometry is immutable. If an active path is blocked, the action reverses gradually along its checked path instead of teleporting to its start.

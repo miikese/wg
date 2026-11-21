@@ -1,3 +1,7 @@
+# Traversal continuation — 2026-11-21
+
+- Server/content milestone: continued partial edits into dedicated `traverse` admission, open cafe window and crate mantle targets, swept clearance, fixed 20 Hz paths, replicated poses and grounded landings; world/protocol/launcher checks pass. Browser and native integration next.
+
 # Project Mission progress
 
 ## Jumping and continuation

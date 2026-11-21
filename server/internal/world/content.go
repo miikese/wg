@@ -24,7 +24,6 @@ type Bounds struct {
 
 // ZoneConfig defines a zone entirely through content.
 type ZoneConfig struct {
-	Traversal []locomotion.TraversalRoute `json:"traversal,omitempty"`
 	Movement          *locomotion.TacticalConfig `json:"movement,omitempty"`
 	Training          *combat.Config             `json:"training,omitempty"`
 	Jump              locomotion.JumpConfig      `json:"jump,omitempty"`
@@ -124,7 +123,9 @@ func (c Content) Validate() error {
 		if err := z.validateInteriors(); err != nil {
 			return err
 		}
-		if err := z.validateTraversal(); err != nil { return err }
+		if err := z.validateTraversal(); err != nil {
+			return err
+		}
 	}
 	cc := c.Clock
 	if !(0 < cc.Dawn && cc.Dawn < cc.Day && cc.Day < cc.Dusk && cc.Dusk < cc.Night && cc.Night < 1) {

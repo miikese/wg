@@ -459,3 +459,7 @@ the overlapping labels found in the final shared-sofa screenshot.
 - Enable platform texture imports required by Android exports. Export arm64 debug
   APKs with a local debug key and verify signatures; Windows exports remain unsigned.
   Build outputs, SDKs and signing keys stay outside Git.
+
+### 2026-11-21 — Approved traversal paths
+
+Continue the partial traversal implementation using a dedicated strict version-one `traverse` message. Authored local window landings and obstacle metadata generate the same target IDs in both clients. Horizontal walking retains solid window sills. Traversal checks full wall-aperture volumes and swept player radius along fixed lift/cross/lower segments, plus standing clearance at the landing; closed glass is solid. Routes are admitted using server position/facing and cannot carry client endpoints. Active poses publish at 20 Hz, and input remains acknowledged without modifying the action. Ground height supports crate-top landings and later jumps. Restrict this milestone to marked public hub geometry; slopes, arbitrary ledge detection and mission traversal remain outside this request. Verification is limited to world/protocol/launcher Go packages and relevant Node tests as instructed.

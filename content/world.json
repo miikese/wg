@@ -308,7 +308,20 @@
             "z": 0.8
           },
           "height": 0.8,
-          "color": "b78a59"
+          "color": "b78a59",
+          "mantle": {
+            "height": 0.8,
+            "depth": 0.8,
+            "start": {
+              "x": -10,
+              "z": -8.8
+            },
+            "landing": {
+              "x": -10,
+              "z": -11.2
+            },
+            "landing_height": 0
+          }
         },
         {
           "id": "crate_1",
@@ -551,6 +564,34 @@
           "height": 1.4,
           "color": "9a81bf",
           "yaw": 1.5707963267948966
+        },
+        {
+          "id": "traversal_platform",
+          "kind": "crate",
+          "shape": "box",
+          "position": {
+            "x": 8,
+            "z": -8
+          },
+          "size": {
+            "x": 2.4,
+            "z": 2.4
+          },
+          "height": 1.2,
+          "color": "626951",
+          "mantle": {
+            "height": 1.2,
+            "depth": 2.4,
+            "start": {
+              "x": 8,
+              "z": -6.1
+            },
+            "landing": {
+              "x": 8,
+              "z": -8
+            },
+            "landing_height": 1.2
+          }
         }
       ],
       "building_ids": [

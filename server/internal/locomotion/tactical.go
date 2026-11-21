@@ -14,7 +14,6 @@ type Vector struct {
 // Intent requests a stance and optionally one camera-relative, client-transformed dodge.
 // No position, speed, stamina or duration is accepted from clients.
 type Intent struct {
-	Traverse string `json:"traverse,omitempty"`
 	Stance string  `json:"stance"`
 	Aim    bool    `json:"aim,omitempty"`
 	Dodge  *Vector `json:"dodge,omitempty"`
@@ -22,7 +21,6 @@ type Intent struct {
 
 // Valid rejects unknown stances and invalid dodge directions.
 func (i Intent) Valid() bool {
-	if len(i.Traverse)>128 || i.Traverse!="" && i.Dodge!=nil { return false }
 	switch i.Stance {
 	case "run", "walk", "sprint", "tactical", "crouch":
 	default:
@@ -52,7 +50,6 @@ func MergeIntent(previous, latest *Intent) *Intent {
 		direction := *previous.Dodge
 		value.Dodge = &direction
 	}
-	if value != nil && previous != nil && previous.Traverse != "" { value.Traverse = previous.Traverse }
 	return value
 }
 
@@ -100,16 +97,16 @@ func (c *TacticalConfig) Validate() error {
 
 // State is server-owned, copyable and sufficient for prediction/reconciliation.
 type State struct {
-	Traversal TraversalState `json:"traversal"`
-	TraversalCooldown float64 `json:"traversal_cooldown"`
-	Mode          string  `json:"mode"`
-	Velocity      Vector  `json:"velocity"`
-	Stamina       float64 `json:"stamina"`
-	Remaining     float64 `json:"remaining"`
-	DodgeCooldown float64 `json:"dodge_cooldown"`
-	SlideCooldown float64 `json:"slide_cooldown"`
-	CrouchHeld    bool    `json:"crouch_held"`
-	Exhausted     bool    `json:"exhausted"`
+	Traversal         TraversalState `json:"traversal"`
+	TraversalCooldown float64        `json:"traversal_cooldown"`
+	Mode              string         `json:"mode"`
+	Velocity          Vector         `json:"velocity"`
+	Stamina           float64        `json:"stamina"`
+	Remaining         float64        `json:"remaining"`
+	DodgeCooldown     float64        `json:"dodge_cooldown"`
+	SlideCooldown     float64        `json:"slide_cooldown"`
+	CrouchHeld        bool           `json:"crouch_held"`
+	Exhausted         bool           `json:"exhausted"`
 }
 
 // NewState starts a stationary player with full authored stamina.

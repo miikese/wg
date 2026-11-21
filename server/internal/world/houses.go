@@ -247,8 +247,10 @@ func (w *World) transfer(p *player, zoneID string, position protocol.Vector, act
 	p.sub.zone = zoneID
 	p.entity.Position = position
 	p.entity.Flight = locomotion.Flight{}
+	p.entity.Pose = nil
 	// Portals cancel momentum but cannot refund stamina or reset action cooldowns.
 	movement := p.entity.Movement
+	movement.Traversal = locomotion.TraversalState{}
 	movement.Mode, movement.Velocity, movement.Remaining, movement.CrouchHeld = "idle", locomotion.Vector{}, 0, false
 	p.entity.Movement = movement
 	p.movement = nil

@@ -15,7 +15,7 @@ type JumpConfig struct {
 // Flight is a server-owned height and vertical velocity above the ground anchor.
 // The zero value is grounded, including after a transfer or respawn.
 type Flight struct {
-	Ground float64 `json:"ground,omitempty"`
+	Ground   float64 `json:"ground,omitempty"`
 	Height   float64 `json:"height"`
 	Velocity float64 `json:"velocity"`
 }
@@ -43,12 +43,12 @@ func (c JumpConfig) Launch(f Flight) Flight {
 // Advance integrates one fixed simulation step and clamps landing to the floor.
 func (c JumpConfig) Advance(f Flight, seconds float64) Flight {
 	if f.Height == f.Ground && f.Velocity == 0 || c.Speed == 0 {
-		return Flight{Ground:f.Ground, Height:f.Ground}
+		return Flight{Ground: f.Ground, Height: f.Ground}
 	}
 	f.Height += f.Velocity*seconds - 0.5*c.Gravity*seconds*seconds
 	f.Velocity -= c.Gravity * seconds
 	if f.Height <= f.Ground {
-		return Flight{Ground:f.Ground, Height:f.Ground}
+		return Flight{Ground: f.Ground, Height: f.Ground}
 	}
 	return f
 }

@@ -291,6 +291,8 @@ func (w *World) apply(cmd command, now time.Time) result {
 		return result{}
 	case "combat":
 		return w.applyCombat(cmd, now)
+	case "traverse":
+		return w.applyTraverse(cmd)
 	case "input":
 		if cmd.sub == nil || w.active[cmd.sub.character] != cmd.sub {
 			return result{err: ErrClosed}
@@ -299,13 +301,20 @@ func (w *World) apply(cmd command, now time.Time) result {
 			return result{err: ErrInput}
 		}
 		p := w.zones[cmd.sub.zone].players[cmd.sub.character]
+		if p.entity.Movement.Traversal.RouteID != "" {
+			if cmd.seq <= p.seq {
+				return result{err: ErrSequence}
+			}
+			p.seq = cmd.seq
+			return result{}
+		}
 		if cmd.seq <= p.seq {
 			return result{err: ErrSequence}
 		}
 		if cmd.move.X != 0 || cmd.move.Z != 0 || cmd.jump {
 			w.clearSeat(cmd.sub)
 		}
-		if cmd.jump && !p.jumpHeld {
+		if cmd.jump && !p.jumpHeld && p.entity.Movement.Traversal.RouteID == "" {
 			p.entity.Flight = w.zones[cmd.sub.zone].cfg.Jump.Launch(p.entity.Flight)
 		}
 		p.movement = locomotion.MergeIntent(p.movement, cmd.movement)
@@ -344,25 +353,36 @@ func (w *World) step(now time.Time) {
 			z.collision = NewCollisionGrid(z.cfg.Colliders, radiusFor(z.cfg), z.cfg.CollisionCellSize)
 		}
 		for _, p := range z.players {
-			p.entity.Flight = z.cfg.Jump.Advance(p.entity.Flight, TickInterval.Seconds())
+			if p.entity.Movement.Traversal.RouteID != "" {
+				g = newGrid(z.cfg.CellSize)
+				break
+			}
+		}
+		for _, p := range z.players {
 			lease := p.seatID == "" && now.Sub(p.inputAt) <= inputLease
-			p.entity.Movement = z.cfg.Movement.Advance(p.entity.Movement, locomotion.Vector{X: p.move.X, Z: p.move.Z}, p.movement, z.cfg.Speed, TickInterval.Seconds(), p.entity.Flight.Height == 0, lease)
-			if p.movement != nil {
-				p.movement.Dodge = nil
+			traversing := z.advanceTraversal(p)
+			if !traversing {
+				p.entity.Flight.Ground = z.cfg.groundAt(p.entity.Position, p.entity.Flight.Height)
+				p.entity.Flight = z.cfg.Jump.Advance(p.entity.Flight, TickInterval.Seconds())
+				p.entity.Movement = z.cfg.Movement.Advance(p.entity.Movement, locomotion.Vector{X: p.move.X, Z: p.move.Z}, p.movement, z.cfg.Speed, TickInterval.Seconds(), p.entity.Flight.Height == p.entity.Flight.Ground && p.entity.Flight.Velocity == 0, lease)
+				if p.movement != nil {
+					p.movement.Dodge = nil
+				}
+				velocity := p.entity.Movement.Velocity
+				if velocity.X != 0 || velocity.Z != 0 {
+					p.entity.Yaw = math.Atan2(-velocity.X, -velocity.Z)
+				}
+				oldPosition := p.entity.Position
+				magnitude := math.Hypot(velocity.X, velocity.Z)
+				direction := protocol.Vector{}
+				if magnitude > 0 {
+					direction = protocol.Vector{X: velocity.X / magnitude, Z: velocity.Z / magnitude}
+				}
+				p.entity.Position = z.movementGrid(p.entity.Flight.Height).Move(oldPosition, direction, magnitude*TickInterval.Seconds(), z.cfg.Bounds)
+				// Project velocity onto actual displacement, so a wall cannot store momentum.
+				p.entity.Movement.Velocity = locomotion.Vector{X: (p.entity.Position.X - oldPosition.X) / TickInterval.Seconds(), Z: (p.entity.Position.Z - oldPosition.Z) / TickInterval.Seconds()}
+
 			}
-			velocity := p.entity.Movement.Velocity
-			if velocity.X != 0 || velocity.Z != 0 {
-				p.entity.Yaw = math.Atan2(-velocity.X, -velocity.Z)
-			}
-			oldPosition := p.entity.Position
-			magnitude := math.Hypot(velocity.X, velocity.Z)
-			direction := protocol.Vector{}
-			if magnitude > 0 {
-				direction = protocol.Vector{X: velocity.X / magnitude, Z: velocity.Z / magnitude}
-			}
-			p.entity.Position = z.collision.Move(oldPosition, direction, magnitude*TickInterval.Seconds(), z.cfg.Bounds)
-			// Project velocity onto actual displacement, so a wall cannot store momentum.
-			p.entity.Movement.Velocity = locomotion.Vector{X: (p.entity.Position.X - oldPosition.X) / TickInterval.Seconds(), Z: (p.entity.Position.Z - oldPosition.Z) / TickInterval.Seconds()}
 
 			if g != nil {
 				p.entity = p.entity.WithCachedJSON()
