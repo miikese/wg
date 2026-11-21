@@ -1,15 +1,16 @@
 import {collisionFor} from './collision.js';
+import {traversalTargets,sampleTraversal,groundAt} from './traversal.js';
 import {movementState,advanceMovement} from './tactical.js';
 export const STEP = 0.05;
 export const groundedFlight=()=>({height:0,velocity:0});
 export function advanceFlight(flight, jump, config, seconds=STEP) {
   if(!config?.speed)return groundedFlight();
-  let {height=0,velocity=0}=flight||groundedFlight();
-  if(jump&&height===0&&velocity===0)velocity=config.speed;
-  if(height===0&&velocity===0)return groundedFlight();
+  let {height=0,velocity=0,ground=0}=flight||groundedFlight();
+  if(jump&&height===ground&&velocity===0)velocity=config.speed;
+  if(height===ground&&velocity===0)return ground?{height:ground,velocity:0,ground}:groundedFlight();
   height+=velocity*seconds-.5*config.gravity*seconds*seconds;
   velocity-=config.gravity*seconds;
-  return height<=0?groundedFlight():{height,velocity};
+  return height<=ground?(ground?{height:ground,velocity:0,ground}:groundedFlight()):{height,velocity,...(ground?{ground}:{})};
 }
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const inCircle = (p, circle) => !!circle && distance(p, circle.position) <= circle.radius;
@@ -84,10 +85,17 @@ export class WorldModel {
     this.updatedAt = this.now();
   }
   predictStep(input) {
+    const action=this.movement.traversal;
+    if(action?.route_id){
+      const route=traversalTargets(this.zone).find(t=>t.id===action.route_id);
+      if(route){const elapsed=action.returning?Math.max(0,action.elapsed-STEP):Math.min(route.duration,action.elapsed+STEP),sample=sampleTraversal(route,{...action,elapsed});this.position=sample.position;this.flight={height:sample.height,velocity:0,ground:elapsed>=route.duration?route.end_height:route.start_height};this.flightAt=this.now();this.movement={...this.movement,traversal:{...action,elapsed},velocity:{x:0,z:0}};if(elapsed>=route.duration||action.returning&&elapsed===0){this.movement.traversal={};this.movement.mode='idle';}return;}
+    }
+    this.flight={...this.flight,ground:groundAt(this.zone,this.position,this.flight.height)};
     this.flight=advanceFlight(this.flight,input.jump,this.zone.jump);this.flightAt=this.now();
-    this.movement=advanceMovement(this.movement,input.move,input.movement,this.zone.speed,this.zone.movement,this.flight.height===0);
+    this.movement=advanceMovement(this.movement,input.move,input.movement,this.zone.speed,this.zone.movement,this.flight.height===(this.flight.ground||0)&&this.flight.velocity===0);
     const velocity=this.movement.velocity,n=Math.hypot(velocity.x,velocity.z),old=this.position;
-    this.position=this.collision.move(old,n?{x:velocity.x/n,z:velocity.z/n}:{x:0,z:0},n*STEP,this.zone.bounds);
+    const collision=this.flight.height>0?collisionFor({...this.zone,colliders:(this.zone.colliders||[]).filter(c=>c.height>this.flight.height+1e-8)}):this.collision;
+    this.position=collision.move(old,n?{x:velocity.x/n,z:velocity.z/n}:{x:0,z:0},n*STEP,this.zone.bounds);
     this.movement.velocity={x:(this.position.x-old.x)/STEP,z:(this.position.z-old.z)/STEP};
   }
   reconcile(position, ack, flight=groundedFlight(), movement=movementState(this.zone.movement)) {
@@ -132,6 +140,7 @@ export class WorldModel {
     this.pending.push(input);this.predictStep(input);return input;
   }
   renderFlight(e,delay=100) {
+    if(e.id===this.selfID&&this.movement.traversal?.route_id)return this.flight;
     if(e.id===this.selfID)return advanceFlight(this.flight,false,this.zone.jump,Math.min(STEP,Math.max(0,(this.now()-this.flightAt)/1000)));
     const samples=e.samples||[];if(!samples.length)return e.flight||groundedFlight();
     const target=this.now()-delay;if(target<=samples[0].at)return samples[0].flight;
@@ -152,6 +161,7 @@ export class WorldModel {
     return samples.at(-1).position;
   }
   renderYaw(e,delay=100) {
+    if(e.id===this.selfID&&this.movement.traversal?.route_id)return e.yaw||0;
     if(e.id===this.selfID)return this.pending.reduce((yaw,input)=>facing(input.move,yaw),e.yaw||0);
     const samples=e.samples||[];if(!samples.length)return e.yaw||0;
     const target=this.now()-delay;if(target<=samples[0].at)return samples[0].yaw;

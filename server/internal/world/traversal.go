@@ -197,6 +197,21 @@ func (z ZoneConfig) validateTraversal() error {
 	for _, c := range z.Colliders {
 		if c.Mantle != nil {
 			m := c.Mantle
+			direction := local(m.Landing, m.Start, c.Yaw)
+			length := math.Hypot(direction.X, direction.Z)
+			if length < .5 {
+				return fmt.Errorf("invalid mantle approach %q", c.ID)
+			}
+			depth := (math.Abs(direction.X)*c.Size.X + math.Abs(direction.Z)*c.Size.Z) / length
+			if math.Abs(depth-m.Depth) > collisionEpsilon || m.LandingHeight != 0 && m.LandingHeight != m.Height {
+				return fmt.Errorf("invalid mantle depth/landing %q", c.ID)
+			}
+			if m.LandingHeight > 0 {
+				v := local(m.Landing, c.Position, c.Yaw)
+				if math.Abs(v.X)+radiusFor(z) > c.Size.X/2 || math.Abs(v.Z)+radiusFor(z) > c.Size.Z/2 {
+					return fmt.Errorf("unsupported mantle footprint %q", c.ID)
+				}
+			}
 			if !finite(m.Height, m.Depth, m.LandingHeight) || c.Shape != "box" || !(c.Kind == "crate" || c.Kind == "fence") || m.Height != c.Height || m.Height < .4 || m.Height > 1.6 || m.Depth <= 0 || m.Depth > 4 || m.LandingHeight < 0 || m.LandingHeight > m.Height {
 				return fmt.Errorf("invalid mantle target %q", c.ID)
 			}
@@ -221,7 +236,7 @@ func (z ZoneConfig) groundAt(p protocol.Vector, height float64) float64 {
 			continue
 		}
 		for _, part := range c.parts() {
-			if part.overlaps(p, .01) {
+			if part.overlaps(p, radiusFor(z)) {
 				ground = c.Height
 			}
 		}

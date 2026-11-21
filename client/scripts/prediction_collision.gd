@@ -105,6 +105,22 @@ func _query(start: Vector2, finish: Vector2) -> Array:
 	return result
 
 
+func clear_at(point: Vector2, size: float = -1.0) -> bool:
+	if size < 0:
+		size = radius
+	for index in _query(point, point):
+		var part := parts[index]
+		var local: Vector2 = (point - part.position).rotated(part.yaw)
+		if part.radius > 0:
+			if local.length() < part.radius + size - EPS:
+				return false
+		else:
+			var half: Vector2 = part.size / 2
+			if (local - local.clamp(-half, half)).length() < size - EPS:
+				return false
+	return true
+
+
 static func _box(point: Vector2, displacement: Vector2, half: Vector2) -> float:
 	var entry := -INF
 	var exit := INF

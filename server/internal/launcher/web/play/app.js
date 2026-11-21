@@ -6,6 +6,7 @@ import {createGuest} from './guest.js';
 import {BrowserControls} from './controls.js';
 import {bindPressAction} from './press-action.js';
 import {buildingAt} from './building-layout.js';
+import {nearbyTraversal,traversalRequest} from './traversal.js';
 import {nearbyFurniture} from './furniture-layout.js';
 
 const $=id=>document.getElementById(id);
@@ -24,7 +25,8 @@ const homes=new Map(),graphs=new Map();
 const controls=new BrowserControls($('touch-stick'),()=>{});
 let controlAt=0,shooter=null;
 function clearInputs(){keys.clear();controls.reset();shooter?.reset();jumpQueued=false;}
-function queueJump(){if(model?.canMove()&&!transition&&!panelKind&&$('result').hidden&&!isTextInput(document.activeElement))jumpQueued=true;}
+function traversalHint(){const self=model?.entities.get(model.selfID);return model?.canMove()&&!model.mission&&!model.movement.traversal?.route_id&&!(model.movement.traversal_cooldown>0)&&!self?.pose&&model.flight.velocity===0?nearbyTraversal(model.zone,model.position,self?.yaw||0,model.flight.height):null;}
+function queueJump(){if(model?.canMove()&&!transition&&!panelKind&&$('result').hidden&&!isTextInput(document.activeElement)){const target=traversalHint();if(target){const request=traversalRequest(target);send(request.type,{target_id:request.target_id});jumpQueued=false;}else if(!model.movement.traversal?.route_id)jumpQueued=true;}}
 
 function node(tag,text,cls) {const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function button(text,fn,cls) {const b=node('button',text,cls);b.type='button';b.addEventListener('click',()=>guard(fn));return b;}
@@ -327,10 +329,12 @@ function frame(now) {
     $('zone-name').textContent=model.mission?'Private mission':insideHome?insideHome.layout.name:room?.title||'Town';$('population').textContent=`${Math.max(0,model.entities.size-(model.entities.has(model.selfID)?1:0))} nearby · you ${model.position.x.toFixed(1)}, ${model.position.z.toFixed(1)}`;
     const m=model.mission;
     const sitting=model.entities.get(model.selfID)?.pose?.kind==='sit',furniture=nearbyFurniture(model.zone,model.position,renderer.furnishings?.targets)[0];
+    const traverse=traversalHint();$('touch-jump').textContent=traverse?traverse.kind.toUpperCase():'Jump';
     $('touch-action').textContent=m?.lifecycle==='lobby'?'Ready':sitting?'Stand':furniture?.kind==='seat'?'Sit':wardrobeAllowed()?'Outfit':'Use';
     if(m){const remaining=Math.max(0,m.remaining_ms-(['running','briefing','lobby'].includes(m.lifecycle)?now-missionAt:0));$('mission-timer').textContent=`${Math.floor(remaining/60000)}:${String(Math.floor(remaining/1000)%60).padStart(2,'0')} remaining${m.match_remaining_ms?' · partner '+Math.ceil(Math.max(0,m.match_remaining_ms-(now-missionAt))/1000)+'s':''}${m.downed_remaining_ms?' · REVIVE '+Math.ceil(Math.max(0,m.downed_remaining_ms-(now-missionAt))/1000)+'s':''}`;
       const nearest=m.objectives.filter(o=>o.state==='available'&&o.position&&(!o.roles?.length||o.roles.includes(m.role))).sort((a,b)=>distance(model.position,a.position)-distance(model.position,b.position))[0];$('context').textContent=nearest?`${nearest.title || nearest.id} · ${distance(model.position,nearest.position).toFixed(1)}m${nearest.kind==='interact'?' · E to interact':''}`:'Follow the mission HUD · wait for your team';
     }else $('context').textContent=sitting?'E · Stand up · Move to stand':furniture?.kind==='seat'?'E · Sit down':furniture?.kind==='missions'?'E · Open mission briefing':wardrobeAllowed()?'E · Open wardrobe mirror/store':insideHome?'H · Exit at the mint door':home&&inCircle(model.position,home.layout.door)?'H · Enter your private home · M · Missions':'WASD / arrows · Space jump · H home · M missions';
+    if(traverse)$('context').textContent=traverse.kind.toUpperCase()+' - PRESS SPACE';
     if(panelKind==='wardrobe'&&!wardrobeAllowed()){closePanel();notice('Return to the mirror or clothing store to change outfits.');}
     if(now-pollAt>1000){pollAt=now;$('wardrobe-button').disabled=!wardrobeAllowed();}
   }

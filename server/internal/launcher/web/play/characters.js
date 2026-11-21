@@ -155,7 +155,8 @@ export class CharacterRig {
   wave(now=performance.now()) {this.waveUntil=now+1800;}
   update(dt,speed,yaw,now,pose=null,flight=null) {
     dt=Math.min(.1,Math.max(0,dt));this.speed+= (Math.min(12,speed)-this.speed)*(1-Math.exp(-dt*12));
-    const jumping=(flight?.height||0)>0||(flight?.velocity||0)>0;
+    const traversal=['vault','mantle'].includes(pose?.kind)?pose.kind:'';
+    const jumping=!traversal&&((flight?.height||0)>(flight?.ground||0)||(flight?.velocity||0)>0);
     const sitting=!jumping&&pose?.kind==='sit';if(sitting)this.speed=0;
     const moving=this.speed>.3;if(moving!==this.moving){this.hopAge=0;this.moving=moving;}this.hopAge+=dt;
     this.stride+=this.speed*dt*(this.speed>4?3:2.3);const swing=Math.sin(this.stride)*(this.speed>4?.7:.45)*Math.min(1,this.speed);
@@ -177,12 +178,14 @@ export class CharacterRig {
     const move=this.operatorState?.move;if(moving&&!sitting&&!jumping&&move&&(this.operatorState.aim||this.operatorState.fire)){const side=move.x<-.2?'left':move.x>.2?'right':'';gait=move.z>.2?(side?'backward_'+side:'backward'):Math.abs(move.z)<.2&&side?'strafe_'+side:move.z<-.2&&side?'forward_'+side:basicGait;}
     for(const entry of this.actions){let name=sitting?(entry.actions.sit?'sit':'idle'):wave&&entry.actions.wave?'wave':jumping&&!entry.actions.jump?'idle':gait;
       if(!sitting&&!jumping&&this.operatorState){const state=this.operatorState;name=state.slide?'slide':state.dodge?'dodge':state.reload?'reload':state.fire?'fire':state.aim?'aim':state.crouch?(moving?'crouch':'crouch_idle'):moving&&state.sprint?'sprint':wave&&entry.actions.wave?'wave':gait;}
+      if(traversal)name=traversal;
       if(!entry.actions[name])name=basicGait;
       if(entry.fullBody){const fallback=sitting&&!entry.actions.sit||wave&&!entry.actions.wave&&!entry.arm;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm&&!wave)entry.arm.rotation.z=entry.armBindZ;}
       if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.18);entry.actions[name]?.reset().fadeIn(.18).play();entry.current=name;}const layered=entry.fullBody&&this.operatorState&&!sitting&&!jumping&&['aim','fire','reload','wave'].includes(name);
       const lower=layered?(this.operatorState.crouch?(moving?'crouch':'crouch_idle'):gait):'';
       if(entry.lowerCurrent!==lower){entry.lowerActions[entry.lowerCurrent]?.fadeOut(.18);entry.lowerActions[lower]?.reset().fadeIn(.18).play();entry.lowerCurrent=lower;}
       const active=entry.lowerActions[lower]||entry.actions[name];const nominal=this.library.gaitSpeeds?.[lower||name];if(nominal)active?.setEffectiveTimeScale(Math.max(.35,Math.min(1.8,this.speed/nominal)));
+      if(traversal){const progress=this.operatorState?.traversal?.elapsed;const routeDuration=traversal==='vault'?.9:.7;entry.actions[name]?.setEffectiveTimeScale(0);if(Number.isFinite(progress))entry.actions[name].time=Math.min(entry.actions[name].getClip().duration-.001,progress/routeDuration*entry.actions[name].getClip().duration);}else if(!nominal)active?.setEffectiveTimeScale(1);
       entry.mixer.update(dt);if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y-(entry.operator ? .29 : 0):0)-(this.operatorState?.slide ? .2 : this.operatorState?.crouch ? .22 : 0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
     this.root.userData.animation=this.operatorState&&this.actions.length?this.actions[0].current:sitting?'sit':jumping?'jump':wave?'wave':gait;
   }

@@ -180,12 +180,28 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 	elif not airborne and state.get("dodge", false):
 		gait = "dodge"
 		action = ""
+	var traversal_mode: String = state.get("mode", "")
+	if traversal_mode in ["vault", "mantle"]:
+		gait = traversal_mode
+		action = ""
 	if locomotion != gait and animator.has_animation(gait):
 		animator.play(gait, 0.18)
 		locomotion = gait
 	animator.speed_scale = (
 		clampf(speed / float(gait_speeds[gait]), 0.35, 1.8) if gait_speeds.has(gait) else 1.0
 	)
+	if gait in ["vault", "mantle"] and animator.has_animation(gait):
+		var duration := 0.9 if gait == "vault" else 0.7
+		var progress := float(state.get("traversal", {}).get("elapsed", 0)) / duration
+		animator.pause()
+		animator.seek(
+			clampf(
+				progress * animator.get_animation(gait).length,
+				0,
+				animator.get_animation(gait).length - 0.001
+			),
+			true
+		)
 	if is_instance_valid(upper_body):
 		upper_body.select(action)
 	animation = action if not action.is_empty() else gait

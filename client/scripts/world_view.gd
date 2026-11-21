@@ -189,18 +189,20 @@ func _process(delta: float) -> void:
 		)
 		if stick.length() > 0.18:
 			look(stick * delta * 300)
+	var traversing: bool = not model.movement.get("traversal", {}).get("route_id", "").is_empty()
 	for id in actors:
 		if id == model.self_id:
 			var target := Vector3(model.predicted.x, model.flight.x, model.predicted.y)
 			actors[id].position = actors[id].position.lerp(target, 1 - exp(-18 * delta))
 			actors[id].operator_state = operator_state
-			actors[id].visible = not first_person
+			actors[id].ground_height = model.flight_ground
+			actors[id].visible = not first_person or traversing
 		else:
 			actors[id].interpolate(Time.get_ticks_msec())
 	var focus := Vector3(
 		model.predicted.x,
 		(
-			1.5
+			(0.8 if traversing else 1.5)
 			+ model.flight.x
 			- (
 				0.7
@@ -210,7 +212,8 @@ func _process(delta: float) -> void:
 		),
 		model.predicted.y
 	)
-	focus += Vector3(cos(yaw) * 0.4, 0, -sin(yaw) * 0.4)
+	if not traversing:
+		focus += Vector3(cos(yaw) * 0.4, 0, -sin(yaw) * 0.4)
 	if not camera_focus_ready:
 		camera_focus = focus
 		camera_focus_ready = true
@@ -224,7 +227,9 @@ func _process(delta: float) -> void:
 		for weapon in model.zone.get("training", {}).get("weapons", []):
 			if weapon.id == combat_state.get("weapon", "ar4"):
 				kind = weapon.class
-		practice_range.update_view(kind, first_person, operator_state.get("aim", false))
+		practice_range.update_view(
+			kind, first_person and not traversing, operator_state.get("aim", false)
+		)
 	var offset := Vector3(sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch)) * distance
 	var desired := focus + offset
 	if desired.y < 0.2:
@@ -248,7 +253,7 @@ func _process(delta: float) -> void:
 		),
 		1 - exp(-delta * 14)
 	)
-	if first_person:
+	if first_person and not traversing:
 		camera.position = Vector3(
 			model.predicted.x,
 			(

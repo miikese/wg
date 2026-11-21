@@ -26,7 +26,7 @@ export class BuildingRooms {
       const horizontal=o.side==='front'||o.side==='back',point=wallPoint(b,o.side,o.position.along,0),at=(along,y)=>{const p=wallPoint(b,o.side,along,0);return [p.x,y,p.z];};
       for(const sign of [-1,1])trim.push({position:at(o.position.along+sign*(o.size.width/2+.035),o.position.y),size:horizontal?[.07,o.size.height+.14,.24]:[.24,o.size.height+.14,.07]});
       for(const sign of o===b.door?[1]:[-1,1])trim.push({position:at(o.position.along,o.position.y+sign*(o.size.height/2+.035)),size:horizontal?[o.size.width+.14,.07,.24]:[.24,.07,o.size.width+.14]});
-      if(o!==b.door)glass.push({position:[point.x,o.position.y,point.z],size:horizontal?[o.size.width,o.size.height,.025]:[.025,o.size.height,o.size.width]});
+      if(o!==b.door&&!(o.traversable&&o.open))glass.push({position:[point.x,o.position.y,point.z],size:horizontal?[o.size.width,o.size.height,.025]:[.025,o.size.height,o.size.width]});
     }
     this.batch(group,trim,this.material('dcc8a0',b.interior_light_color),'opening_frames');
     if(b.id==='range_depot'){

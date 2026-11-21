@@ -43,4 +43,4 @@ export function movementRequest(actions,dodge){
  const stance=actions.held('crouch')?'crouch':actions.held('tactical')?'tactical':actions.held('sprint')?'sprint':actions.held('walk')?'walk':'run';
  return {stance,aim:actions.held('aim'),...(dodge?{dodge}:{})};
 }
-export const presentation=s=>({mode:s?.mode||'idle',crouch:['crouch','slide'].includes(s?.mode),sprint:['sprint','tactical'].includes(s?.mode),slide:s?.mode==='slide',dodge:s?.mode==='dodge'});
+export const presentation=s=>({traversal:s?.traversal||{},mode:s?.mode||'idle',crouch:['crouch','slide'].includes(s?.mode),sprint:['sprint','tactical'].includes(s?.mode),slide:s?.mode==='slide',dodge:s?.mode==='dodge'});

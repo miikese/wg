@@ -202,3 +202,48 @@ func TestTraversalContentRejectsBlockedLanding(t *testing.T) {
 		t.Fatal("content admitted blocked landing")
 	}
 }
+
+func TestMarkedWindowWidthBoundary(t *testing.T) {
+	c := testContent(t)
+	for _, b := range c.Zones[0].Buildings {
+		for _, o := range b.Windows {
+			if o.Traversable {
+				o.Size.Width = .8
+				if !openingValid(b, o, false, .4) {
+					t.Fatal("0.8 m opening should fit 0.4 m player radius")
+				}
+				o.Size.Width = .79
+				if openingValid(b, o, false, .4) {
+					t.Fatal("narrow opening admitted")
+				}
+			}
+		}
+	}
+}
+
+func TestMantleCanWalkOffRaisedLanding(t *testing.T) {
+	w, now := testWorld(t)
+	sub := joinTest(t, w, "climber", now)
+	z := w.zones["hub"]
+	p := z.players[sub.character]
+	p.entity.Position = protocol.Vector{X: 8, Z: -6.1}
+	p.entity.Yaw = 0
+	if result := w.apply(command{ctx: context.Background(), kind: "traverse", sub: sub, targetID: "traversal_platform"}, now); result.err != nil {
+		t.Fatal(result.err)
+	}
+	for i := 1; i <= 14; i++ {
+		w.step(now.Add(time.Duration(i) * TickInterval))
+		drain(sub)
+	}
+	for i := 1; i <= 30; i++ {
+		at := now.Add(time.Second + time.Duration(i)*TickInterval)
+		if result := w.apply(command{ctx: context.Background(), kind: "input", sub: sub, seq: uint64(i), move: protocol.Vector{X: 1}, movement: &locomotion.Intent{Stance: "walk"}}, at); result.err != nil {
+			t.Fatal(result.err)
+		}
+		w.step(at)
+		drain(sub)
+	}
+	if p.entity.Position.X < 10.5 || p.entity.Flight.Height != 0 || p.entity.Flight.Ground != 0 {
+		t.Fatal("player stuck at crate edge", p.entity.Position, p.entity.Flight)
+	}
+}

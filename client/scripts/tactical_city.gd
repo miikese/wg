@@ -267,7 +267,10 @@ func _room(b: Dictionary) -> void:
 			xs.append(opening.position.along + opening.size.width / 2)
 			ys.append(opening.position.y - opening.size.height / 2)
 			ys.append(opening.position.y + opening.size.height / 2)
-			if opening != b.door:
+			if (
+				opening != b.door
+				and not (opening.get("traversable", false) and opening.get("open", false))
+			):
 				var glass := Color("a7c9cd")
 				glass.a = 0.25
 				_emit(

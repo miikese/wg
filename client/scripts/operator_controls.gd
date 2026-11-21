@@ -13,6 +13,7 @@ var touch_enabled := false
 var buttons: Dictionary = {}
 var combat: Dictionary = {}
 var locomotion: Dictionary = {}
+var traversal_kind := ""
 
 
 func _ready() -> void:
@@ -147,7 +148,10 @@ func _draw() -> void:
 		draw_string(
 			font,
 			rect.position + Vector2(5, 29),
-			action.to_upper(),
+			(
+				(traversal_kind if action == "jump" and not traversal_kind.is_empty() else action)
+				. to_upper()
+			),
 			HORIZONTAL_ALIGNMENT_CENTER,
 			rect.size.x - 10,
 			11,

@@ -463,3 +463,9 @@ the overlapping labels found in the final shared-sofa screenshot.
 ### 2026-11-21 — Approved traversal paths
 
 Continue the partial traversal implementation using a dedicated strict version-one `traverse` message. Authored local window landings and obstacle metadata generate the same target IDs in both clients. Horizontal walking retains solid window sills. Traversal checks full wall-aperture volumes and swept player radius along fixed lift/cross/lower segments, plus standing clearance at the landing; closed glass is solid. Routes are admitted using server position/facing and cannot carry client endpoints. Active poses publish at 20 Hz, and input remains acknowledged without modifying the action. Ground height supports crate-top landings and later jumps. Restrict this milestone to marked public hub geometry; slopes, arbitrary ledge detection and mission traversal remain outside this request. Verification is limited to world/protocol/launcher Go packages and relevant Node tests as instructed.
+
+Traversal live acceptance exposed edge trapping when a raised landing lost floor
+support before the player radius cleared the platform. Go and both predictions
+now retain contact until the whole radius clears the edge; Go and Node regressions
+cover walking off after a mantle. Preserve the existing development server while
+using separate dependencies for connected browser acceptance.

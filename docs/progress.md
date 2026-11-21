@@ -1,5 +1,7 @@
 # Traversal continuation — 2026-11-21
 
+- Client/acceptance milestone: both clients now use contextual Space/touch traversal and replicated authored poses; the requested Go packages and targeted Node checks pass, changed native scripts parse, and isolated two-tab Space mantle/touch cafe vault acceptance passes. The live crate-edge bug is fixed with Go/Node regressions. See docs/traversal-test.md; this scoped stage stops here.
+
 - Server/content milestone: continued partial edits into dedicated `traverse` admission, open cafe window and crate mantle targets, swept clearance, fixed 20 Hz paths, replicated poses and grounded landings; world/protocol/launcher checks pass. Browser and native integration next.
 
 # Project Mission progress

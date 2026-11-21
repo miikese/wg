@@ -9,6 +9,8 @@ var geometry
 var operator_state: Dictionary = {}
 var _last_position := Vector3.ZERO
 var _walk_time := 0.0
+var ground_height := 0.0
+var authoritative_yaw := 0.0
 
 
 func _ready() -> void:
@@ -26,6 +28,8 @@ func receive(entity: Dictionary) -> void:
 	operator_state = preload("res://scripts/tactical_movement.gd").presentation(
 		entity.get("movement", {})
 	)
+	ground_height = float(entity.get("flight", {}).get("ground", 0))
+	authoritative_yaw = float(entity.get("yaw", rotation.y))
 	label.text = entity.get("name", "Partner")
 	if entity.has("appearance") and int(entity.get("appearance_version", 0)) != appearance_version:
 		appearance_version = int(entity.get("appearance_version", 0))
@@ -77,5 +81,11 @@ func _process(delta: float) -> void:
 	if operator_state.get("crouch", false) and position.y <= 0.01:
 		visual_height -= 0.2 if operator_state.get("slide", false) else 0.22
 	geometry.position.y = lerpf(geometry.position.y, visual_height, minf(1, delta * 12))
-	geometry.animate(displacement.length() / maxf(delta, 0.001), position.y > 0.01, operator_state)
+	if operator_state.get("mode", "") in ["vault", "mantle"]:
+		rotation.y = authoritative_yaw
+	geometry.animate(
+		displacement.length() / maxf(delta, 0.001),
+		position.y > ground_height + 0.01,
+		operator_state
+	)
 	_last_position = position

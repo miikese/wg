@@ -334,6 +334,9 @@ func (w *World) remove(s *Subscription) {
 		return
 	}
 	w.clearSeat(s)
+	p := w.zones[s.zone].players[s.character]
+	p.entity.Movement.Traversal = locomotion.TraversalState{}
+	p.entity.Pose = nil
 	delete(w.zones[s.zone].players, s.character)
 	delete(w.active, s.character)
 	close(s.messages)

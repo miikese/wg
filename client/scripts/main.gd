@@ -434,6 +434,12 @@ func _physics_process(_delta: float) -> void:
 			}
 		)
 		view.operator_state.fire = true
+	var traversal_target: Dictionary = model.nearby_traversal()
+	if jump_queued and not traversal_target.is_empty():
+		NetClient.send("traverse", {"target_id": traversal_target.id})
+		jump_queued = false
+	if not model.movement.get("traversal", {}).get("route_id", "").is_empty():
+		jump_queued = false
 	var intent: Dictionary = model.predict(
 		direction, jump_queued, request if model.zone.has("movement") else {}
 	)
@@ -460,6 +466,11 @@ func _process(_delta: float) -> void:
 			"\nH home · E mirror/interact · M missions · F friends · Enter chat · Esc close\n"
 			+ notice
 		)
+
+		var traversal_target: Dictionary = model.nearby_traversal()
+		operator_controls.traversal_kind = str(traversal_target.get("kind", ""))
+		if not traversal_target.is_empty():
+			hud.text += "\n" + str(traversal_target.kind).to_upper() + " - PRESS SPACE"
 
 
 func _unhandled_input(event: InputEvent) -> void:

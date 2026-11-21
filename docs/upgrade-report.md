@@ -96,8 +96,9 @@ fixed-step inputs are verified; playable hardware frame rates are not yet accept
 
 ## Remaining limitations
 
-- Height-aware world navigation, slopes/steps, vault/mantle/climb, prone and
-  collision-aware crouched height. Current mission geometry is bounds-only.
+- Arbitrary ledge navigation, slopes/steps, climbing, prone and collision-aware
+  crouched height. Marked public window vaults/crate mantles now work; current
+  mission geometry remains bounds-only.
 - Realistic production operators, modular outfits, detailed weapon/environment
   assets, production IK/foot contact and a complete contextual animation set.
 - Full authoritative PvE/PvP, enemies, damage/death/respawn, lag compensation and
@@ -110,3 +111,12 @@ fixed-step inputs are verified; playable hardware frame rates are not yet accept
 
 Follow the staged roadmap in [PROGRESS.md](../PROGRESS.md); included assets or
 clips alone are not claims that missing gameplay has been implemented.
+
+## Traversal continuation — 2026-11-21
+
+Selected open cafe windows and marked crates now have authoritative vault/mantle
+paths, contextual Space/touch controls and shared authored operator poses in both
+clients. The requested Go packages, targeted Node checks and isolated connected
+browser mantle/vault acceptance pass. Native scripts parse; native graphical/device
+acceptance was not run in this scoped continuation. See [traversal evidence and
+browser checklist](traversal-test.md). The remaining production upgrade stays open.

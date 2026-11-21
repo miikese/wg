@@ -27,6 +27,7 @@ static func presentation(state: Dictionary) -> Dictionary:
 	var mode: String = state.get("mode", "idle")
 	return {
 		"mode": mode,
+		"traversal": state.get("traversal", {}),
 		"crouch": mode in ["crouch", "slide"],
 		"sprint": mode in ["sprint", "tactical"],
 		"slide": mode == "slide",

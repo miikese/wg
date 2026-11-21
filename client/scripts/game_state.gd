@@ -1,5 +1,6 @@
 extends RefCounted
 ## Server state plus bounded, disposable prediction. Never sent as position.
+const Traversal = preload("res://scripts/traversal.gd")
 const TacticalMovement = preload("res://scripts/tactical_movement.gd")
 const PredictionCollision = preload("res://scripts/prediction_collision.gd")
 const STEP := 0.05
@@ -21,6 +22,7 @@ var last_seq := 0
 var pending: Array = []
 var predicted := Vector2.ZERO
 var flight := Vector2.ZERO
+var flight_ground := 0.0
 var zone: Dictionary = {}
 var mission: Dictionary = {}
 var home: Dictionary = {}
@@ -182,13 +184,13 @@ func advance_flight(value: Vector2, jump: bool = false) -> Vector2:
 	var config: Dictionary = zone.get("jump", {})
 	if config.is_empty() or float(config.speed) <= 0:
 		return Vector2.ZERO
-	if jump and value == Vector2.ZERO:
+	if jump and value.x == flight_ground and value.y == 0:
 		value.y = float(config.speed)
-	if value == Vector2.ZERO:
+	if value.x == flight_ground and value.y == 0:
 		return value
 	value.x += value.y * STEP - 0.5 * float(config.gravity) * STEP * STEP
 	value.y -= float(config.gravity) * STEP
-	return Vector2.ZERO if value.x <= 0 else value
+	return Vector2(flight_ground, 0) if value.x <= flight_ground else value
 
 
 func _reconcile(
@@ -209,6 +211,7 @@ func _reconcile(
 		observed_movement = entities.get(self_id, {}).get("movement", {})
 	movement = observed_movement.duplicate(true)
 	flight = flight_vector(observed_flight)
+	flight_ground = float(observed_flight.get("ground", 0))
 	predicted = authoritative
 	for entry in pending:
 		_predict_step(entry)
@@ -240,6 +243,35 @@ func can_move() -> bool:
 
 
 func _predict_step(entry: Dictionary) -> void:
+	var action: Dictionary = movement.get("traversal", {})
+	if not action.get("route_id", "").is_empty():
+		for target in Traversal.targets(zone):
+			if target.id == action.route_id:
+				var duration: float = target.duration
+				action = action.duplicate(true)
+				action.elapsed = clampf(
+					float(action.elapsed) + (-STEP if action.get("returning", false) else STEP),
+					0,
+					duration
+				)
+				var sample: Dictionary = Traversal.sample(target, action)
+				predicted = sample.position
+				flight = Vector2(float(sample.height), 0)
+				movement.traversal = action
+				movement.velocity = {"x": 0.0, "z": 0.0}
+				if (
+					action.elapsed >= duration
+					or (action.get("returning", false) and action.elapsed <= 0)
+				):
+					flight_ground = (
+						float(target.end_height)
+						if action.elapsed >= duration
+						else float(target.start_height)
+					)
+					movement.traversal = {}
+					movement.mode = "idle"
+				return
+	flight_ground = Traversal.ground_at(zone, predicted, flight.x)
 	flight = advance_flight(flight, entry.get("jump", false))
 	movement = TacticalMovement.advance(
 		movement,
@@ -247,10 +279,11 @@ func _predict_step(entry: Dictionary) -> void:
 		entry.get("movement", {}),
 		float(zone.speed),
 		zone.get("movement", {}),
-		flight.x == 0
+		flight.x == flight_ground and flight.y == 0
 	)
 	var previous := predicted
-	predicted = collision.move(predicted, vector(movement.velocity), STEP, zone.bounds)
+	var grid = Traversal.at_height(zone, flight.x) if flight.x > 0 else collision
+	predicted = grid.move(predicted, vector(movement.velocity), STEP, zone.bounds)
 	movement.velocity = TacticalMovement.packed((predicted - previous) / STEP)
 
 
@@ -328,3 +361,17 @@ func nearby_interaction() -> String:
 		if predicted.distance_to(vector(objective.position)) <= float(objective.radius):
 			return objective.id
 	return ""
+
+
+func nearby_traversal() -> Dictionary:
+	if not can_move() or not mission.is_empty() or flight.y != 0:
+		return {}
+	if (
+		not movement.get("traversal", {}).get("route_id", "").is_empty()
+		or float(movement.get("traversal_cooldown", 0)) > 0
+	):
+		return {}
+	var entity: Dictionary = entities.get(self_id, {})
+	if not entity.get("pose", {}).is_empty():
+		return {}
+	return Traversal.nearby(zone, predicted, float(entity.get("yaw", 0)), flight.x)

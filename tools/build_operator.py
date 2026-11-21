@@ -223,6 +223,18 @@ for name,values,duration in [('jump',[0,-.25,-.35,-.15,0],.65),('land',[-.2,-.35
     clip(name,duration,poses)
 clip('crouch_idle',2,[(chest,0,[.2]*5)]+[(joint,0,[angle]*5) for side,arm,elbow,hand,thigh,calf,foot in limbs for joint,angle in [(thigh,.55),(calf,-.95),(arm,.3)]])
 clip('dodge',.35,[(hip,0,[0,.18,.22,.12,0]),(chest,2,[0,-.15,-.1,.05,0])]+[(joint,0,values) for side,arm,elbow,hand,thigh,calf,foot in limbs for joint,values in [(thigh,[0,.8,.4,-.25,0]),(calf,[0,-1.1,-.6,-.2,0]),(arm,[.3,.6,.5,.3,.3])]])
+# Original traversal poses: approach reach, compact sill crossing and recovery.
+# Path translation belongs exclusively to Go; pelvis offsets are visual rig tracks.
+for name,duration in [('vault',.9),('mantle',.7)]:
+    poses=[(chest,0,[0,.65,.95,.65,0])]
+    for side,arm,elbow,hand,thigh,calf,foot in limbs:
+        poses.extend([(thigh,0,[0,1.15,1.35,1.1,0]),(calf,0,[0,-1.45,-1.8,-1.4,0]),(arm,0,[.1,1.1,1.25,.55,.1]),(elbow,0,[.12,.45,.65,.4,.12])])
+    clip(name,duration,poses)
+    animation=animations[-1]
+    times=[0,duration*.25,duration*.5,duration*.75,duration]
+    translation=[(0,y,0) for y in [.94,.57,.48,.57,.94]]
+    animation['samplers'].append({'input':accessor(times,'SCALAR',bounds=True),'output':accessor(translation,'VEC3'),'interpolation':'LINEAR'})
+    animation['channels'].append({'sampler':len(animation['samplers'])-1,'target':{'node':hip,'path':'translation'}})
 asset={'asset':{'version':'2.0','generator':'Project Mission original Outrider contour/skin pipeline'},'scene':0,'scenes':[{'nodes':[root,mesh_node]}],'nodes':nodes,'meshes':[{'name':'Outrider','primitives':primitives}],'skins':[{'name':'Outrider anatomical rig','joints':joints,'skeleton':root,'inverseBindMatrices':ibm}],'materials':materials,'textures':[{'source':0,'sampler':0}],'samplers':[{'magFilter':9729,'minFilter':9987,'wrapS':10497,'wrapT':10497}],'images':[{'bufferView':image_view,'mimeType':'image/png'}],'animations':animations,'bufferViews':views,'accessors':accessors,'buffers':[{'byteLength':len(blob)}]}
 raw=json.dumps(asset,separators=(',',':')).encode()
 while len(raw)%4:raw+=b' '
