@@ -1,4 +1,5 @@
 extends SkeletonModifier3D
+const WeaponPose = preload("res://scripts/weapon_pose.gd")
 ## Apply imported arm/torso tracks after locomotion, without replacing leg poses.
 var animator: AnimationPlayer
 var action := ""
@@ -6,6 +7,12 @@ var elapsed := 0.0
 var weight := 0.0
 var desired := 0.0
 var bone_prefixes: Array = []
+var profile: Dictionary = {}
+var character: Node3D
+var weapon_class := ""
+var palms: Dictionary = {}
+var carrying := false
+var pistol_grips: Dictionary = {}
 
 
 func select(value: String) -> void:
@@ -22,6 +29,14 @@ func _process(delta: float) -> void:
 
 
 func _process_modification() -> void:
+	_apply_action()
+	if weapon_class == "pistol" and is_instance_valid(character):
+		WeaponPose.pistol(get_skeleton(), profile, character, pistol_grips)
+	if is_instance_valid(character):
+		palms = WeaponPose.points(get_skeleton(), profile, character)
+
+
+func _apply_action() -> void:
 	if weight < 0.001 or not is_instance_valid(animator) or not animator.has_animation(action):
 		return
 	var rig := get_skeleton()
@@ -42,6 +57,13 @@ func _process_modification() -> void:
 			or bone_name.begins_with("arm_")
 			or bone_name.begins_with("forearm_")
 			or bone_name.begins_with("hand_")
+		):
+			continue
+		if (
+			carrying
+			and not profile.get("carry_prefixes", []).any(
+				func(prefix): return bone_name.begins_with(prefix)
+			)
 		):
 			continue
 		var bone := rig.find_bone(bone_name)

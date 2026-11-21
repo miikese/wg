@@ -1,6 +1,8 @@
 extends Node3D
+const WeaponModels = preload("res://scripts/weapon_models.gd")
 ## Original practice silhouettes and weapon contours share authoritative content.
 var targets: Dictionary = {}
+var last_state: Dictionary = {}
 var weapons: Dictionary = {}
 var weapon_root: Node3D
 var active_weapon := ""
@@ -8,9 +10,21 @@ var last_shots := 0
 var shot_at := -1000
 var report_audio: AudioStreamPlayer
 var reports: Dictionary = {}
+var profiles: Dictionary = {}
+var attachments: Array = []
+var build := ""
+var third_views: Dictionary = {}
+var grip_profiles: Dictionary = {}
+var weapon_catalog: Array = []
 
 
-func configure(zone: Dictionary, profiles: Dictionary, camera: Camera3D) -> void:
+func configure(zone: Dictionary, definitions: Dictionary, camera: Camera3D) -> void:
+	profiles = definitions
+	attachments = zone.get("training", {}).get("attachments", [])
+	weapon_catalog = zone.get("training", {}).get("weapons", [])
+	grip_profiles = (
+		JSON.parse_string(FileAccess.get_file_as_string("res://data/client_hub.json")).weapon_grips
+	)
 	var silhouette := PackedVector2Array(
 		[
 			Vector2(-0.035, -0.72),
@@ -65,14 +79,7 @@ func configure(zone: Dictionary, profiles: Dictionary, camera: Camera3D) -> void
 	weapon_root = Node3D.new()
 	camera.add_child(weapon_root)
 	for kind in profiles:
-		var profile := PackedVector2Array()
-		for point in profiles[kind]:
-			profile.append(Vector2(point[0], point[1]))
-		var shape := CSGPolygon3D.new()
-		shape.polygon = profile
-		shape.depth = 0.065
-		shape.rotation.y = PI / 2
-		shape.material = _material(Color("3e4747"))
+		var shape: Node3D = WeaponModels.create(profiles, attachments, kind, {})
 		shape.visible = false
 		weapon_root.add_child(shape)
 		weapons[kind] = shape
@@ -115,6 +122,7 @@ func _report(weapon: Dictionary) -> AudioStreamWAV:
 
 
 func receive(state: Dictionary) -> void:
+	last_state = state
 	if int(state.shots) > last_shots:
 		shot_at = Time.get_ticks_msec()
 		if reports.has(state.weapon):
@@ -127,10 +135,19 @@ func receive(state: Dictionary) -> void:
 		material.emission = Color("d6aa68")
 
 
-func update_view(kind: String, first: bool, aiming: bool) -> void:
-	if not weapons.has(kind):
+func update_view(kind: String, first: bool, aiming: bool, loadout: Dictionary = {}) -> void:
+	if not profiles.has(kind):
 		kind = "rifle"
-	weapon_root.visible = first
+	var build_key := JSON.stringify(loadout)
+	if build_key != build:
+		for child in weapon_root.get_children():
+			child.queue_free()
+		weapons.clear()
+		weapons[kind] = WeaponModels.create(profiles, attachments, kind, loadout)
+		weapon_root.add_child(weapons[kind])
+		active_weapon = ""
+		build = build_key
+	weapon_root.visible = first and not (aiming and float(last_state.get("magnification", 1)) > 1)
 	if active_weapon != kind:
 		for key in weapons:
 			weapons[key].visible = key == kind
@@ -142,3 +159,42 @@ func update_view(kind: String, first: bool, aiming: bool) -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(weapon_root):
 		weapon_root.queue_free()
+
+
+func update_actors(
+	actors: Dictionary, entities: Dictionary, self_id: String, state: Dictionary, first: bool
+) -> void:
+	for id in actors:
+		var equipment: Dictionary = (
+			state.get("loadout", {"weapon": "ar4"})
+			if id == self_id
+			else entities.get(id, {}).get("equipment", {})
+		)
+		if equipment.is_empty():
+			continue
+		var kind := "rifle"
+		for weapon in weapon_catalog:
+			if weapon.id == equipment.weapon:
+				kind = weapon.class
+		var rig = actors[id].geometry
+		var key := JSON.stringify(equipment)
+		if not third_views.has(id) or third_views[id].key != key or third_views[id].rig != rig:
+			if third_views.has(id) and is_instance_valid(third_views[id].node):
+				third_views[id].node.queue_free()
+			var node := WeaponModels.create(profiles, attachments, kind, equipment)
+			rig.add_child(node)
+			third_views[id] = {"key": key, "rig": rig, "node": node}
+		var node: Node3D = third_views[id].node
+		var socket: Dictionary = rig.weapon_transform(grip_profiles[kind], kind)
+		node.visible = (
+			not socket.is_empty()
+			and not actors[id].operator_state.get("mode", "") in ["vault", "mantle"]
+			and not (id == self_id and first)
+		)
+		if not socket.is_empty():
+			node.transform = socket.transform
+	for id in third_views.keys():
+		if not actors.has(id):
+			if is_instance_valid(third_views[id].node):
+				third_views[id].node.queue_free()
+			third_views.erase(id)

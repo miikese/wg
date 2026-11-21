@@ -77,6 +77,7 @@ type GunsmithRequest struct {
 	Name     string   `json:"name,omitempty"`
 }
 
+// DecodeGunsmith rejects extra fields and accepts only owner-scoped catalog commands.
 func DecodeGunsmith(raw []byte) (GunsmithRequest, error) {
 	var r GunsmithRequest
 	if err := strictjson.Validate(raw); err != nil {

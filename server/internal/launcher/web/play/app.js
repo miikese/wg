@@ -1,3 +1,4 @@
+import {mountGunsmith} from './gunsmith.js';
 import {Shooter} from './shooter.js';
 import {WorldModel, inCircle, colorFor, distance, movementKey, keyboardDirection, isTextInput, movementDebug} from './model.js';
 import {CharacterPreview} from './characters.js';
@@ -18,7 +19,7 @@ const fpsText=document.createElement('span'),colliderLabel=document.createElemen
 Object.assign(colliderLabel.style,{display:'inline-flex',alignItems:'center',gap:'6px',margin:'4px 0 0'});Object.assign(colliderToggle.style,{width:'auto',margin:'0'});
 colliderToggle.addEventListener('change',()=>{renderer?.setColliderDebug(colliderToggle.checked);$('world').focus();});
 $('world').parentElement.append(fpsPanel);
-let wardrobePreview=null;
+let wardrobePreview=null,gunsmithUI=null,gunsmithPresets=[];
 let register=false,tokens=null,expiresAt=0,refreshing=null,refreshTimer=0,socket=null,connectionEpoch=0,sessionEpoch=0,reconnectTimer=0,joinTimer=0,noticeTimer=0;
 let character=null,content=null,model=null,renderer=null,home=null,insideHome=null,wardrobe=null,social=null,panelKind='',boardBusy=false,board=null,missionAt=0,readyRun='',lastMissionRun='',resultSeen='',pollAt=0,transition=false,terminalAt=0,lastError=null;
 const homes=new Map(),graphs=new Map();
@@ -66,8 +67,8 @@ function textInput(placeholder,maxLength=64) {const n=node('input');n.placeholde
 function field(label,input) {const n=node('label',label);n.append(input);return n;}
 function group(...items) {const n=node('div',undefined,'row');n.append(...items);return n;}
 function item(title,description) {const n=node('div',undefined,'item');n.append(node('h3',title));if(description)n.append(node('p',description));return n;}
-function openPanel(kind,title) {wardrobePreview?.dispose();wardrobePreview=null;stopMovement();panelKind=kind;$('panel-title').textContent=title;$('panel-body').replaceChildren();$('panel').hidden=false;return $('panel-body');}
-function closePanel() {wardrobePreview?.dispose();wardrobePreview=null;panelKind='';$('panel').hidden=true;clearInputs();$('world').focus();}
+function openPanel(kind,title) {gunsmithUI?.dispose();gunsmithUI=null;wardrobePreview?.dispose();wardrobePreview=null;stopMovement();panelKind=kind;$('panel-title').textContent=title;$('panel-body').replaceChildren();$('panel').hidden=false;return $('panel-body');}
+function closePanel() {gunsmithUI?.dispose();gunsmithUI=null;wardrobePreview?.dispose();wardrobePreview=null;panelKind='';$('panel').hidden=true;clearInputs();$('world').focus();}
 
 function accountMode(value){register=value;$('account-title').textContent=register?'Create your account':'Welcome back';$('account-submit').textContent=register?'Create account':'Log in';$('account-toggle').textContent=register?'Already registered? Log in':'New here? Create an account';$('password').autocomplete=register?'new-password':'current-password';}
 function accountBusy(value){for(const id of ['guest-play','account-submit','account-toggle'])$(id).disabled=value;}
@@ -134,7 +135,8 @@ function receive(m) {
       if(['exited','kicked','owner_left'].includes(m.action)){insideHome=null;clearInputs();closePanel();}
       if(panelKind==='home')homePanel();break;
     }
-    case 'combat':shooter?.receive(m.combat);break;
+    case 'combat':shooter?.receive(m.combat);gunsmithUI?.combat(m.combat);break;
+    case 'gunsmith':gunsmithPresets=m.gunsmith.presets;gunsmithUI?.receive(m);break;
     case 'wardrobe':wardrobe=m.wardrobe;renderer.itemMetadata=wardrobe.items;renderer.selfAppearance=Object.fromEntries(wardrobe.items.filter(i=>wardrobe.equipped[i.slot]===i.id).map(i=>[i.slot,i.asset_key]));if(panelKind==='wardrobe')wardrobePanel();break;
     case 'social':if(m.action!=='chat'){social=m.social;$('copy-social').dataset.id=social.self_id;if(panelKind==='social')socialPanel();}break;
     case 'chat':{const line=node('div',`[${m.chat.channel}] ${m.chat.name}: ${m.chat.text}`,'chat-line');$('chat-history').append(line);while($('chat-history').childElementCount>200)$('chat-history').firstChild.remove();$('chat-history').scrollTop=$('chat-history').scrollHeight;break;}
@@ -149,7 +151,7 @@ function receive(m) {
       if(['success','fail'].includes(state.lifecycle)&&resultSeen!==state.run_id){resultSeen=state.run_id;terminalAt=performance.now();if(lastError&&terminalAt-lastError.at<500&&['mission_state','objective_unavailable','mission_not_found'].includes(lastError.code))$('notice').hidden=true;clearInputs();closePanel();$('result-title').textContent=state.lifecycle==='success'?'Mission complete':'Mission ended';$('result-details').textContent=state.rewards?`${state.rewards.xp} XP · ${state.rewards.coins} coins · ${(state.rewards.item_drops || []).join(', ') || 'No item drops'}`:`Reason: ${state.failure || 'Mission failed'}`;$('result').hidden=false;send('list_inventory');}
       break;
     }
-    case 'error':transition=false;lastError={code:m.error.code,at:performance.now()};if(['success','fail'].includes(model.mission?.lifecycle)&&lastError.at-terminalAt<500&&['mission_state','objective_unavailable','mission_not_found'].includes(m.error.code))break;notice(`${m.error.message} (${m.error.code})`);if(panelKind==='missions')guard(loadBoard);break;
+    case 'error':gunsmithUI?.error(m.error?.message||'Request rejected');transition=false;lastError={code:m.error.code,at:performance.now()};if(['success','fail'].includes(model.mission?.lifecycle)&&lastError.at-terminalAt<500&&['mission_state','objective_unavailable','mission_not_found'].includes(m.error.code))break;notice(`${m.error.message} (${m.error.code})`);if(panelKind==='missions')guard(loadBoard);break;
     case 'left':model.disconnect();send('join_zone',{zone_id:content.world.zones[0].id});break;
   }
 }
@@ -354,3 +356,7 @@ function settingsPanel(){
   const invert=node('input');invert.type='checkbox';invert.checked=shooter.settings.invert;body.append(field('Invert vertical look',invert));
   body.append(button('Save settings',()=>{const values=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]));values.invert=invert.checked;shooter.applySettings(values);closePanel();$('world').focus();},'primary'));
 }
+
+
+function gunsmithPanel(){if(!model||model.mission||model.zoneID.startsWith('house:')){notice('Practice gunsmith is available in town.');return;}const body=openPanel('gunsmith','Gunsmith / weapon inspection');gunsmithUI=mountGunsmith(body,{training:content.world.zones[0].training,profiles:content.hub.weapon_profiles,state:shooter?.state,presets:gunsmithPresets,send:request=>send('gunsmith',{gunsmith:request})});send('gunsmith',{gunsmith:{action:'list'}});}
+$('gunsmith-button').onclick=gunsmithPanel;

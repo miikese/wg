@@ -1,0 +1,90 @@
+extends RefCounted
+## Fit authored grip points to animated palms, in character coordinates.
+
+
+static func points(rig: Skeleton3D, profile: Dictionary, owner: Node3D) -> Dictionary:
+	var result := {}
+	for side in ["right", "left"]:
+		var bone := rig.find_bone(profile.get("grip_bones", {}).get(side, "hand_" + side))
+		if bone < 0:
+			return {}
+		result[side] = owner.to_local(rig.to_global(rig.get_bone_global_pose(bone).origin))
+	return result
+
+
+static func socket(palms: Dictionary, grips: Dictionary, kind: String) -> Transform3D:
+	var right := Vector3(grips.right[0], grips.right[1], grips.right[2])
+	var left := Vector3(grips.left[0], grips.left[1], grips.left[2])
+	var source := left - right
+	var target: Vector3 = palms.left - palms.right
+	var basis := Basis.looking_at(target) * Basis.looking_at(source).inverse()
+	var factor := clampf(target.length() / source.length(), 0.75, 1.3)
+	if kind == "pistol":
+		basis = Basis.IDENTITY
+		factor = 1.0
+	basis = basis.scaled(Vector3.ONE * factor)
+	return Transform3D(basis, palms.right - basis * right)
+
+
+static func _rotate_world(rig: Skeleton3D, bone: int, rotation: Quaternion) -> void:
+	var global_basis := Basis(rotation) * rig.get_bone_global_pose(bone).basis
+	var parent := rig.get_bone_parent(bone)
+	var local_basis := rig.get_bone_global_pose(parent).basis.inverse() * global_basis
+	rig.set_bone_pose_rotation(bone, local_basis.get_rotation_quaternion())
+	rig.force_update_all_bone_transforms()
+
+
+static func pistol(rig: Skeleton3D, profile: Dictionary, owner: Node3D, grips: Dictionary) -> void:
+	var palms := points(rig, profile, owner)
+	if palms.is_empty():
+		return
+	var offset := (
+		Vector3(grips.left[0], grips.left[1], grips.left[2])
+		- Vector3(grips.right[0], grips.right[1], grips.right[2])
+	)
+	var center: Vector3 = palms.right
+	center.x = 0.0
+	for side in ["right", "left"]:
+		var desired: Vector3 = center + (offset if side == "left" else Vector3.ZERO)
+		_solve_arm(rig, profile, side, rig.to_local(owner.to_global(desired)))
+
+
+static func _solve_arm(
+	rig: Skeleton3D, profile: Dictionary, side: String, desired: Vector3
+) -> void:
+	var mapping: Dictionary = profile.get("bones", {})
+	var upper := rig.find_bone(mapping.get("arm_" + side, ""))
+	var lower := rig.find_bone(mapping.get("forearm_" + side, ""))
+	var hand := rig.find_bone(mapping.get("hand_" + side, ""))
+	var finger := rig.find_bone(profile.get("grip_bones", {}).get(side, ""))
+	if mini(mini(upper, lower), mini(hand, finger)) < 0:
+		return
+	var a := rig.get_bone_global_pose(upper).origin
+	var b := rig.get_bone_global_pose(lower).origin
+	var c := rig.get_bone_global_pose(hand).origin
+	var f := rig.get_bone_global_pose(finger).origin
+	var wrist_basis := rig.get_bone_global_pose(hand).basis
+	var target := desired - (f - c)
+	var first := a.distance_to(b)
+	var second := b.distance_to(c)
+	var direction := (target - a).normalized()
+	var distance := clampf(
+		a.distance_to(target), absf(first - second) + 0.001, first + second - 0.001
+	)
+	var bend := b - a - direction * (b - a).dot(direction)
+	if bend.length_squared() < 0.000001:
+		bend = Vector3.LEFT if side == "left" else Vector3.RIGHT
+	var cosine := clampf(
+		(first * first + distance * distance - second * second) / (2 * first * distance), -1, 1
+	)
+	var elbow := (
+		a + direction * first * cosine + bend.normalized() * first * sqrt(1 - cosine * cosine)
+	)
+	_rotate_world(rig, upper, Quaternion((b - a).normalized(), (elbow - a).normalized()))
+	b = rig.get_bone_global_pose(lower).origin
+	c = rig.get_bone_global_pose(hand).origin
+	_rotate_world(rig, lower, Quaternion((c - b).normalized(), (target - b).normalized()))
+	var parent := rig.get_bone_parent(hand)
+	var local := rig.get_bone_global_pose(parent).basis.inverse() * wrist_basis
+	rig.set_bone_pose_rotation(hand, local.get_rotation_quaternion())
+	rig.force_update_all_bone_transforms()

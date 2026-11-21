@@ -8,6 +8,7 @@ var fingers: Dictionary = {}
 var movement := Vector2.ZERO
 var origin := Vector2.ZERO
 var actions: Dictionary = {}
+var operator_name := "Operator"
 var enabled := false
 var touch_enabled := false
 var buttons: Dictionary = {}
@@ -17,6 +18,12 @@ var traversal_kind := ""
 
 
 func _ready() -> void:
+	operator_name = (
+		JSON
+		. parse_string(FileAccess.get_file_as_string("res://data/client_hub.json"))
+		. get("operator_profile", {})
+		. get("name", "Operator")
+	)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	touch_enabled = OS.has_feature("mobile")
@@ -99,7 +106,7 @@ func _draw() -> void:
 	draw_string(
 		font,
 		Vector2(22, size.y - 48),
-		"OUTRIDER / 100 HP",
+		operator_name + " / 100 HP",
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		14,
@@ -135,6 +142,18 @@ func _draw() -> void:
 		Color("e8e2c8")
 	)
 	var reticle := size / 2
+	if held("aim") and float(combat.get("magnification", 1)) > 1:
+		var radius := minf(size.x, size.y) * 0.75
+		draw_arc(
+			reticle,
+			radius,
+			0,
+			TAU,
+			80,
+			Color(0.02, 0.03, 0.04, 0.9),
+			minf(size.x, size.y) * 0.82,
+			true
+		)
 	for direction in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		draw_line(reticle + direction * 5, reticle + direction * 12, Color("e8e2c8"), 1, true)
 	if not touch_enabled:

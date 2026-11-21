@@ -1,4 +1,8 @@
-# Verified upgrade report — 2026-11-20
+# Verified upgrade report — updated 2026-11-21
+
+The current continuation uses licensed Warden in both clients and adds a real
+practice gunsmith. See the continuation sections below for this session’s
+verification; earlier stage results remain dated historical evidence.
 
 Project Mission retains **Godot 4.3/GDScript** as its primary native engine,
 **Three.js r160/WebGL** for browser playtesting, and the existing **Go**
@@ -62,7 +66,8 @@ preset. Artifacts are ignored build outputs:
 
 The APK archive contains the arm64 native Godot engine, GDScript bytecode and
 synchronized JSON, and excludes test scripts. Windows PE format and build checks
-passed. These exports are not store releases or physical-device acceptance.
+passed. These existing exports predate Warden/gunsmith and were not rebuilt this session.
+They are not current upgrade binaries, store releases or physical-device acceptance.
 See [native export instructions](client-exports.md) for server addresses and tools.
 
 ## Validation and performance
@@ -185,3 +190,70 @@ owner isolation, a fresh service recovering saved builds, unknown/incompatible
 parts, private range state, cooldown/ammo preservation and equipment JSON caching.
 Client panels, grip solvers and optics are being verified; this server milestone
 does not yet claim client graphical acceptance.
+
+## Client gunsmith and weapon handling acceptance — 2026-11-21
+
+Both actual game clients now expose a gunsmith panel with seven weapon classes,
+filtered compatible parts, visible attachments, rotation/zoom inspection, apply,
+save and load. Server acknowledgments update equipped builds and status; controls
+send real commands. 1× reflex, 4× combat and 8× precision optics alter the actual
+camera FOV. The scoped view hides the obstructing first-person receiver and uses
+a sight mask over the magnified world. Weapon and part selection is synchronized
+through authoritative public equipment snapshots/deltas; private presets/ammo
+remain owner-only. The existing local development database was upgraded with
+additive migration 9, without dropping or replacing any data.
+
+Warden weapon views use configured skeleton/palm mappings and character-space
+units instead of the old `hand_right` socket. Two animated rifle grip points drive
+receiver placement; compact pistols use two-bone arm IK with preserved wrist/finger
+orientation. A native bone-space error was caught by the hand-contact test and
+corrected; both clients now reach the authored 7 cm pistol grip separation.
+Slide/dodge retain their torso/leg action while layered licensed carry poses keep
+hands on the receiver. Leg/boot armor meshes now recolor their own wardrobe slots.
+Weapons hide during vault/mantle so hands are free for traversal.
+
+![Connected native Warden holding a rifle](media/warden-native-weapon-gameplay.png)
+![Native gunsmith](media/warden-native-gunsmith.png)
+![Browser gunsmith](media/warden-browser-gunsmith.png)
+![Native actual scope](media/warden-native-scope.png)
+![Browser actual scope](media/warden-browser-scope.png)
+
+Current verification actually run:
+
+- 29 focused Node tests pass: character profiles/meshes, shooter, traversal and
+  weapon views, including visible compatible parts, resource reuse and actual
+  animated rifle/pistol hand contact across movement poses.
+- Focused Go combat/protocol/world/migration suites pass; additional stationary
+  equipment publication, authenticated gateway/strict-frame integration and
+  production app integration pass. Focused `go vet` and golangci-lint pass.
+- Godot import and operator/gunsmith/showroom/world graphical checks pass,
+  including native pistol IK; independent multitouch controls pass.
+- Connected native main-scene save/apply/load, equipped receiver and actual
+  scope camera acceptance pass with inspected screenshots.
+- Six connected browser checks pass: Warden render, seven classes, visible
+  compatible build save/equip, incompatible scope filtering and load restore,
+  actual first-person 8× FOV/capture, and saved build recovery after reconnect.
+  No JavaScript exceptions. Scope evidence includes an 8.09° FOV, position
+  (0, 1.65, 0), horizontal forward view and actual visible range targets.
+- Focused GDScript formatting/lint and shared content synchronization pass.
+
+Idle, walk, jog, run, sprint, tactical carry, crouch/idle, slide, jump, fall/land,
+strafe/backward and retargeted vault/mantle states are wired. Jog/run/sprint share
+licensed run motion at different rates; directional walks and traversal actions
+are derived/retargeted. This is not a separately authored premium clip set.
+Flat-ground authored gait timing replaces procedural bob/crouch offsets; arbitrary
+terrain foot planting, slopes, and production animation cleanup remain open.
+
+All seven weapons work in the existing **practice range** with authoritative
+ammunition, cadence/reload, obstruction and score. This is one weapon per class,
+simple original receiver/attachment art, and generic reload presentation. It is
+not full PvE/PvP or detailed production firearms; universal clip-free weapon
+handling/reloading across all movement poses and equipment is not accepted.
+
+Remaining blockers: a licensed contemporary cap/uniform/vest operator to match
+the reference; detailed weapon/modular clothing assets and weapon-specific
+animations; terrain foot IK and full visual acceptance of every traversal pose;
+physical Windows/Android performance and updated exports. Software rendering
+remains around 2 FPS in the browser sample, not hardware performance acceptance.
+The earlier full Go/race/device claims apply to their earlier stages; no full
+Go/race/browser suite was claimed for this continuation.

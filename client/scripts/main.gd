@@ -8,6 +8,7 @@ const MissionHUD = preload("res://scripts/mission_hud.gd")
 const SocialUI = preload("res://scripts/social_ui.gd")
 const ChatUI = preload("res://scripts/chat_ui.gd")
 const OperatorControls = preload("res://scripts/operator_controls.gd")
+const GunsmithUI = preload("res://scripts/gunsmith_ui.gd")
 const HomeUI = preload("res://scripts/home_ui.gd")
 
 var canvas: CanvasLayer
@@ -238,6 +239,7 @@ func _enter_world(connect: bool = true) -> void:
 	UI.button(toolbar, "Missions [M]", func(): _open_modal(MissionBoard))
 	UI.button(toolbar, "Friends / party [F]", func(): _open_modal(SocialUI))
 	UI.button(toolbar, "Home / visits", func(): _open_modal(HomeUI))
+	UI.button(toolbar, "Gunsmith", func(): _open_modal(GunsmithUI))
 	UI.button(toolbar, "Log out", NetClient.logout)
 	chat_ui = ChatUI.new()
 	chat_ui.net = NetClient
@@ -263,8 +265,16 @@ func _enter_world(connect: bool = true) -> void:
 
 
 func _frame(frame: Dictionary) -> void:
+	if is_instance_valid(modal) and modal is GunsmithUI:
+		modal.receive(frame)
+	if frame.get("type") == "gunsmith":
+		if model != null:
+			model.gunsmith.presets = frame.gunsmith.presets
+		return
 	if frame.get("type") == "combat":
 		combat_state = frame.combat
+		if model != null:
+			model.gunsmith.equipped = combat_state.loadout
 		if is_instance_valid(view):
 			view.receive_combat(combat_state)
 		combat_reload = Time.get_ticks_msec() + int(combat_state.reload_ms)
@@ -506,7 +516,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		view.first_person = not view.first_person
 	if event.keycode == KEY_R and model.mission.is_empty():
 		NetClient.send("combat", {"combat": {"action": "reload"}})
-	if event.keycode >= KEY_1 and event.keycode <= KEY_4:
+	if event.keycode >= KEY_1 and event.keycode <= KEY_7:
 		var weapons: Array = model.zone.get("training", {}).get("weapons", [])
 		var index := int(event.keycode - KEY_1)
 		if index < weapons.size():

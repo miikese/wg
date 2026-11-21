@@ -2,6 +2,7 @@ import * as THREE from './vendor/three.module.js';
 import {clone as cloneRig} from './vendor/SkeletonUtils.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {ITEM_STYLES} from './catalog.js';
+import {solvePistol,weaponSocket} from './weapon-pose.js';
 import {lerpYaw} from './model.js';
 
 const RANK={common:0,uncommon:0,rare:1,epic:2,legendary:3,mythic:4};
@@ -137,18 +138,22 @@ export class CharacterRig {
     else {const mount=this.mounts[slot];mount.clear();mount.add(object);}
     if(key===this.library.operator)this.paintOperator(object);
     this.loaded.push(object);const mixer=new THREE.AnimationMixer(object);const actions=Object.fromEntries(asset.animations.map(clip=>[clip.name.toLowerCase(),mixer.clipAction(clip)]));
+    const carryPrefixes=this.library.profile.carry_prefixes||[],isCarry=track=>carryPrefixes.some(prefix=>track.name.startsWith(prefix.replace(/[.:]/g,'')));
+    const carryClip=asset.animations.find(c=>c.name==='idle');const carryAction=carryClip&&carryPrefixes.length?mixer.clipAction(new THREE.AnimationClip('carry_idle',carryClip.duration,carryClip.tracks.filter(isCarry))):null;
+    if(carryAction)for(const name of ['slide','dodge']){const clip=asset.animations.find(c=>c.name===name);if(clip)actions[name]=mixer.clipAction(new THREE.AnimationClip(name,clip.duration,clip.tracks.filter(track=>!isCarry(track))));}
     const lowerActions=Object.fromEntries(asset.animations.filter(clip=>['idle','walk','jog','run','sprint','tactical','crouch','crouch_idle','backward','strafe_left','strafe_right','forward_left','forward_right','backward_left','backward_right'].includes(clip.name)).map(clip=>[clip.name,mixer.clipAction(new THREE.AnimationClip('lower_'+clip.name,clip.duration,clip.tracks.filter(track=>(this.library.profile.lower_body||['thigh_','calf_','foot_']).some(name=>track.name.includes(name.replace(/[.:]/g,''))))))]));
     for(const name of ['jump','land','vault','mantle','slide','dodge','reload','switch'])if(actions[name]){actions[name].setLoop(THREE.LoopOnce,1);actions[name].clampWhenFinished=true;}
-    actions.idle?.play();this.actions.push({mixer,actions,lowerActions,lowerCurrent:'',current:'idle',fullBody:slot==='full_skin',operator:key===this.library.operator,object,bindPosition:object.position.clone(),arm:object.getObjectByName('arm_right'),armBindZ:object.getObjectByName('arm_right')?.rotation.z||0});this.root.userData.asset=key;this.root.userData.triangles=triangleCount(this.root);
+    actions.idle?.play();this.actions.push({mixer,actions,lowerActions,carryAction,carrying:false,lowerCurrent:'',current:'idle',fullBody:slot==='full_skin',operator:key===this.library.operator,object,bindPosition:object.position.clone(),arm:object.getObjectByName('arm_right'),armBindZ:object.getObjectByName('arm_right')?.rotation.z||0});this.root.userData.asset=key;this.root.userData.triangles=triangleCount(this.root);
   }
   paintOperator(object) {
     const materials=new Map();
     object.traverse(mesh=>{if(!mesh.isMesh)return;
       const paint=source=>{
-        const slot=this.library.profile.material_slots?.[source.name]||(source.name?.startsWith('operator_')?source.name.slice(9):'');
+        const meshSlot=Object.entries(this.library.profile.mesh_slots||{}).find(([,names])=>names.some(name=>name.replace(/[.:]/g,'')===mesh.name))?.[0];
+        const slot=meshSlot||this.library.profile.material_slots?.[source.name]||(source.name?.startsWith('operator_')?source.name.slice(9):'');
         if(!this.appearance[slot]||!this.styles[slot])return source;
-        if(!materials.has(source)){const material=source.clone();this.library.profile.id==='warden'?material.color.lerp(new THREE.Color(this.styles[slot].color),.16):material.color.set(this.styles[slot].color).lerp(new THREE.Color('#9a9f83'),.4);materials.set(source,material);this.ownedMaterials.add(material);}
-        return materials.get(source);
+        const cacheKey=source.uuid+slot;if(!materials.has(cacheKey)){const material=source.clone();this.library.profile.id==='warden'?material.color.lerp(new THREE.Color(this.styles[slot].color),.16):material.color.set(this.styles[slot].color).lerp(new THREE.Color('#9a9f83'),.4);materials.set(cacheKey,material);this.ownedMaterials.add(material);}
+        return materials.get(cacheKey);
       };
       mesh.material=Array.isArray(mesh.material)?mesh.material.map(paint):paint(mesh.material);
     });
@@ -188,9 +193,11 @@ export class CharacterRig {
       if(entry.lowerCurrent!==lower){entry.lowerActions[entry.lowerCurrent]?.fadeOut(.18);entry.lowerActions[lower]?.reset().fadeIn(.18).play();entry.lowerCurrent=lower;}
       const active=entry.lowerActions[lower]||entry.actions[name];const nominal=this.library.gaitSpeeds?.[lower||name];if(nominal)active?.setEffectiveTimeScale(Math.max(.35,Math.min(this.library.profile.max_animation_rate||1.8,this.speed/nominal)));
       if(traversal){const progress=this.operatorState?.traversal?.elapsed;const routeDuration=traversal==='vault'?.9:.7;entry.actions[name]?.setEffectiveTimeScale(0);if(Number.isFinite(progress))entry.actions[name].time=Math.min(entry.actions[name].getClip().duration-.001,progress/routeDuration*entry.actions[name].getClip().duration);}else if(!nominal)active?.setEffectiveTimeScale(1);
-      entry.mixer.update(dt);if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y-(entry.operator ? .29 : 0):0)-(this.library.profile.procedural_offsets===false?0:this.operatorState?.slide ? .2 : this.operatorState?.crouch ? .22 : 0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
+      const carrying=!!entry.carryAction&&['slide','dodge'].includes(name);if(carrying!==entry.carrying){carrying?entry.carryAction.reset().fadeIn(.18).play():entry.carryAction.fadeOut(.18);entry.carrying=carrying;}
+      entry.mixer.update(dt);if(this.operatorState?.weaponClass==='pistol')solvePistol(this,this.library.weaponGrips?.pistol||{right:[0,-.1,-.08],left:[0,-.1,-.15]});if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y-(entry.operator ? .29 : 0):0)-(this.library.profile.procedural_offsets===false?0:this.operatorState?.slide ? .2 : this.operatorState?.crouch ? .22 : 0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
     this.root.userData.animation=this.operatorState&&this.actions.length?this.actions[0].current:sitting?'sit':jumping?'jump':wave?'wave':gait;
   }
+  weaponSocket(grips,kind) {return weaponSocket(this,grips,kind);}
   dispose() {if(this.disposed)return;this.disposed=true;for(const entry of this.actions){entry.mixer.stopAllAction();entry.mixer.uncacheRoot(entry.mixer.getRoot());}for(const material of this.ownedMaterials)material.dispose();const skeletons=new Set();for(const object of this.loaded)object.traverse(mesh=>{if(mesh.isSkinnedMesh&&!skeletons.has(mesh.skeleton)){skeletons.add(mesh.skeleton);mesh.skeleton.dispose();}});this.effectMaterial?.dispose();this.root.removeFromParent();this.library.rigs.delete(this);}
 }
 

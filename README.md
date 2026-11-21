@@ -418,3 +418,14 @@ Practice weapon content now covers assault rifle, SMG, sniper, marksman, shotgun
 LMG and pistol. The authoritative gunsmith validates compatible optics/muzzle/
 grip parts and saves five named private builds in PostgreSQL (migration 9). See
 [protocol additions](docs/protocol.md#version-1-additive-practice-gunsmith-messages-2026-11-21).
+
+Use **Gunsmith** in the native/browser town toolbar to inspect and equip a build,
+or save/load one of five private slots. Keys **1–7** switch the seven practice
+weapons. Hold aim to use the equipped optic's magnification. Native and browser
+show the same compatible parts; the native Warden rig also carries third-person
+weapons. Production art/device limits and actual captures are recorded in
+[the upgrade report](docs/upgrade-report.md#client-gunsmith-and-weapon-handling-acceptance--2026-11-21).
+For an existing external development database, run `go run ./server/cmd/migrate`
+before restarting the rebuilt gateway. The embedded-dependency development mode
+applies pending migrations automatically. Existing exported executables/APKs
+predate this continuation and need a fresh export.

@@ -489,3 +489,14 @@ Use five player-scoped PostgreSQL JSONB presets in migration 9; revalidate when
 loading and retain the additive version-one protocol. Weapon contours remain the
 existing original art; production firearms and weapon-specific reload animations
 are separate art work.
+
+### 2026-11-21: Fit weapon views to Warden instead of legacy hand joints
+
+Use shared authored receiver grips and configured palm bones in character-space
+units. Fit long-weapon grips to the animated palms; solve both arms for a compact
+pistol and preserve wrist orientation. Cache native modifier palm transforms
+before Godot restores its temporary skeleton poses. Keep licensed arm carry
+while retargeted slide/dodge animates torso/legs, and hide weapons during hand
+traversal. Scopes magnify the actual game camera; receiver art is hidden during
+magnified first-person aiming so it cannot cover the sight. These changes do not
+claim universal production IK or detailed firearm assets.

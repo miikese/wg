@@ -10,7 +10,7 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/"><span class="mark">M</span> Project Mission <small>OUTRIDER</small></a>
+    <a class="brand" href="/"><span class="mark">M</span> Project Mission <small id="operator-name">Operator</small></a>
     <span id="connection" role="status">Offline</span>
     <button id="reconnect" hidden>Reconnect</button>
     <button id="logout" hidden>Log out</button>
@@ -52,10 +52,10 @@
 <button id="touch-tactical" class="touch-action" aria-label="Tactical sprint">TAC</button>
 <button id="touch-crouch" aria-label="Hold to crouch">⌄<small>CROUCH</small></button><button id="touch-sprint" aria-label="Hold to sprint">»<small>SPRINT</small></button></div>
         <div id="crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
-        <div id="combat-hud"><div class="operator-health"><span>OUTRIDER <small>01</small></span><strong>100 <small>HP</small></strong><div class="health-track"><i></i></div><small id="combat-status">PRACTICE RANGE</small></div><div class="weapon-readout"><span id="weapon-class">RIFLE</span><strong id="weapon-name">AR-4 OUTRIDER</strong><div><b id="ammo-count">30</b><span id="ammo-max">/ 30</span><kbd>R</kbd></div><small>1 — 4 &nbsp; SWITCH WEAPON</small></div><div class="score-readout"><span>RANGE SCORE</span><strong id="range-score">0000</strong><small>SERVER VERIFIED</small></div></div>
+        <div id="combat-hud"><div class="operator-health"><span id="operator-health-name">Operator</span><strong>100 <small>HP</small></strong><div class="health-track"><i></i></div><small id="combat-status">PRACTICE RANGE</small></div><div class="weapon-readout"><span id="weapon-class">RIFLE</span><strong id="weapon-name">AR-4 OUTRIDER</strong><div><b id="ammo-count">30</b><span id="ammo-max">/ 30</span><kbd>R</kbd></div><small>1 — 7 &nbsp; SWITCH WEAPON</small></div><div class="score-readout"><span>RANGE SCORE</span><strong id="range-score">0000</strong><small>SERVER VERIFIED</small></div></div>
         <span id="controller-status" class="controller-status" role="status" hidden>Controller connected</span>
         <label class="quality-control">Quality <select id="quality"><option value="low" selected>Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
-        <div class="tools" aria-label="Game panels"><button id="missions-button" title="M">Missions <kbd>M</kbd></button><button id="social-button" title="F">Friends <kbd>F</kbd></button><button id="home-button" title="H">Home <kbd>H</kbd></button><button id="wardrobe-button" title="E">Wardrobe <kbd>E</kbd></button><button id="view-button" title="V">Top-down <kbd>V</kbd></button><button id="help-button">Briefing</button><button id="settings-button">Settings</button><button id="capture-mouse">Capture mouse</button></div>
+        <div class="tools" aria-label="Game panels"><button id="missions-button" title="M">Missions <kbd>M</kbd></button><button id="social-button" title="F">Friends <kbd>F</kbd></button><button id="home-button" title="H">Home <kbd>H</kbd></button><button id="wardrobe-button" title="E">Wardrobe <kbd>E</kbd></button><button id="view-button" title="V">Top-down <kbd>V</kbd></button><button id="help-button">Briefing</button><button id="gunsmith-button">Gunsmith</button><button id="settings-button">Settings</button><button id="capture-mouse">Capture mouse</button></div>
         <div class="map-card"><canvas id="minimap" width="180" height="140" aria-label="Minimap of nearby players and destinations"></canvas><p id="population">0 nearby</p></div>
         <div id="mission-hud" class="hud card" hidden><h3 id="mission-title"></h3><p id="mission-status"></p><p id="mission-timer"></p><div id="mission-objectives"></div><div id="mission-team"></div><div class="row"><button id="ready" class="primary">Ready</button><button id="interact">Interact · E</button><button id="revive">Revive · R</button><button id="ping">Ping · P</button><button id="leave-mission">Leave mission</button></div></div>
         <div id="context" class="context">WASD / arrows to move · H home · M missions</div>

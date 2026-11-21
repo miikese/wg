@@ -47,3 +47,5 @@ button{border-radius:3px;background:#242d26}.primary{color:#1b211a}.primary:hove
 .shooter-touch #touch-tactical{left:calc(var(--touch-left) + 90px);bottom:156px;width:52px;height:46px;border-radius:8px;font-size:11px}
 #movement-status{position:absolute;left:16px;bottom:8px;color:#cad5d0;font-size:10px;letter-spacing:.6px;pointer-events:none}
 @media(orientation:portrait){.shooter-touch #touch-dodge-left{left:var(--touch-left);right:auto;bottom:260px}.shooter-touch #touch-dodge-right{left:calc(var(--touch-left) + 65px);right:auto;bottom:260px}.shooter-touch #touch-tactical{bottom:185px}}
+
+#crosshair.scoped{width:min(68vw,68vh);height:min(68vw,68vh);border:2px solid #171e20;border-radius:50%;box-shadow:0 0 0 100vmax #04070be6}#crosshair.scoped b{position:absolute;left:50%;top:50%}#crosshair.scoped i{left:50%;top:50%}

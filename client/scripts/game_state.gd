@@ -28,6 +28,7 @@ var mission: Dictionary = {}
 var home: Dictionary = {}
 var house: Dictionary = {}
 var wardrobe: Dictionary = {}
+var gunsmith: Dictionary = {}
 var social: Dictionary = {}
 var clock: Dictionary = {}
 var clock_received_ms := 0

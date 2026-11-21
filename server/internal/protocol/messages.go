@@ -288,6 +288,7 @@ func (e Entity) encodingMatches() bool {
 	return e.encoding != nil && e.encoding.ID == e.ID && e.encoding.Name == e.Name && e.encoding.Position == e.Position && e.encoding.Flight == e.Flight && e.encoding.Movement == e.Movement && e.encoding.Yaw == e.Yaw && SameEquipment(e.encoding.Equipment, e.Equipment) && samePose(e.encoding.Pose, e.Pose) && e.encoding.AppearanceVersion == e.AppearanceVersion && (e.Appearance == nil || e.encoding.Appearance != nil && *e.encoding.Appearance == *e.Appearance)
 }
 
+// SameEquipment compares immutable public catalog selections for snapshots and caches.
 func SameEquipment(a, b *combat.Loadout) bool { return a == b || a != nil && b != nil && *a == *b }
 
 func samePose(a, b *Pose) bool {

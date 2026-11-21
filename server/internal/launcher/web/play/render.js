@@ -20,7 +20,7 @@ export class Renderer {
   constructor(canvas,minimap,model,scene) {
     this.canvas=canvas;this.map=minimap;this.model=model;this.scene=scene;
     this.topDown=false;this.yaw=0;this.pitch=Math.atan2(1.2,5);this.distance=5;this.width=0;this.height=0;this.zoneKey='';this.lastAt=0;this.frames=0;this.fpsAt=0;this.renderFrames=0;
-    this.characters=new CharacterLibrary({operator:scene.operator,gaitSpeeds:scene.animation_speeds,profile:scene.operator_profile});this.geometries=new Map();this.materials=new Map();this.avatars=new Map();this.markers=new Map();this.lamps=[];this.qualityBudget=new LowQualityBudget();
+    this.characters=new CharacterLibrary({operator:scene.operator,gaitSpeeds:scene.animation_speeds,profile:scene.operator_profile});this.characters.weaponGrips=scene.weapon_grips;this.geometries=new Map();this.materials=new Map();this.avatars=new Map();this.markers=new Map();this.lamps=[];this.qualityBudget=new LowQualityBudget();
     this.root=new THREE.Scene();this.root.background=null;this.root.fog=new THREE.Fog('#b8dfe8',45,115);this.skyCycle=new SkyCycle(model.content.world.clock);this.root.add(this.skyCycle.root);this.city=null;
     this.world=new THREE.Group();this.root.add(this.world);
     this.camera=new THREE.PerspectiveCamera(55,1,.1,180);this.overhead=new THREE.OrthographicCamera(-20,20,20,-20,.1,180);
@@ -118,7 +118,7 @@ export class Renderer {
     const seat=entity.pose&&this.furnishings?.targets.find(t=>t.id===entity.pose.target_id);
     const flight=this.model.renderFlight?.(entity)||{height:0,velocity:0};
     entry.rig.operatorState=entity.id===this.model.selfID?this.operatorState:presentation(entity.movement);
-    entry.group.position.set(position.x,flight.height,position.z);entry.rig.update(dt,speed,entity.id===this.model.selfID&&(this.operatorState?.aim||this.operatorState?.fire)?this.yaw:this.model.renderYaw?.(entity)??0,now,entity.pose?{...entity.pose,seatHeight:seat?.seatHeight,backOffset:seat?.backOffset}:null,flight);
+    entry.rig.operatorState={...entry.rig.operatorState,weaponClass:this.model.content.world.zones[0].training?.weapons.find(w=>w.id===(entity.equipment?.weapon||'ar4'))?.class||'rifle'};entry.group.position.set(position.x,flight.height,position.z);entry.rig.update(dt,speed,entity.id===this.model.selfID&&(this.operatorState?.aim||this.operatorState?.fire)?this.yaw:this.model.renderYaw?.(entity)??0,now,entity.pose?{...entity.pose,seatHeight:seat?.seatHeight,backOffset:seat?.backOffset}:null,flight);
     entry.group.userData.label.textContent=entity.id===this.model.selfID?'You':/^Guest_[a-f0-9]{16}$/i.test(entity.name)?`Guest ${entity.name.slice(6,10)}`:entity.name;
     entry.last={...position};entry.seen=true;
   }
@@ -165,13 +165,13 @@ export class Renderer {
     for(const [id,entry] of this.avatars)if(!entry.seen){entry.rig.dispose();this.drop(entry.group);this.avatars.delete(id);}
     if(this.shooterSettings){
       const settings=this.shooterSettings;this.recoilKick=(this.recoilKick||0)*Math.exp(-dt*17);
-      this.camera.fov=THREE.MathUtils.lerp(this.camera.fov,this.aiming?settings.fov*.72:this.operatorState?.sprint?Math.min(100,settings.fov+8):settings.fov,1-Math.exp(-dt*14));this.camera.updateProjectionMatrix();
+      this.camera.fov=THREE.MathUtils.lerp(this.camera.fov,this.aiming?(2*Math.atan(Math.tan(settings.fov*Math.PI/360)/(1.4*(this.scopeMagnification||1)))*180/Math.PI):this.operatorState?.sprint?Math.min(100,settings.fov+8):settings.fov,1-Math.exp(-dt*14));this.camera.updateProjectionMatrix();
       const first=settings.perspective==='first'&&!this.topDown&&!this.model.movement.traversal?.route_id;const local=this.avatars.get(this.model.selfID);if(local)local.group.visible=!first;
       if(first){this.camera.position.set(p.x,1.65+(this.model.flight?.height||0)-(this.operatorState?.slide ? .7 : this.operatorState?.crouch ? .28 : 0),p.z);this.camera.lookAt(p.x-Math.sin(this.yaw)*10,this.camera.position.y-Math.tan(this.pitch-this.recoilKick)*10,p.z-Math.cos(this.yaw)*10);}
       else if(this.recoilKick)this.camera.rotateX(this.recoilKick);
-      this.canvas.dataset.perspective=first?'first':'third';
+      this.canvas.dataset.magnification=String(this.aiming?(this.scopeMagnification||1):1);this.canvas.dataset.perspective=first?'first':'third';
     }
-    this.webgl.render(this.root,camera);this.updateLabels(camera);this.drawMap(house,entities);
+    camera.updateMatrixWorld();this.canvas.dataset.cameraFOV=String(camera.fov||0);this.canvas.dataset.cameraDirection=JSON.stringify(camera.getWorldDirection(new THREE.Vector3()));this.canvas.dataset.cameraPosition=JSON.stringify(camera.position);this.weaponView?.refresh();this.webgl.render(this.root,camera);this.updateLabels(camera);this.drawMap(house,entities);
     this.canvas.dataset.drawCalls=String(this.webgl.info.render.calls);this.canvas.dataset.triangles=String(this.webgl.info.render.triangles);this.canvas.dataset.cityInstances=String(this.city?.stats().instances||0);this.canvas.dataset.lampsOn=String(this.city?.root.userData.lampsOn||false);this.canvas.dataset.avatars=String(this.avatars.size);this.canvas.dataset.characterAsset=this.avatars.get(this.model.selfID)?.rig.root.userData.asset||'';this.canvas.dataset.characterTriangles=String(Math.max(0,...[...this.avatars.values()].map(e=>e.rig.root.userData.triangles)));this.canvas.dataset.jumpHeight=String(this.model.renderFlight?.(this.model.entities.get(this.model.selfID)||{id:this.model.selfID})?.height||0);this.canvas.dataset.animation=this.avatars.get(this.model.selfID)?.rig.root.userData.animation||'idle';this.canvas.dataset.renderFrames=String(++this.renderFrames);this.frames++;
     if(now-this.fpsAt>=1000){
       const elapsed=now-this.fpsAt,fps=this.frames*1000/elapsed;this.canvas.dataset.fps=String(Math.round(fps));

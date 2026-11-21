@@ -1,5 +1,6 @@
 extends Node3D
 ## Bone attachments give imported modular meshes stable slot anchors.
+const WeaponPose = preload("res://scripts/weapon_pose.gd")
 const UpperBody = preload("res://scripts/operator_upper_body.gd")
 const SLOTS := ["head", "top", "bottom", "shoes", "accessory", "full_skin"]
 var config: Dictionary = JSON.parse_string(
@@ -26,6 +27,7 @@ var animation := ""
 var locomotion := ""
 var was_airborne := false
 var landing_remaining := 0.0
+var operator_skeleton: Skeleton3D
 var upper_body
 
 
@@ -67,9 +69,18 @@ func _ready() -> void:
 				animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 		var rigs := operator.find_children("*", "Skeleton3D", true, false)
 		if not rigs.is_empty():
+			operator_skeleton = rigs[0]
 			upper_body = UpperBody.new()
 			upper_body.animator = animator
 			upper_body.bone_prefixes = operator_profile.get("upper_body", [])
+			upper_body.profile = operator_profile
+			upper_body.character = self
+			upper_body.pistol_grips = (
+				JSON
+				. parse_string(FileAccess.get_file_as_string("res://data/client_hub.json"))
+				. get("weapon_grips", {})
+				. get("pistol", {})
+			)
 			rigs[0].add_child(upper_body)
 		animate(0, false)
 	else:
@@ -239,7 +250,9 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 			true
 		)
 	if is_instance_valid(upper_body):
-		upper_body.select(action)
+		upper_body.weapon_class = state.get("weapon_class", "")
+		upper_body.carrying = gait in ["slide", "dodge"] and operator_profile.has("carry_prefixes")
+		upper_body.select("idle" if upper_body.carrying else action)
 	animation = action if not action.is_empty() else gait
 
 
@@ -260,6 +273,9 @@ func _paint_operator(outfit: Dictionary) -> void:
 			var slot: String = operator_profile.get("material_slots", {}).get(
 				source.resource_name, source.resource_name.trim_prefix("operator_")
 			)
+			for mesh_slot in operator_profile.get("mesh_slots", {}):
+				if mesh_node.name in operator_profile.mesh_slots[mesh_slot]:
+					slot = mesh_slot
 			if not outfit.has(slot):
 				mesh_node.set_surface_override_material(surface, null)
 				continue
@@ -278,3 +294,14 @@ func _paint_operator(outfit: Dictionary) -> void:
 				else tint
 			)
 			mesh_node.set_surface_override_material(surface, material)
+
+
+func weapon_transform(grips: Dictionary, kind: String) -> Dictionary:
+	if not is_instance_valid(operator_skeleton):
+		return {}
+	var palms: Dictionary = WeaponPose.points(operator_skeleton, operator_profile, self)
+	if is_instance_valid(upper_body) and not upper_body.palms.is_empty():
+		palms = upper_body.palms
+	if palms.is_empty():
+		return {}
+	return {"transform": WeaponPose.socket(palms, grips, kind)}

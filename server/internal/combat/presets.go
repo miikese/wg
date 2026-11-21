@@ -23,8 +23,10 @@ type Service struct {
 	config *Config
 }
 
+// NewService binds build storage to the immutable validated range catalog.
 func NewService(db *pgxpool.Pool, c *Config) *Service { return &Service{db: db, config: c} }
 
+// Save atomically replaces one private build after compatibility validation.
 func (s *Service) Save(ctx context.Context, player string, p Preset) error {
 	if p.ID < 1 || p.ID > 5 || len(p.Name) > 40 {
 		return errors.New("invalid preset")
@@ -40,6 +42,7 @@ func (s *Service) Save(ctx context.Context, player string, p Preset) error {
 	return err
 }
 
+// List returns only the authenticated owner's numbered builds.
 func (s *Service) List(ctx context.Context, player string) ([]Preset, error) {
 	rows, err := s.db.Query(ctx, `SELECT preset_id,name,loadout FROM weapon_loadouts WHERE player_id=$1 ORDER BY preset_id`, player)
 	if err != nil {
@@ -61,6 +64,7 @@ func (s *Service) List(ctx context.Context, player string) ([]Preset, error) {
 	return result, rows.Err()
 }
 
+// Load revalidates a private build against the current catalog.
 func (s *Service) Load(ctx context.Context, player string, id int) (Loadout, error) {
 	var l Loadout
 	var raw []byte

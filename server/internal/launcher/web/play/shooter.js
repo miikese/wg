@@ -17,6 +17,7 @@ export function safeSettings(raw={},mobile=false) {
 export class Shooter {
   constructor({renderer,model,controls,send,blocked,openSettings}) {
     Object.assign(this,{renderer,model,controls,send,blocked});
+    for(const id of ['operator-name','operator-health-name']){const label=$(id);if(label)label.textContent=model.content.hub.operator_profile?.name||'Operator';}
     this.actions=new HeldActions();this.controls.speedProvider=()=>this.model.zone.movement?1:movementScale(this.actions,this.model.content.hub.movement);this.events=new AbortController();this.state=null;this.shotAt=0;this.reloadUntil=0;this.hitUntil=0;this.nextRequest=0;this.effects=[];
     let saved={};try{saved=JSON.parse(localStorage.getItem('mission.shooter.settings')||'{}');}catch{}
     renderer.pitch=0;renderer.distance=4.2;renderer.shoulderOffset=.4;
@@ -40,7 +41,7 @@ export class Shooter {
       if(event.code==='KeyG')this.queueDodge({x:1,z:0});
       if(event.code==='KeyX')this.queueDodge();
       if(event.code==='KeyR'&&!model.mission){event.preventDefault();this.command('reload');}
-      if(/^Digit[1-4]$/.test(event.code))this.command('switch',this.weapons[Number(event.code.slice(-1))-1]?.id);
+      if(/^Digit[1-7]$/.test(event.code))this.command('switch',this.weapons[Number(event.code.slice(-1))-1]?.id);
       if(event.code==='KeyC'){this.settings.perspective=this.settings.perspective==='third'?'first':'third';this.applySettings(this.settings);}
     },options);
     document.addEventListener('keyup',event=>{if(bindings[event.code])this.actions.set(bindings[event.code],event.code,false);},options);
@@ -58,7 +59,7 @@ export class Shooter {
   receive(state,now=performance.now()) {
     const previous=this.state;this.state=state;
     this.reloadUntil=now+state.reload_ms;
-    if(state.shots>(previous?.shots||0)){this.shotAt=now;this.renderer.recoilKick=(this.renderer.recoilKick||0)+this.weapon.recoil*.008;this.flash(now);this.sound();}
+    if(state.shots>(previous?.shots||0)){this.shotAt=now;this.renderer.recoilKick=(this.renderer.recoilKick||0)+(state.recoil??this.weapon.recoil)*.008;this.flash(now);this.sound();}
     if(state.hit){this.hitUntil=now+180;const target=this.rangeTargets.get(state.hit);if(target)target.userData.hitUntil=now+180;}
   }
   update(now) {
@@ -67,13 +68,14 @@ export class Shooter {
     // Controller triggers share the same actions without claiming touch pointers.
     const pad=this.controls.pad.previous;
     this.actions.set('fire','pad',!blocked&&!!pad?.has(7));this.actions.set('aim','pad',!blocked&&!!pad?.has(6));this.actions.set('sprint','pad',!blocked&&!!pad?.has(10));
-    const aiming=this.actions.held('aim');this.weaponView.update(this.weapon.class,this.settings.perspective==='first',aiming,now,this.shotAt);
+    this.renderer.scopeMagnification=this.state?.magnification||1;
+    const aiming=this.actions.held('aim');this.weaponView.update(this.weapon.class,this.settings.perspective==='first',aiming,now,this.shotAt,this.state?.loadout||{weapon:this.weapon.id});
     this.controls.speedScale=blocked?1:movementScale(this.actions,this.model.content.hub.movement);
     this.renderer.aiming=aiming;
     const intent=this.model.intent||{x:0,z:0};
     const move={x:intent.x*Math.cos(this.renderer.yaw)-intent.z*Math.sin(this.renderer.yaw),z:intent.x*Math.sin(this.renderer.yaw)+intent.z*Math.cos(this.renderer.yaw)};
     this.renderer.operatorState={move,aim:aiming,fire:now-this.shotAt<140,reload:now<this.reloadUntil,...presentation(this.model.movement)};
-    $('combat-hud').hidden=blocked||!!this.model.mission||this.model.zoneID.startsWith('house:');$('crosshair').hidden=blocked;$('crosshair').classList.toggle('aiming',aiming);$('crosshair').classList.toggle('hit',now<this.hitUntil);
+    $('combat-hud').hidden=blocked||!!this.model.mission||this.model.zoneID.startsWith('house:');$('crosshair').hidden=blocked;$('crosshair').classList.toggle('aiming',aiming);$('crosshair').classList.toggle('scoped',aiming&&(this.state?.magnification||1)>1);$('crosshair').classList.toggle('hit',now<this.hitUntil);
     $('weapon-name').textContent=this.weapon?.name||'OUTRIDER';$('weapon-class').textContent=this.weapon?.class?.toUpperCase()||'RIFLE';
     $('ammo-count').textContent=String(this.state?.ammo??this.weapon?.magazine??0).padStart(2,'0');$('ammo-max').textContent='/ '+(this.weapon?.magazine??0);
     $('movement-status').textContent=`${(this.model.movement?.mode||'idle').toUpperCase()} / STAMINA ${Math.round(this.model.movement?.stamina||0)} / DODGE ${(this.model.movement?.dodge_cooldown||0).toFixed(1)}s`;

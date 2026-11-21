@@ -200,6 +200,14 @@ func _process(delta: float) -> void:
 			actors[id].visible = not first_person or traversing
 		else:
 			actors[id].interpolate(Time.get_ticks_msec())
+		var equipped: String = (
+			combat_state.get("weapon", "ar4")
+			if id == model.self_id
+			else model.entities.get(id, {}).get("equipment", {}).get("weapon", "ar4")
+		)
+		for weapon in model.world.zones[0].get("training", {}).get("weapons", []):
+			if weapon.id == equipped:
+				actors[id].operator_state.weapon_class = weapon.class
 	var focus := Vector3(
 		model.predicted.x,
 		(
@@ -229,7 +237,14 @@ func _process(delta: float) -> void:
 			if weapon.id == combat_state.get("weapon", "ar4"):
 				kind = weapon.class
 		practice_range.update_view(
-			kind, first_person and not traversing, operator_state.get("aim", false)
+			kind,
+			first_person and not traversing,
+			operator_state.get("aim", false),
+			combat_state.get("loadout", {})
+		)
+	if is_instance_valid(practice_range):
+		practice_range.update_actors(
+			actors, model.entities, model.self_id, combat_state, first_person
 		)
 	var offset := Vector3(sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch)) * distance
 	var desired := focus + offset
@@ -248,7 +263,17 @@ func _process(delta: float) -> void:
 	camera.fov = lerpf(
 		camera.fov,
 		(
-			55.0
+			rad_to_deg(
+				(
+					2
+					* atan(
+						(
+							tan(deg_to_rad(75.0) / 2)
+							/ (1.4 * float(combat_state.get("magnification", 1)))
+						)
+					)
+				)
+			)
 			if operator_state.get("aim", false)
 			else 83.0 if operator_state.get("sprint", false) else 75.0
 		),
