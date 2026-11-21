@@ -12,7 +12,7 @@ TECH STACK
 
 REPO LAYOUT
   server/cmd/gateway   server/cmd/bot (load-test bot client)
-  server/internal/{auth,world,houses,wardrobe,missions,social,store,protocol}
+  server/internal/{auth,world,houses,wardrobe,missions,social,stor  e,protocol}
   client/ (Godot project)
   content/ (items.json, missions/*.json, houses/*.json)
   deploy/   docs/

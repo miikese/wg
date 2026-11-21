@@ -16,7 +16,7 @@ solo/partner/group missions. The authored arc reaches 0.9 m and lands in about
   messages, landing/cache immutability, collisions, seat release, transfers,
   mission admission and downed-player rejection.
 - Go formatting, vet and pinned golangci-lint 2.15.0 pass. GDScript lint passes.
-- `make browser-test` passes all 129 cases plus application/renderer syntax.
+- `make browser-test` passes all 134 cases after the adaptive Low follow-up, plus application/renderer syntax.
   New checks exercise flight reconciliation, remote interpolation, rig animation,
   controller edges, physical Space handling, held movement and multitouch presses.
 - `make client-test` passes the complete native headless and graphical checks,
@@ -58,3 +58,7 @@ The initial browser runner's old-snapshot return predicate and neutral-controlle
 wait are corrected, and simultaneous source edits' duplicate helper import is
 removed. Those failed runs are not acceptance evidence. The complete successful
 reports above establish completion; prior phase hardware/performance limits remain.
+
+The [final controls report](controls-acceptance.md) includes adaptive resolution,
+readable world labels, the passing 20-player timing gate and the remaining
+hardware-access constraint.

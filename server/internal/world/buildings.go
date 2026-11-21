@@ -14,6 +14,7 @@ import (
 
 // Opening uses metres along a local wall and metres above the ground.
 type Opening struct {
+	Traversable bool `json:"traversable,omitempty"`
 	Side     string `json:"side"`
 	Position struct {
 		Along float64 `json:"along"`
@@ -144,6 +145,7 @@ func wallLength(b Building, side string) float64 {
 }
 
 func openingValid(b Building, o Opening, door bool, radius float64) bool {
+	if o.Traversable && (door || o.Size.Width < 2*radius+.1 || o.Size.Height < 1.15 || o.Position.Y-o.Size.Height/2 > 1.6) { return false }
 	if !(o.Side == "front" || o.Side == "back" || o.Side == "left" || o.Side == "right") || !finite(o.Position.Along, o.Position.Y, o.Size.Width, o.Size.Height) || o.Size.Width <= 0 || o.Size.Height <= 0 {
 		return false
 	}

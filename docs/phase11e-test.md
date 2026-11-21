@@ -25,7 +25,7 @@ a busy-host diagnostic.
 
 The bot package fails only the existing 20-player timing gate. Every participant
 completes all stages with durable rewards and zero disconnects; the other bot
-tests pass. Timing acceptance remains pending:
+tests pass. At the initial collision milestone, timing acceptance remained pending:
 
 | Run | Simulation Hz | Maximum work | Timing result |
 | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ measured both CPUs saturated, 11–20 runnable processes and heavy swap traffic.
 The baseline failure establishes a host timing limitation; it does not prove
 identical performance between builds. Neither baseline nor current timing runs
 count as passing acceptance, and no complete normal-suite pass is claimed.
-Phase 11e stays in progress until this gate passes on a host with available resources.
+Phase 11e was left in progress until this gate passed. The final passing run below resolves that status.
 
 ```sh
 make browser-test
@@ -98,3 +98,35 @@ Local acceptance logs use `.devdata/phase11e-*`; temporary binaries/screenshots
 use `/tmp/mission-phase11e-*`. Initial sandbox-listener and disk-quota failures
 are environment failures, not passing checks. The Go build cache was cleared
 before restarting the database-backed tests.
+
+
+## Final 20-player timing acceptance — 2026-11-19
+
+After the jump continuation, an isolated normal-build run with two Go execution
+threads passes the original timing gate without changing its thresholds:
+
+```sh
+GOMAXPROCS=2 go test -p 1 ./server/internal/bot \
+  -run '^TestOperationBlackoutBots/20$' -count=1 -timeout=5m -v
+```
+
+| Metric | Observed |
+| --- | --- |
+| Simulation frequency | 20.0013 Hz |
+| Maximum tick work | 17.9863 ms |
+| Maximum observed tick gap | 83.9644 ms |
+| Running ticks / simulation seconds | 228 / 11.3993 |
+| Disconnects | 0 |
+| Rewards per player | 700 XP, 350 coins, solar_halo |
+
+All 20 humans complete power, breach and escape, receive their durable rewards,
+and pass the existing SQL checks for contributions, unique receipts and item
+ownership. The exact parent/20-player test exits zero in 31.769 seconds. Runtime
+source is the committed jump continuation ending at `de4855d`; the new browser
+acceptance harness does not alter server simulation.
+
+The gate requires at least 19 Hz and less than 50 ms maximum work. The observed
+maximum gap is reported separately. Prior failed measurements above remain
+historical evidence; this passing run completes Phase 11e's remaining timing
+requirement. Local evidence: `/tmp/mission-final-group-timing.log` and
+`/tmp/mission-final-group-summary.json`.
