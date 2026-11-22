@@ -637,7 +637,8 @@
             "fire_modes": [
               "auto",
               "semi"
-            ]
+            ],
+            "reserve": 120
           },
           {
             "id": "p9",
@@ -655,7 +656,8 @@
             "air_spread": 0.022,
             "fire_modes": [
               "semi"
-            ]
+            ],
+            "reserve": 48
           },
           {
             "id": "sg8",
@@ -673,7 +675,8 @@
             "air_spread": 0.022,
             "fire_modes": [
               "semi"
-            ]
+            ],
+            "reserve": 24
           },
           {
             "id": "sr7",
@@ -691,7 +694,8 @@
             "air_spread": 0.022,
             "fire_modes": [
               "semi"
-            ]
+            ],
+            "reserve": 20
           },
           {
             "id": "sm9",
@@ -710,7 +714,8 @@
             "fire_modes": [
               "auto",
               "semi"
-            ]
+            ],
+            "reserve": 128
           },
           {
             "id": "mr6",
@@ -728,7 +733,8 @@
             "air_spread": 0.022,
             "fire_modes": [
               "semi"
-            ]
+            ],
+            "reserve": 60
           },
           {
             "id": "lm60",
@@ -747,7 +753,125 @@
             "fire_modes": [
               "auto",
               "semi"
-            ]
+            ],
+            "reserve": 320
+          },
+          {
+            "id": "kr31",
+            "name": "KR-31 FIELD",
+            "class": "rifle",
+            "magazine": 30,
+            "interval_ms": 140,
+            "reload_ms": 1800,
+            "damage": 32,
+            "range": 100,
+            "recoil": 1.0,
+            "penetration": 1.5,
+            "spread": 0.001,
+            "move_spread": 0.009,
+            "air_spread": 0.022,
+            "fire_modes": [
+              "auto",
+              "semi"
+            ],
+            "reserve": 120
+          },
+          {
+            "id": "bu30",
+            "name": "BU-30 COMPACT",
+            "class": "rifle",
+            "magazine": 30,
+            "interval_ms": 100,
+            "reload_ms": 1800,
+            "damage": 23,
+            "range": 100,
+            "recoil": 0.7,
+            "penetration": 1.5,
+            "spread": 0.001,
+            "move_spread": 0.009,
+            "air_spread": 0.022,
+            "fire_modes": [
+              "auto",
+              "semi"
+            ],
+            "reserve": 120
+          },
+          {
+            "id": "smx",
+            "name": "SM-X TACTICAL",
+            "class": "smg",
+            "magazine": 25,
+            "interval_ms": 90,
+            "reload_ms": 1500,
+            "damage": 17,
+            "range": 75,
+            "recoil": 0.4,
+            "penetration": 0.4,
+            "spread": 0.001,
+            "move_spread": 0.009,
+            "air_spread": 0.022,
+            "fire_modes": [
+              "auto",
+              "semi"
+            ],
+            "reserve": 100
+          },
+          {
+            "id": "sr12",
+            "name": "SR-12 OVERWATCH",
+            "class": "sniper",
+            "magazine": 10,
+            "interval_ms": 650,
+            "reload_ms": 2800,
+            "damage": 80,
+            "range": 160,
+            "recoil": 1.8,
+            "penetration": 3,
+            "spread": 0.001,
+            "move_spread": 0.009,
+            "air_spread": 0.022,
+            "fire_modes": [
+              "semi"
+            ],
+            "reserve": 40
+          },
+          {
+            "id": "sa12",
+            "name": "SA-12 GUARD",
+            "class": "shotgun",
+            "magazine": 8,
+            "interval_ms": 400,
+            "reload_ms": 2600,
+            "damage": 52,
+            "range": 22,
+            "recoil": 2.3,
+            "penetration": 0.2,
+            "spread": 0.001,
+            "move_spread": 0.009,
+            "air_spread": 0.022,
+            "fire_modes": [
+              "semi"
+            ],
+            "reserve": 32
+          },
+          {
+            "id": "hp8",
+            "name": "HP-8 HEAVY",
+            "class": "pistol",
+            "magazine": 8,
+            "interval_ms": 400,
+            "reload_ms": 1100,
+            "damage": 48,
+            "range": 45,
+            "recoil": 1.35,
+            "penetration": 0.35,
+            "spread": 0.001,
+            "move_spread": 0.009,
+            "air_spread": 0.022,
+            "fire_modes": [
+              "semi"
+            ],
+            "reserve": 32
           }
         ],
         "targets": [
@@ -923,6 +1047,258 @@
               0.15,
               0.055
             ]
+          },
+          {
+            "id": "holo",
+            "name": "Holographic 1x",
+            "slot": "optic",
+            "classes": [
+              "rifle",
+              "shotgun",
+              "sniper",
+              "smg",
+              "marksman",
+              "lmg"
+            ],
+            "magnification": 1,
+            "recoil_multiplier": 1,
+            "range_multiplier": 1,
+            "position": [
+              0,
+              0.13,
+              -0.4
+            ],
+            "size": [
+              0.085,
+              0.11,
+              0.13
+            ]
+          },
+          {
+            "id": "scope2",
+            "name": "Patrol 2x",
+            "slot": "optic",
+            "classes": [
+              "rifle",
+              "shotgun",
+              "sniper",
+              "smg",
+              "marksman",
+              "lmg"
+            ],
+            "magnification": 2,
+            "recoil_multiplier": 1,
+            "range_multiplier": 1,
+            "position": [
+              0,
+              0.13,
+              -0.45
+            ],
+            "size": [
+              0.085,
+              0.09,
+              0.19
+            ]
+          },
+          {
+            "id": "scope3",
+            "name": "Field 3x",
+            "slot": "optic",
+            "classes": [
+              "rifle",
+              "sniper",
+              "marksman",
+              "lmg"
+            ],
+            "magnification": 3,
+            "recoil_multiplier": 1,
+            "range_multiplier": 1,
+            "position": [
+              0,
+              0.13,
+              -0.45
+            ],
+            "size": [
+              0.09,
+              0.09,
+              0.21
+            ]
+          },
+          {
+            "id": "scope6",
+            "name": "Precision 6x",
+            "slot": "optic",
+            "classes": [
+              "sniper",
+              "marksman"
+            ],
+            "magnification": 6,
+            "recoil_multiplier": 1,
+            "range_multiplier": 1,
+            "position": [
+              0,
+              0.13,
+              -0.48
+            ],
+            "size": [
+              0.1,
+              0.1,
+              0.27
+            ]
+          },
+          {
+            "id": "brake",
+            "name": "Muzzle brake",
+            "slot": "muzzle",
+            "classes": [
+              "rifle",
+              "shotgun",
+              "sniper",
+              "smg",
+              "marksman",
+              "lmg"
+            ],
+            "magnification": 1,
+            "recoil_multiplier": 0.8,
+            "range_multiplier": 1,
+            "position": [
+              0,
+              0,
+              -1
+            ],
+            "size": [
+              0.08,
+              0.06,
+              0.09
+            ]
+          },
+          {
+            "id": "long_barrel",
+            "name": "Long barrel",
+            "slot": "barrel",
+            "classes": [
+              "rifle",
+              "sniper",
+              "marksman",
+              "lmg"
+            ],
+            "magnification": 1,
+            "recoil_multiplier": 1,
+            "range_multiplier": 1.15,
+            "position": [
+              0,
+              0.04,
+              -0.82
+            ],
+            "size": [
+              0.03,
+              0.03,
+              0.2
+            ]
+          },
+          {
+            "id": "angled_grip",
+            "name": "Angled support grip",
+            "slot": "grip",
+            "classes": [
+              "rifle",
+              "shotgun",
+              "sniper",
+              "smg",
+              "marksman",
+              "lmg"
+            ],
+            "magnification": 1,
+            "recoil_multiplier": 0.9,
+            "range_multiplier": 1,
+            "position": [
+              0,
+              -0.12,
+              -0.6
+            ],
+            "size": [
+              0.055,
+              0.07,
+              0.13
+            ]
+          },
+          {
+            "id": "precision_stock",
+            "name": "Precision stock",
+            "slot": "stock",
+            "classes": [
+              "rifle",
+              "sniper",
+              "marksman",
+              "lmg"
+            ],
+            "magnification": 1,
+            "recoil_multiplier": 0.85,
+            "range_multiplier": 1,
+            "position": [
+              0,
+              0.015,
+              -0.06
+            ],
+            "size": [
+              0.08,
+              0.1,
+              0.15
+            ]
+          },
+          {
+            "id": "extended",
+            "name": "Extended magazine",
+            "slot": "magazine",
+            "classes": [
+              "rifle",
+              "pistol",
+              "shotgun",
+              "sniper",
+              "smg",
+              "marksman",
+              "lmg"
+            ],
+            "magnification": 1,
+            "recoil_multiplier": 1,
+            "range_multiplier": 1,
+            "position": [
+              0,
+              -0.28,
+              -0.4
+            ],
+            "size": [
+              0.07,
+              0.08,
+              0.12
+            ],
+            "magazine_multiplier": 1.5
+          },
+          {
+            "id": "penetrator",
+            "name": "Penetrator rounds",
+            "slot": "ammunition",
+            "classes": [
+              "rifle",
+              "sniper",
+              "marksman",
+              "lmg"
+            ],
+            "magnification": 1,
+            "recoil_multiplier": 1,
+            "range_multiplier": 1,
+            "position": [
+              0,
+              -0.17,
+              -0.41
+            ],
+            "size": [
+              0.02,
+              0.05,
+              0.06
+            ],
+            "power_multiplier": 1.4,
+            "damage_multiplier": 0.95
           }
         ],
         "rules": {

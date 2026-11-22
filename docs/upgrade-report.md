@@ -473,3 +473,21 @@ while hanging to climb, Ctrl/touch crouch to drop, Shift sprint, Z tactical spri
 Alt walk, Ctrl crouch/slide, right mouse aim, left mouse fire, R reload, 1–7 direct
 weapon selection and the Gunsmith for all thirteen. F8/F9/F10 control live fire,
 town return and supported modes, with equivalent visible/touch buttons.
+
+### Final runtime, commits and storage evidence
+
+Code milestones are `6ac186a` (world/climbing/ballistics), `e013cb5` (client grips,
+replicated handling/destruction), and `05a923f` (original arsenal/optics/ammunition).
+The authoritative catalog JSON is finalized with the acceptance record so a fresh
+checkout matches the native data and runtime. All commits remain on main; no push.
+The final connected native combat run passes on the rebuilt gateway, which remains
+ready on localhost:8080. Converted Warden and previous native exports are intact.
+
+Final cache cleanup removed only verified Go build-cache directories: approximately
+335 MiB of repository compiler cache initially and 1,078 MiB of default compiler
+cache after verification. Before the last cleanup quota was 28,929 MiB; afterward
+it is **27,851 / 30,720 MiB**, with **135 GB filesystem free**. A write probe passes.
+The **20,480 MiB soft quota is still exceeded with two-day grace**; this is available
+hard-quota headroom, not a claim that the account's soft-quota problem is eliminated.
+No source, game model, user/database data, previous export, saved loadout or Git
+history was deleted. Full test logs and raw captures remain in gitignored `.devdata`.
