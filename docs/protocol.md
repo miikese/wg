@@ -828,3 +828,22 @@ Window IDs are `<building>:window:<index>`; breaking glass opens its collision
 volume and any authored safe vault route. Ordinary movement still collides with
 the physical sill/frame. Destruction survives reconnects in the running zone;
 it is ephemeral across gateway restart. Existing PostgreSQL loadouts are intact.
+
+### Arsenal and handling continuation (2026-11-22)
+
+Public entity `handling` carries `aim`, `fire_until` and `reload_until` timestamps
+for accepted actions. Native/browser upper-body presentation uses them while
+locomotion remains independently animated. Corrective same-player snapshots keep
+input sequences monotonic. Dead players cannot send movement or traversal; firing
+ends spawn protection, protected hits report zero damage, and redeploy cannot
+refill an already active combatant's health.
+
+Loadouts add optional `barrel`, `stock`, `magazine`, `ammunition` IDs. Existing
+saved loadout JSON remains valid. Go resolves all parts from compatible catalog
+entries; effective magazine size, damage and penetration are bounded. Private
+combat state adds `capacity` and `reserve`. New weapons use finite reserves;
+reloads transfer ammunition on server ticks, including when no fire input follows.
+Changing magazine size conserves ammunition and cannot bypass reload/switch busy
+states. Zero-reserve legacy content retains its prior unlimited practice behavior.
+Cadence follows the weapon that actually fired; changing weapons cannot erase
+that deadline or impose the new weapon's unfired cadence on the previous shot.

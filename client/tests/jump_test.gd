@@ -60,5 +60,36 @@ func _run() -> void:
 		}
 	)
 	assert(state.flight == Vector2.ZERO and state.pending.is_empty())
+	var roof_state := State.new()
+	var cafe: Dictionary = JSON.parse_string(
+		FileAccess.get_file_as_string("res://data/buildings/cafe.json")
+	)
+	roof_state.world.zones[0].buildings = [cafe]
+	var point := (
+		Vector2(cafe.position.x, cafe.position.z) + Vector2(2.95, 0).rotated(-float(cafe.yaw))
+	)
+	roof_state.apply(
+		{
+			"type": "snapshot",
+			"zone_id": "hub",
+			"self_id": "roof",
+			"tick": 0,
+			"last_seq": 0,
+			"entities":
+			[
+				{
+					"id": "roof",
+					"position": {"x": point.x, "z": point.y},
+					"flight": {"height": 3.62, "ground": 3.62, "velocity": 0}
+				}
+			]
+		}
+	)
+	for frame in 10:
+		roof_state.predict(Vector2.ZERO)
+		assert(absf(roof_state.flight_ground - 3.62) < 0.00001, "Float precision lost roof support")
+		assert(absf(roof_state.flight.x - 3.62) < 0.00001)
+	roof_state.predict(Vector2.ZERO, true)
+	assert(roof_state.flight.x > 3.9, "Float precision blocked jumping on the roof")
 	print("PASS jump input/arc/landing/ack replay/remote height/transfer")
 	quit()

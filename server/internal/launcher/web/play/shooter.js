@@ -74,7 +74,9 @@ export class Shooter {
     this.model.surfaces=applyDestruction(this.model.zone,event.surfaces,this.model.surfaces);
     this.ballistics.shot(event);this.renderer.canvas.dataset.lastImpact=event.impacts?.at(-1)?.material||'miss';
     if(event.shooter!==this.model.selfID)this.sound();
+    if(event.surfaces?.some(s=>s.broken))this.glassSound();
   }
+  glassSound(){try{this.audio??=new (window.AudioContext||window.webkitAudioContext)();const buffer=this.audio.createBuffer(1,Math.floor(this.audio.sampleRate*.28),this.audio.sampleRate),samples=buffer.getChannelData(0);let seed=71;for(let i=0;i<samples.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;samples[i]=(seed/4294967296*2-1)*Math.exp(-i/(this.audio.sampleRate*.07));}const source=this.audio.createBufferSource(),filter=this.audio.createBiquadFilter(),gain=this.audio.createGain();filter.type='highpass';filter.frequency.value=1800;gain.gain.value=.16;source.buffer=buffer;source.connect(filter);filter.connect(gain);gain.connect(this.audio.destination);source.start();source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};}catch{}}
   update(now) {
     const dt=Math.min(.1,Math.max(0,(now-(this.effectsAt||now))/1000));this.effectsAt=now;this.ballistics.update(now,dt);
     const blocked=this.blocked();this.renderer.canvas.dataset.combatBlocked=String(blocked);this.renderer.canvas.dataset.combatFire=String(this.actions.held('fire'));
@@ -91,7 +93,7 @@ export class Shooter {
     this.renderer.operatorState={pitch:-this.renderer.pitch,move,aim:aiming,fire:this.actions.held('fire'),reload:now<this.reloadUntil,...presentation(this.model.movement)};
     $('combat-hud').hidden=blocked||!!this.model.mission||this.model.zoneID.startsWith('house:');$('crosshair').hidden=blocked;$('crosshair').classList.toggle('aiming',aiming);$('crosshair').classList.toggle('scoped',aiming&&(this.state?.magnification||1)>1);$('crosshair').classList.toggle('hit',now<this.hitUntil);
     $('weapon-name').textContent=this.weapon?.name||'OUTRIDER';$('weapon-class').textContent=this.weapon?.class?.toUpperCase()||'RIFLE';
-    $('ammo-count').textContent=String(this.state?.ammo??this.weapon?.magazine??0).padStart(2,'0');$('ammo-max').textContent='/ '+(this.weapon?.magazine??0);
+    $('ammo-count').textContent=String(this.state?.ammo??this.weapon?.magazine??0).padStart(2,'0');$('ammo-max').textContent='/ '+(this.state?.capacity??this.weapon?.magazine??0)+' · '+(this.state?.reserve??this.weapon?.reserve??0);
     $('movement-status').textContent=`${(this.model.movement?.mode||'idle').toUpperCase()} / STAMINA ${Math.round(this.model.movement?.stamina||0)} / DODGE ${(this.model.movement?.dodge_cooldown||0).toFixed(1)}s`;
     const health=this.model.entities.get(this.model.selfID)?.health;
     $('health-value').textContent=String(health?.active?health.hp:100);$('health-fill').style.width=(health?.active?health.hp/health.maximum*100:100)+'%';
@@ -111,7 +113,7 @@ export class Shooter {
   input(now) {
     const blocked=this.blocked()||!!this.model.mission||this.model.zoneID.startsWith('house:');
     if(this.blocked()){this.reset();return;}
-    if(this.model.entities?.get(this.model.selfID)?.pose?.kind==='sit')return;
+    if(['sit','hang','climb','vault','mantle'].includes(this.model.entities?.get(this.model.selfID)?.pose?.kind)||this.model.entities?.get(this.model.selfID)?.health?.dead){if(this.triggerHeld){this.send('combat',{combat:{action:'release'}});this.triggerHeld=false;}return;}
     let pads=[];try{pads=navigator.getGamepads?.()||[];}catch{}
     const pad=[...pads].find(p=>p?.connected&&p.mapping==='standard');
     this.actions.set('grab','pad',this.controls.pad.armed&&!!pad?.buttons[0]?.pressed);

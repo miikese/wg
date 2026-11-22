@@ -1,4 +1,4 @@
-# Verified upgrade report — updated 2026-11-21
+# Verified upgrade report — updated 2026-11-22
 
 The current continuation uses licensed Warden in both clients and adds a real
 practice gunsmith. See the continuation sections below for this session’s
@@ -336,3 +336,140 @@ reloads/death animation and final weapon art are not claimed by this milestone.
 ![Native connected combat](media/shooter-native-combat.png)
 ![Browser climb landing](media/shooter-browser-climb.png)
 ![Browser broken-window traversal](media/shooter-browser-window.png)
+
+## Original arsenal and final movement corrections — 2026-11-22
+
+The thirteen original firearm GLBs replace contour receivers for the current
+catalog in gameplay and inspection. Each has independent magazines/action parts,
+iron sights, muzzle/optic/grip nodes, original finish texture and PBR materials.
+They contain 1,040–2,880 triangles and 61–149 KB each. Both clients use identical
+GLB bytes. Original asset license and generation are in `client/assets/weapons/`
+and `tools/assets/build_weapons.py`; no external firearm models were downloaded.
+These are compact original models with further art refinement needed, not final
+photorealistic weapons.
+
+| Class | Original models |
+| --- | --- |
+| Assault rifle | AR-4 modular, KR-31 classic, BU-30 bullpup |
+| SMG | SM-9 compact, SM-X tactical |
+| Sniper | SR-7 bolt-action, SR-12 semi-auto |
+| Shotgun | SG-8 pump, SA-12 semi-auto |
+| LMG | LM-60 belt-fed |
+| Marksman | MR-6 precision |
+| Pistol | P-9 compact, HP-8 heavy |
+
+Gunsmith filtering and server resolution now include holographic, 2x/3x/6x optics
+alongside existing iron/reflex/4x/8x aiming, plus brake, long barrel, angled grip,
+stock, extended magazine and penetrator ammunition. Parts appear on the models;
+magnification changes world camera FOV. Existing five private saved slots remain
+compatible. Finite reserves and effective capacity are private and server-owned;
+reload completion needs no extra shot, and magazine changes conserve ammunition.
+Generic magazine/action-part motion complements the existing character clips;
+bespoke weapon-specific character reload/inspection/switch animation is still open.
+
+Actual browser acceptance equips and fires all thirteen loaded GLBs and confirms
+server ammo consumption. It verifies world magnification at 2x, 3x, 4x, 6x and 8x,
+and captures the original classic rifle in the game's gunsmith. Actual native main
+scene acceptance also equips/fires every model and confirms ammunition. Native
+asset/render tests verify sockets and textured meshes; the asset instantiation
+check requires a graphical renderer because Godot's headless dummy renderer
+reports a null mesh parameter. Its test is therefore `weapon_assets_render.gd`.
+
+Both clients now grip and climb the actual reachable cafe roof, retaining support
+at 3.62 m. Looking up selects jump/grip instead of contextual window vaulting.
+Native acceptance exposed a float32 prediction error: 3.62 m rounded slightly
+below the roof's double-precision height, causing predicted falls and disabling
+roof jumps. A 0.00001 m support tolerance fixes native ground/launch checks. The
+connected roof test and a repeated-support/follow-up-jump regression pass. Tests
+also prove the licensed legs continue cycling below upper-body firing animation.
+
+The final two-browser run passes body damage/ammo, sniper death/respawn, saved 8x
+builds, progressive glass damage replicated to both players, and traversal through
+the broken window. Precise approach uses simulated controller axes; grip/jump uses
+keyboard events. The first precision runs missed approaches under software-render
+input latency; the one-shot sniper check also needed the real firing/switch delay.
+Those earlier failures are not counted as passes. Native firing exposed and fixed
+a crash on `impacts:null` for a miss; all thirteen native shots now pass. Server
+impact normals remain valid even when an origin is inside a target volume.
+
+Verification actually run: 48 focused Node tests pass; focused Go combat/world/
+protocol/launcher suites pass, updated realtime shared-jump integration passes,
+Go vet and the pinned golangci-lint pass with zero issues. Godot import, controls,
+jump/support regression, operator/gunsmith/asset/locomotion graphical checks and
+connected gunsmith, object/roof climbing, arsenal and combat checks pass. Native
+combat uses one actual graphical main scene and a second native transport. Go
+fixtures verify glass/wood/thin-metal/concrete thickness behavior and hit zones;
+live glass is accepted, while a dedicated visual range for the other materials
+has not been run. Full Go/race suites were not rerun in this continuation.
+
+Windows x86-64 and signed arm64 Android debug exports were rebuilt in
+`.devdata/exports/shooter-next/`; existing exports were preserved. APK signature
+verification passes. ADB reports no attached device, and no Windows runtime is
+available here. These are build checks and Linux software-render gameplay checks,
+not physical Windows/Android acceptance or hardware performance certification.
+
+![Original browser rifle inspection](media/arsenal-browser-preview.png)
+![Original native rifle inspection](media/arsenal-native-preview.png)
+![Actual browser roof support](media/shooter-browser-roof.png)
+![Actual native roof support](media/shooter-native-roof.png)
+
+### Remaining production gates
+
+Warden remains visible and substantially different from the original procedural
+Outrider, but it does not match the cap/contemporary military uniform target. I
+inspected SihaGames' [cap-and-uniform character](https://sketchfab.com/3d-models/none-1b30188ed90449fea1777bb17637f54c),
+listed as CC BY 4.0 with 35,554 faces and one animation. Its download API returns
+401 without authentication. Only small thumbnails were fetched; it has not been
+acquired, rig/hand/face/wardrobe verified or substituted for Warden. A usable
+licensed contemporary operator file and retargetable movement/weapon poses remain
+necessary. The inspected helmeted alternative is not the requested visual target.
+
+Terrain foot IK/true planting, production animation blends and weapon-specific
+reloads/switches remain unfinished. Shotguns currently use a single hitscan damage
+ray, not a pellet pattern. Enemy AI/mission combat, dedicated death animation,
+projectile travel/drop, lag compensation and competitive combat tuning remain
+open. Marks/fragments are bounded original effects; smoke, detailed casings,
+positional/audio realism and production VFX need further work. Destruction and
+practice ammunition are ephemeral server/session state; persisted loadouts and
+all existing account/wardrobe/social/mission data are preserved. Hardware/device
+acceptance and a full production shooter completion claim remain outstanding.
+
+### Restart and reproduce
+
+The rebuilt gateway is running on `http://127.0.0.1:8080`; refresh `/play` and log
+in or choose Guest Play. It uses the existing `.devdata` PostgreSQL/Redis data.
+To restart from source, stop the owned background gateway and wait for its embedded
+services to exit, then run from `/home/student/wg`:
+
+```bash
+pkill -TERM -f '^/home/student/wg/.devdata/shooter-next-gateway$'
+HTTP_ADDR=127.0.0.1:8080 make dev
+```
+
+Open `http://127.0.0.1:8080/play`. For native play, open `client/project.godot` in
+Godot 4.3 and run `client/scenes/main.tscn`, or run the new Windows export on
+Windows/install the signed debug APK on Android. Set the login address to the
+reachable gateway. Android/another computer needs the host's LAN address and a
+gateway bound to `0.0.0.0:8080`; a phone's localhost is the phone itself.
+
+```bash
+# Connected browser checks, with the rebuilt gateway running:
+node server/internal/launcher/web/play/tests/arsenal-smoke.mjs
+node server/internal/launcher/web/play/tests/roof-smoke.mjs
+node server/internal/launcher/web/play/tests/combat-smoke.mjs
+# Export current source into a separate folder, preserving previous builds:
+NATIVE_EXPORT_ROOT="$PWD/.devdata/exports/shooter-next" python3 client/tools/build_native.py all
+```
+
+Run live checks sequentially on this software-render host. For progressive glass
+acceptance, restart the gateway between runs so its ephemeral window state starts
+intact; do not reset PostgreSQL/Redis data. Native live scripts are
+`arsenal_live.gd`, `roof_live.gd`, `climbing_live.gd`, `gunsmith_live.gd` and
+`combat_live.gd`, run through `client/tools/check.py`'s `run` helper with a graphical
+renderer. Exact basic tooling and LAN/device notes are in `docs/client-exports.md`.
+
+The latest controls are Space jump/grip (look up for roofs), a fresh Space press
+while hanging to climb, Ctrl/touch crouch to drop, Shift sprint, Z tactical sprint,
+Alt walk, Ctrl crouch/slide, right mouse aim, left mouse fire, R reload, 1–7 direct
+weapon selection and the Gunsmith for all thirteen. F8/F9/F10 control live fire,
+town return and supported modes, with equivalent visible/touch buttons.

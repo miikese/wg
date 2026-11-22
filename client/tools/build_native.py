@@ -48,7 +48,7 @@ def main():
     for name, relative, flag in targets:
         if platform not in ['all', name]:
             continue
-        target = ROOT / '.devdata/exports' / relative
+        target = Path(os.environ.get('NATIVE_EXPORT_ROOT', str(ROOT / '.devdata/exports'))) / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run([godot_binary(), '--headless', '--path', str(ROOT / 'client'),
                         flag, name, str(target)], env=env, check=True)

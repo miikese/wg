@@ -233,7 +233,7 @@ func _process(delta: float) -> void:
 		camera_focus = camera_focus.lerp(focus, 1 - exp(-delta * 12))
 	focus = camera_focus
 	if is_instance_valid(city):
-		city.update_player(model.predicted, first_person)
+		city.update_player(model.predicted, first_person, model.flight.x)
 		city.update_surfaces(model.surfaces)
 	if is_instance_valid(practice_range):
 		var kind := "rifle"

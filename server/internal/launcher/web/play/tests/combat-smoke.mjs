@@ -9,7 +9,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function until(fn,label,timeout=30000){
   const deadline=Date.now()+timeout;
   while(Date.now()<deadline){if(await fn())return;await delay(50);}
-  throw new Error('Timed out: '+label);
+  for(const page of pages)await writeFile('.devdata/combat-smoke-failure.json',JSON.stringify({label,received:page.messages.filter(m=>m.type==='error'||[...(m.updated||[]),...(m.added||[])].some(e=>e.pose)).concat(page.messages.slice(-5)),sent:page.sent.filter(m=>m.jump||m.type==='traverse'||m.type==='combat').concat(page.sent.slice(-10))},null,2));throw new Error('Timed out: '+label);
 }
 class CDP {
   constructor(url){
@@ -46,7 +46,7 @@ async function front(page){
   await page.eval(`document.getElementById('world').focus()`);
 }
 async function key(page,code,name,down=true){
- const virtual=code==='Space'?32:code.startsWith('Shift')?16:code.startsWith('Control')?17:code.startsWith('Digit')?Number(code.slice(-1))+48:name.toUpperCase().charCodeAt(0);
+ const virtual=code==='Space'?32:code.startsWith('Shift')?16:code.startsWith('Control')?17:code.startsWith('Alt')?18:code.startsWith('Digit')?Number(code.slice(-1))+48:name.toUpperCase().charCodeAt(0);
  await page.call('Input.dispatchKeyEvent',{type:down?'keyDown':'keyUp',code,key:name,windowsVirtualKeyCode:virtual});
 }
 async function jump(page,trigger,label,observer){
@@ -63,12 +63,21 @@ async function wire(page,combat){await page.eval(`window.acceptanceSocket.send(J
 async function gunsmith(page,gunsmith){await page.eval(`window.acceptanceSocket.send(JSON.stringify(${JSON.stringify({version:1,type:'gunsmith',gunsmith})}))`);}
 async function moveTo(page,x,z){
  await front(page);
- for(const [code,name,axis,target] of [['KeyW','w','z',z],['KeyA','a','x',x]]){
-  const current=entity(page).position[axis],positive=current<target,actualCode=axis==='z'?(positive?'KeyS':'KeyW'):(positive?'KeyD':'KeyA'),actualName=actualCode.slice(-1).toLowerCase();
-  if(Math.abs(current-target)<.25)continue;
-  await key(page,actualCode,actualName);await until(()=>Math.abs(entity(page).position[axis]-target)<.25||(positive?entity(page).position[axis]>target:entity(page).position[axis]<target),'walk '+axis+'='+target);await key(page,actualCode,actualName,false);await delay(250);
+ await page.eval(`window.acceptancePad={id:'Acceptance',index:0,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:16},()=>({pressed:false,value:0}))};Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[window.acceptancePad]})`);
+ await until(()=>page.eval(`!document.getElementById('controller-status').hidden`),'neutral controller ready');await delay(300);
+ for(const [axis,target] of [['z',z],['x',x]]){
+  const deadline=Date.now()+45000;let previous;
+  while(Math.abs(entity(page).position[axis]-target)>.15&&Date.now()<deadline){
+   const delta=target-entity(page).position[axis],amount=Math.sign(delta)*(Math.abs(delta)>4?1:.25);
+   if(previous!==amount){await page.eval(`window.acceptancePad.axes=${JSON.stringify(axis==='x'?[amount,0,0,0]:[0,amount,0,0])}`);previous=amount;}
+   await delay(60);
+  }
+  await page.eval(`window.acceptancePad.axes=[0,0,0,0]`);await delay(350);
+  assert.ok(Math.abs(entity(page).position[axis]-target)<.8,'controller approach missed '+axis);
  }
+ await page.eval(`Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[]})`);await delay(300);
 }
+
 try {
  assert.equal((await fetch(base+'/readyz')).status,200);
  await until(async()=>{try{await readFile(join(profile,'DevToolsActivePort'));return true;}catch{return false;}},'Chrome startup');
@@ -85,18 +94,18 @@ try {
  await delay(2300);await front(a);
  let pa=entity(a).position,pb=entity(b).position,yaw=Math.atan2(-(pb.x-pa.x),-(pb.z-pa.z));
  await wire(a,{action:'fire',yaw,pitch:0});await until(()=>entity(b).health.hp===75,'body damage');await until(()=>entity(a,bid)?.health?.hp===75,'replicated body damage');assert.equal(a.messages.findLast(m=>m.type==='combat').combat.ammo,29);pass('server confirms body damage, ammo consumption and matching observer HP');
- await gunsmith(a,{action:'configure',loadout:{weapon:'sr7',optic:'scope8'}});await until(()=>a.messages.findLast(m=>m.type==='combat')?.combat.weapon==='sr7','sniper equipped');await delay(400);
+ await gunsmith(a,{action:'configure',loadout:{weapon:'sr7',optic:'scope8'}});await until(()=>a.messages.findLast(m=>m.type==='combat')?.combat.weapon==='sr7','sniper equipped');await delay(1100);
  await wire(a,{action:'fire',yaw,pitch:0});await until(()=>entity(b).health.dead,'sniper death');await until(()=>entity(a,bid)?.health?.dead,'replicated death');pass('sniper damage kills and death replicates');
  await writeFile('.devdata/combat-browser-death.png',Buffer.from((await b.call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
  await until(()=>!entity(b).health.dead&&entity(b).health.hp===100,'server respawn');pass('server respawns the victim with full health');
  await gunsmith(a,{action:'save',preset_id:5,name:'Ballistics acceptance',loadout:{weapon:'sr7',optic:'scope8'}});await until(()=>a.messages.some(m=>m.type==='gunsmith'&&m.gunsmith.presets.some(p=>p.preset_id===5)),'durable loadout save');await delay(350);await gunsmith(a,{action:'load',preset_id:5});await until(()=>a.messages.findLast(m=>m.type==='combat')?.combat.magnification===8,'loadout restores magnification');pass('saved sniper build retains its compatible 8x optic');
  await wire(a,{action:'leave'});await until(()=>!entity(a).health.active&&entity(a).position.z===0,'town return');await delay(350);await wire(a,{action:'switch',weapon:'ar4'});await delay(350);
  const content=await(await fetch(base+'/api/v1/play/content',{headers:{Authorization:a.contentRequest.headers.Authorization}})).json(),cafe=content.world.zones[0].buildings.find(b=>b.id==='cafe'),window=cafe.windows[5],c=Math.cos(cafe.yaw),s=Math.sin(cafe.yaw),local=window.outside_landing,landing={x:cafe.position.x+local.x*c+local.z*s,z:cafe.position.z-local.x*s+local.z*c};
- await moveTo(a,landing.x,landing.z);yaw=cafe.yaw+Math.PI/2;
+ await moveTo(a,landing.x,landing.z);yaw=cafe.yaw+Math.PI/2;await a.call('Input.dispatchMouseEvent',{type:'mousePressed',x:550,y:350,button:'right',buttons:2,clickCount:1});await a.call('Input.dispatchMouseEvent',{type:'mouseMoved',x:550-yaw/.006,y:350,buttons:2});await a.call('Input.dispatchMouseEvent',{type:'mouseReleased',x:550-yaw/.006,y:350,button:'right',buttons:0,clickCount:1});
  const pane='cafe:window:5';
  for(let i=0;i<3;i++){await wire(a,{action:'fire',yaw,pitch:0});await until(()=>a.messages.filter(m=>m.type==='shot'&&m.shot.surfaces?.some(s=>s.id===pane)).length>=i+1,'glass shot '+i);if(i===0){await delay(350);await writeFile('.devdata/combat-browser-cracks.png',Buffer.from((await a.call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));}await delay(180);}
  await until(()=>b.messages.some(m=>m.type==='shot'&&m.shot.surfaces?.some(s=>s.id===pane&&s.broken)),'shared destruction');pass('glass receives cracks, breaks and broadcasts the same destruction to both clients');
- await a.eval(`window.acceptanceSocket.send(JSON.stringify({version:1,type:'traverse',target_id:'cafe:window:5:0'}))`);await until(()=>entity(a).pose?.kind==='vault','broken-window vault');await until(()=>!entity(a).pose,'vault landing');pass('broken window admits the validated vault and the player clears the frame');
+ const vaultStart=a.messages.length;await a.eval(`window.acceptanceSocket.send(JSON.stringify({version:1,type:'traverse',target_id:'cafe:window:5:0'}))`);await until(()=>a.messages.slice(vaultStart).some(m=>[...(m.entities||[]),...(m.added||[]),...(m.updated||[])].some(e=>e.id===aid&&e.pose?.kind==='vault')),'broken-window vault');await until(()=>!entity(a).pose,'vault landing');pass('broken window admits the validated vault and the player clears the frame');
  await delay(500);await writeFile('.devdata/combat-browser-window.png',Buffer.from((await a.call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));
  for(const page of pages)assert.deepEqual(page.errors,[]);proof.errors=[];await writeFile('.devdata/combat-browser-report.json',JSON.stringify(proof,null,2));
 } finally {for(const page of pages)page.close();control?.close();browser.kill('SIGTERM');await delay(500);await rm(profile,{recursive:true,force:true});}

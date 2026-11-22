@@ -195,6 +195,19 @@ func update_actors(
 		)
 		if not socket.is_empty():
 			node.transform = socket.transform
+		var handling: Dictionary = entities.get(id, {}).get("handling", {})
+		var remaining := maxf(
+			0, float(handling.get("reload_until", 0)) - Time.get_unix_time_from_system() * 1000
+		)
+		var duration := 2000.0
+		for weapon in weapon_catalog:
+			if weapon.id == equipment.weapon:
+				duration = float(weapon.reload_ms)
+		WeaponModels.animate_parts(
+			node,
+			1 - remaining / duration if remaining > 0 else 0.0,
+			int(handling.get("fire_until", 0)) > int(Time.get_unix_time_from_system() * 1000)
+		)
 	for id in third_views.keys():
 		if not actors.has(id):
 			if is_instance_valid(third_views[id].node):
@@ -209,3 +222,8 @@ func receive_shot(event: Dictionary) -> void:
 		effects.name = "BallisticEffects"
 		add_child(effects)
 	effects.shot(event)
+	for surface in event.get("surfaces", []):
+		if surface.get("broken", false):
+			report_audio.stream = _report({"id": "glass", "interval_ms": 300, "recoil": -20})
+			report_audio.play()
+			break

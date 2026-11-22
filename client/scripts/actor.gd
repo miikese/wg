@@ -30,6 +30,8 @@ func receive(entity: Dictionary) -> void:
 	)
 	operator_state.pitch = float(entity.get("aim", {}).get("pitch", 0))
 	var handling: Dictionary = entity.get("handling", {})
+	operator_state.fire_until = int(handling.get("fire_until", 0))
+	operator_state.reload_until = int(handling.get("reload_until", 0))
 	operator_state.aim = handling.get("aim", false)
 	operator_state.fire = (
 		int(handling.get("fire_until", 0)) > int(Time.get_unix_time_from_system() * 1000)
@@ -40,6 +42,11 @@ func receive(entity: Dictionary) -> void:
 	operator_state.vertical_velocity = float(entity.get("flight", {}).get("velocity", 0))
 	ground_height = float(entity.get("flight", {}).get("ground", 0))
 	authoritative_yaw = float(entity.get("yaw", rotation.y))
+	operator_state.yaw = authoritative_yaw
+	var velocity: Dictionary = entity.get("movement", {}).get("velocity", {})
+	operator_state.move = Vector2(float(velocity.get("x", 0)), float(velocity.get("z", 0))).rotated(
+		authoritative_yaw
+	)
 	label.text = entity.get("name", "Partner")
 	if entity.has("appearance") and int(entity.get("appearance_version", 0)) != appearance_version:
 		appearance_version = int(entity.get("appearance_version", 0))
@@ -75,6 +82,10 @@ func interpolate(now_ms: int, delay_ms: int = 250) -> void:
 
 
 func _process(delta: float) -> void:
+	if operator_state.has("fire_until"):
+		var now := int(Time.get_unix_time_from_system() * 1000)
+		operator_state.fire = int(operator_state.fire_until) > now
+		operator_state.reload = int(operator_state.reload_until) > now
 	var displacement := position - _last_position
 	displacement.y = 0
 	var visual_height := 0.0

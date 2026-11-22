@@ -5,28 +5,36 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/project-mission/project-mission/server/internal/strictjson"
+	"math"
 	"slices"
 )
 
 // Loadout describes catalog selections only. Handling values come from content.
 type Loadout struct {
-	Weapon string `json:"weapon"`
-	Optic  string `json:"optic,omitempty"`
-	Muzzle string `json:"muzzle,omitempty"`
-	Grip   string `json:"grip,omitempty"`
+	Barrel     string `json:"barrel,omitempty"`
+	Stock      string `json:"stock,omitempty"`
+	Magazine   string `json:"magazine,omitempty"`
+	Ammunition string `json:"ammunition,omitempty"`
+	Weapon     string `json:"weapon"`
+	Optic      string `json:"optic,omitempty"`
+	Muzzle     string `json:"muzzle,omitempty"`
+	Grip       string `json:"grip,omitempty"`
 }
 
 // Attachment is a bounded compatible attachment and its authored visible shape.
 type Attachment struct {
-	ID               string     `json:"id"`
-	Name             string     `json:"name"`
-	Slot             string     `json:"slot"`
-	Classes          []string   `json:"classes"`
-	Magnification    float64    `json:"magnification"`
-	RecoilMultiplier float64    `json:"recoil_multiplier"`
-	RangeMultiplier  float64    `json:"range_multiplier"`
-	Position         [3]float64 `json:"position"`
-	Size             [3]float64 `json:"size"`
+	MagazineMultiplier float64    `json:"magazine_multiplier,omitempty"`
+	DamageMultiplier   float64    `json:"damage_multiplier,omitempty"`
+	PowerMultiplier    float64    `json:"power_multiplier,omitempty"`
+	ID                 string     `json:"id"`
+	Name               string     `json:"name"`
+	Slot               string     `json:"slot"`
+	Classes            []string   `json:"classes"`
+	Magnification      float64    `json:"magnification"`
+	RecoilMultiplier   float64    `json:"recoil_multiplier"`
+	RangeMultiplier    float64    `json:"range_multiplier"`
+	Position           [3]float64 `json:"position"`
+	Size               [3]float64 `json:"size"`
 }
 
 // Resolve rejects unknown or incompatible parts and derives effective handling.
@@ -42,7 +50,7 @@ func (c *Config) Resolve(l Loadout) (Weapon, float64, error) {
 		return w, 0, errors.New("unknown weapon")
 	}
 	zoom := 1.0
-	for slot, id := range map[string]string{"optic": l.Optic, "muzzle": l.Muzzle, "grip": l.Grip} {
+	for slot, id := range map[string]string{"optic": l.Optic, "muzzle": l.Muzzle, "grip": l.Grip, "barrel": l.Barrel, "stock": l.Stock, "magazine": l.Magazine, "ammunition": l.Ammunition} {
 		if id == "" {
 			continue
 		}
@@ -57,6 +65,15 @@ func (c *Config) Resolve(l Loadout) (Weapon, float64, error) {
 			found = true
 			w.Recoil *= a.RecoilMultiplier
 			w.Range *= a.RangeMultiplier
+			if a.MagazineMultiplier > 0 {
+				w.Magazine = min(150, int(math.Round(float64(w.Magazine)*a.MagazineMultiplier)))
+			}
+			if a.DamageMultiplier > 0 {
+				w.Damage = min(150, int(math.Round(float64(w.Damage)*a.DamageMultiplier)))
+			}
+			if a.PowerMultiplier > 0 {
+				w.Penetration *= a.PowerMultiplier
+			}
 			if slot == "optic" {
 				zoom = a.Magnification
 			}

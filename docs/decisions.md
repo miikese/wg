@@ -513,3 +513,13 @@ until a contemporary replacement is licensed and verified in both clients.
 Corrective snapshots preserve sequence monotonicity; rejected actions are
 recoverable. Local/native/browser art acceptance uses software rendering and
 cannot stand in for Windows/Android hardware acceptance.
+
+### 2026-11-22 — Original compact arsenal and roof support
+
+Use original CC0 firearm GLBs with batched textured PBR surfaces and authored
+sockets, retaining Warden until a licensed contemporary replacement is acquired
+and verified. New attachments/loadout fields remain additive JSON; finite reserves
+and magazine changes conserve rounds. F8/F9/F10 avoid the existing browser B/V
+wave/view bindings. Looking up requests a jump/grip instead of a window vault.
+Native support uses a 1e-5 metre tolerance for float32 positions; Go stays canonical.
+Source art and hardware performance remain explicit production gates.

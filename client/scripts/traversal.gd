@@ -65,7 +65,7 @@ static func at_height(zone: Dictionary, height: float):
 	var collision := Collision.new()
 	var metadata := zone.duplicate()
 	metadata.colliders = zone.get("colliders", []).filter(
-		func(c: Dictionary): return float(c.height) > height + 0.00000001
+		func(c: Dictionary): return float(c.height) > height + 0.00001
 	)
 	collision.configure(metadata)
 	return collision
@@ -114,7 +114,7 @@ static func sample(target: Dictionary, action: Dictionary) -> Dictionary:
 static func ground_at(zone: Dictionary, position: Vector2, height: float) -> float:
 	var ground := 0.0
 	for collider in zone.get("colliders", []):
-		if collider.kind == "building" or collider.height > height + 0.00000001:
+		if collider.kind == "building" or collider.height > height + 0.00001:
 			continue
 		var collision := Collision.new()
 		collision.configure({"colliders": [collider]})
@@ -127,7 +127,7 @@ static func ground_at(zone: Dictionary, position: Vector2, height: float) -> flo
 		var radius := float(zone.get("player_radius", 0.4))
 		var top := float(building.height) + float(building.roof.thickness)
 		if (
-			top <= height + 0.00000001
+			top <= height + 0.00001
 			and absf(point.x) <= float(building.footprint.x) / 2 - radius
 			and absf(point.y) <= float(building.footprint.z) / 2 - radius
 		):

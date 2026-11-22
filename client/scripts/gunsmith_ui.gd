@@ -57,8 +57,12 @@ func _ready() -> void:
 	light.light_energy = 2.5
 	viewport.add_child(light)
 	UI.label(body, "Drag to rotate · scroll to zoom · equip builds in town")
-	for key in ["weapon", "optic", "muzzle", "grip"]:
-		var row := UI.row(body)
+	var fields := GridContainer.new()
+	fields.columns = 2
+	body.add_child(fields)
+	for key in ["weapon", "optic", "muzzle", "grip", "barrel", "stock", "magazine", "ammunition"]:
+		var row := UI.row(fields)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UI.label(row, key.to_upper())
 		var choice := OptionButton.new()
 		choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -102,7 +106,7 @@ func _refresh_parts() -> void:
 	for weapon in training.weapons:
 		if weapon.id == selection.weapon:
 			kind = weapon.class
-	for key in ["optic", "muzzle", "grip"]:
+	for key in ["optic", "muzzle", "grip", "barrel", "stock", "magazine", "ammunition"]:
 		var choice: OptionButton = choices[key]
 		choice.clear()
 		choice.add_item("None")

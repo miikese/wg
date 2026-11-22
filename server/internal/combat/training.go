@@ -10,6 +10,7 @@ import (
 
 // Weapon defines distinct handling characteristics in world content.
 type Weapon struct {
+	Reserve     int      `json:"reserve,omitempty"`
 	ID          string   `json:"id"`
 	Name        string   `json:"name"`
 	Class       string   `json:"class"`
@@ -59,7 +60,7 @@ func (c *Config) Validate() error {
 	}
 	parts := map[string]bool{}
 	for _, a := range c.Attachments {
-		if a.ID == "" || parts[a.ID] || (a.Slot != "optic" && a.Slot != "muzzle" && a.Slot != "grip") || len(a.Classes) == 0 || len(a.Classes) > 8 || !finite(a.Magnification, a.RecoilMultiplier, a.RangeMultiplier) || a.Magnification < 1 || a.Magnification > 12 || a.RecoilMultiplier < .5 || a.RecoilMultiplier > 1.5 || a.RangeMultiplier < .5 || a.RangeMultiplier > 1.5 {
+		if !finite(a.MagazineMultiplier, a.DamageMultiplier, a.PowerMultiplier) || a.MagazineMultiplier < 0 || a.MagazineMultiplier > 1.5 || a.DamageMultiplier < 0 || a.DamageMultiplier > 1.3 || a.PowerMultiplier < 0 || a.PowerMultiplier > 1.5 || a.ID == "" || parts[a.ID] || (a.Slot != "optic" && a.Slot != "muzzle" && a.Slot != "grip" && a.Slot != "barrel" && a.Slot != "stock" && a.Slot != "magazine" && a.Slot != "ammunition") || len(a.Classes) == 0 || len(a.Classes) > 8 || !finite(a.Magnification, a.RecoilMultiplier, a.RangeMultiplier) || a.Magnification < 1 || a.Magnification > 12 || a.RecoilMultiplier < .5 || a.RecoilMultiplier > 1.5 || a.RangeMultiplier < .5 || a.RangeMultiplier > 1.5 {
 			return errors.New("invalid attachment")
 		}
 		for i := range 3 {
@@ -71,7 +72,7 @@ func (c *Config) Validate() error {
 	}
 	seen := map[string]bool{}
 	for _, w := range c.Weapons {
-		if w.ID == "" || seen[w.ID] || w.Magazine < 1 || w.Magazine > 100 || w.IntervalMS < 80 || w.IntervalMS > 3000 || w.ReloadMS < 300 || w.ReloadMS > 10000 || w.Damage < 1 || w.Damage > 100 || !finite(w.Range, w.Recoil) || w.Range <= 0 || w.Range > 200 || w.Recoil < 0 || w.Recoil > 10 {
+		if w.ID == "" || seen[w.ID] || w.Reserve < 0 || w.Reserve > 600 || w.Magazine < 1 || w.Magazine > 100 || w.IntervalMS < 80 || w.IntervalMS > 3000 || w.ReloadMS < 300 || w.ReloadMS > 10000 || w.Damage < 1 || w.Damage > 100 || !finite(w.Range, w.Recoil) || w.Range <= 0 || w.Range > 200 || w.Recoil < 0 || w.Recoil > 10 {
 			return fmt.Errorf("invalid weapon %q", w.ID)
 		}
 		if !finite(w.Penetration, w.Spread, w.MoveSpread, w.AirSpread) || w.Penetration < 0 || w.Penetration > 10 || w.Spread < 0 || w.MoveSpread < 0 || w.AirSpread < 0 || w.Spread+w.MoveSpread+w.AirSpread > .15 {
@@ -129,6 +130,8 @@ func (i Intent) Valid() bool {
 
 // State is private, ephemeral range state. Shots and score are server-assigned.
 type State struct {
+	Reserve       int     `json:"reserve"`
+	Capacity      int     `json:"capacity"`
 	FireMode      string  `json:"fire_mode"`
 	Kills         int     `json:"kills"`
 	HitZone       string  `json:"hit_zone,omitempty"`
@@ -148,19 +151,21 @@ type State struct {
 
 // Session owns ammunition, score and cooldowns for one connected operator.
 type Session struct {
+	reserve     map[string]int
 	triggerHeld bool
 	state       State
 	ammo        map[string]int
-	lastShot    time.Time
+	nextShot    time.Time
 	reloadUntil time.Time
 	switchUntil time.Time
 }
 
 // New starts a practice session from previously validated content.
 func New(c *Config) *Session {
-	s := &Session{ammo: map[string]int{}}
+	s := &Session{ammo: map[string]int{}, reserve: map[string]int{}}
 	for _, w := range c.Weapons {
 		s.ammo[w.ID] = w.Magazine
+		s.reserve[w.ID] = w.Reserve
 	}
 	s.state.Weapon = c.Weapons[0].ID
 	s.state.Ammo = c.Weapons[0].Magazine
@@ -196,14 +201,15 @@ func (s *Session) Apply(c *Config, i Intent, x, y, z float64, now time.Time, cle
 		}
 		return State{}, errors.New("unsupported fire mode")
 	}
-	if !s.reloadUntil.IsZero() && !now.Before(s.reloadUntil) {
-		s.ammo[weapon.ID] = weapon.Magazine
-		s.reloadUntil = time.Time{}
-	}
+	s.FinishReload(c, now)
+
 	s.state.Hit = ""
 	s.state.HitZone, s.state.Damage = "", 0
 	s.state.ReloadMS = max(0, s.reloadUntil.Sub(now).Milliseconds())
+	s.state.ReadyMS = max(0, s.nextShot.Sub(now).Milliseconds(), s.switchUntil.Sub(now).Milliseconds())
 	s.state.Ammo = s.ammo[weapon.ID]
+	s.state.Reserve = s.reserve[weapon.ID]
+	s.state.Capacity = weapon.Magazine
 	if i.Action == "configure" {
 		if now.Before(s.switchUntil) || now.Before(s.reloadUntil) {
 			return State{}, errors.New("weapon busy")
@@ -216,6 +222,10 @@ func (s *Session) Apply(c *Config, i Intent, x, y, z float64, now time.Time, cle
 		selected, _, _ := c.Resolve(*i.Loadout)
 		if len(selected.FireModes) > 0 {
 			s.state.FireMode = selected.FireModes[0]
+		}
+		if s.ammo[selected.ID] > selected.Magazine {
+			s.reserve[selected.ID] += s.ammo[selected.ID] - selected.Magazine
+			s.ammo[selected.ID] = selected.Magazine
 		}
 		s.state.Loadout = *i.Loadout
 		s.state.Weapon = i.Loadout.Weapon
@@ -249,7 +259,7 @@ func (s *Session) Apply(c *Config, i Intent, x, y, z float64, now time.Time, cle
 		if now.Before(s.switchUntil) {
 			return s.state, nil
 		}
-		if s.state.Ammo < weapon.Magazine && s.reloadUntil.IsZero() {
+		if s.state.Ammo < weapon.Magazine && s.reloadUntil.IsZero() && (s.reserve[weapon.ID] > 0 || weapon.Reserve == 0) {
 			s.reloadUntil = now.Add(time.Duration(weapon.ReloadMS) * time.Millisecond)
 			s.state.ReloadMS = int64(weapon.ReloadMS)
 		}
@@ -258,14 +268,14 @@ func (s *Session) Apply(c *Config, i Intent, x, y, z float64, now time.Time, cle
 	if i.Action != "fire" {
 		return State{}, errors.New("unsupported session action")
 	}
-	if now.Before(s.reloadUntil) || now.Before(s.switchUntil) || now.Sub(s.lastShot) < time.Duration(weapon.IntervalMS)*time.Millisecond || s.state.Ammo == 0 {
+	if now.Before(s.reloadUntil) || now.Before(s.switchUntil) || now.Before(s.nextShot) || s.state.Ammo == 0 {
 		return s.state, nil
 	}
 	if s.state.FireMode == "semi" && s.triggerHeld {
 		return s.state, nil
 	}
 	s.triggerHeld = true
-	s.lastShot = now
+	s.nextShot = now.Add(time.Duration(weapon.IntervalMS) * time.Millisecond)
 	s.ammo[weapon.ID]--
 	s.state.Ammo--
 	s.state.Shots++
@@ -296,6 +306,8 @@ func (s *Session) handling(c *Config) {
 		s.state.Magnification = zoom
 		s.state.Recoil = w.Recoil
 		s.state.Range = w.Range
+		s.state.Capacity = w.Magazine
+		s.state.Reserve = s.reserve[w.ID]
 	}
 }
 
@@ -303,6 +315,7 @@ func (s *Session) handling(c *Config) {
 func (s *Session) Status(now time.Time) State {
 	state := s.state
 	state.ReloadMS = max(0, s.reloadUntil.Sub(now).Milliseconds())
+	state.ReadyMS = max(0, s.nextShot.Sub(now).Milliseconds(), s.switchUntil.Sub(now).Milliseconds())
 	return state
 }
 
@@ -316,4 +329,24 @@ func (s *Session) Confirm(hit, zone string, damage, score int, killed bool) Stat
 		s.state.Kills++
 	}
 	return s.state
+}
+
+// FinishReload completes ammunition transfer exactly once, including without fire input.
+func (s *Session) FinishReload(c *Config, now time.Time) (State, bool) {
+	if s.reloadUntil.IsZero() || now.Before(s.reloadUntil) {
+		return s.Status(now), false
+	}
+	weapon, _, err := c.Resolve(s.state.Loadout)
+	if err != nil {
+		return s.Status(now), false
+	}
+	amount := min(weapon.Magazine-s.ammo[weapon.ID], s.reserve[weapon.ID])
+	if weapon.Reserve == 0 {
+		amount = weapon.Magazine - s.ammo[weapon.ID]
+	}
+	s.ammo[weapon.ID] += max(0, amount)
+	s.reserve[weapon.ID] -= min(s.reserve[weapon.ID], max(0, amount))
+	s.reloadUntil = time.Time{}
+	s.state.Ammo, s.state.Reserve, s.state.ReloadMS = s.ammo[weapon.ID], s.reserve[weapon.ID], 0
+	return s.state, true
 }

@@ -84,7 +84,7 @@ func _run() -> void:
 		{"gunsmith": {"action": "configure", "loadout": {"weapon": "sr7", "optic": "scope8"}}}
 	)
 	await wait_for(func(): return game.combat_state.get("weapon", "") == "sr7", "Native sniper")
-	await create_timer(0.4).timeout
+	await create_timer(1.1).timeout
 	net.send("combat", {"combat": {"action": "fire", "yaw": yaw, "pitch": 0}})
 	await wait_for(func(): return remote.public_self.health.dead, "Native death")
 	await RenderingServer.frame_post_draw

@@ -188,13 +188,13 @@ func advance_flight(value: Vector2, jump: bool = false) -> Vector2:
 	var config: Dictionary = zone.get("jump", {})
 	if config.is_empty() or float(config.speed) <= 0:
 		return Vector2.ZERO
-	if jump and value.x == flight_ground and value.y == 0:
+	if jump and absf(value.x - flight_ground) <= 0.00001 and value.y == 0:
 		value.y = float(config.speed)
-	if value.x == flight_ground and value.y == 0:
+	if absf(value.x - flight_ground) <= 0.00001 and value.y == 0:
 		return value
 	value.x += value.y * STEP - 0.5 * float(config.gravity) * STEP * STEP
 	value.y -= float(config.gravity) * STEP
-	return Vector2(flight_ground, 0) if value.x <= flight_ground else value
+	return Vector2(flight_ground, 0) if value.x <= flight_ground + 0.00001 else value
 
 
 func _reconcile(
@@ -294,7 +294,7 @@ func _predict_step(entry: Dictionary) -> void:
 		entry.get("movement", {}),
 		float(zone.speed),
 		zone.get("movement", {}),
-		flight.x == flight_ground and flight.y == 0
+		absf(flight.x - flight_ground) <= 0.00001 and flight.y == 0
 	)
 	var previous := predicted
 	var grid = Traversal.at_height(zone, flight.x) if flight.x > 0 else collision

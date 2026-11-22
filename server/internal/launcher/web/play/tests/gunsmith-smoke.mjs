@@ -72,7 +72,7 @@ try{
 
   await page.eval(`document.getElementById('gunsmith-button').click()`);
   await until(()=>page.eval(`!!document.getElementById('gunsmith-weapon')`),'gunsmith panel');
-  assert.equal(await page.eval(`document.getElementById('gunsmith-weapon').options.length`),7);pass('seven real weapon classes are selectable');
+  assert.equal(await page.eval(`document.getElementById('gunsmith-weapon').options.length`),13);pass('thirteen original weapons across seven classes are selectable');
   await page.eval(`{const select=document.getElementById('gunsmith-weapon');select.value='sr7';select.dispatchEvent(new Event('change'));const optic=document.getElementById('gunsmith-optic');optic.value='scope8';optic.dispatchEvent(new Event('change'));const muzzle=document.getElementById('gunsmith-muzzle');muzzle.value='suppressor';muzzle.dispatchEvent(new Event('change'));document.getElementById('gunsmith-preset').value='2';document.getElementById('gunsmith-name').value='Browser precision';}`);
   assert.equal(await page.eval(`document.getElementById('weapon-preview').dataset.attachments`),'scope8,suppressor');
   await page.eval(`[...document.querySelectorAll('#panel-body button')].find(b=>b.textContent==='Save build').click()`);

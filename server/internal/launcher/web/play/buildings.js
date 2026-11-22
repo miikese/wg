@@ -59,9 +59,9 @@ export class BuildingRooms {
       const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));const lines=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:'#e8f7fa',transparent:true,opacity:.9}));lines.userData.hits=state.hits;this.root.add(lines);this.cracks.set(id,lines);
     }
   }
-  update(clock,player,entities,camera,dt,quality='low',surfaces){
+  update(clock,player,entities,camera,dt,quality='low',surfaces,height=0){
     this.updateSurfaces(surfaces);
-    const inside=buildingAt(this.zone,player),night=clock.phase==='night'||clock.phase==='dusk',blend=1-Math.exp(-dt*12),hints=[];
+    const candidate=buildingAt(this.zone,player),inside=candidate&&height<candidate.height?candidate:null,night=clock.phase==='night'||clock.phase==='dusk',blend=1-Math.exp(-dt*12),hints=[];
     for(const room of this.rooms){
       const b=room.definition,door=doorPosition(b),near=entities.some(e=>Math.hypot(e.position.x-door.x,e.position.z-door.z)<2);
       room.open+=(Number(near)-room.open)*blend;

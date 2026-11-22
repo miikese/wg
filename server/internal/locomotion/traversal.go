@@ -15,7 +15,6 @@ type TraversalRoute struct {
 	Duration    float64 `json:"duration"`
 }
 
-// TraversalState is a copyable fixed-step action, included in owner/observer state.
 // Contact is a server-derived world hand contact point.
 type Contact struct {
 	X float64 `json:"x"`
@@ -36,6 +35,7 @@ type LedgeState struct {
 	Remaining  float64 `json:"remaining"`
 }
 
+// TraversalState is a copyable fixed-step action, included in owner/observer state.
 type TraversalState struct {
 	ClimbRoute *TraversalRoute `json:"climb_route,omitempty"`
 	Returning  bool            `json:"returning"`
@@ -60,6 +60,7 @@ func (r TraversalRoute) Sample(s TraversalState) (Vector, float64) {
 	return Vector{X: s.From.X + (r.End.X-s.From.X)*x, Z: s.From.Z + (r.End.Z-s.From.Z)*x}, r.Peak
 }
 
+// Valid bounds server-authored traversal paths and their duration.
 func (r TraversalRoute) Valid() bool {
 	limit := 2.0
 	if r.Kind == "climb" {

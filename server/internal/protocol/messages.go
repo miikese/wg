@@ -28,7 +28,6 @@ func (v Vector) ValidDirection() bool {
 	return !math.IsNaN(v.X) && !math.IsNaN(v.Z) && !math.IsInf(v.X, 0) && !math.IsInf(v.Z, 0) && math.Abs(v.X) <= 1 && math.Abs(v.Z) <= 1
 }
 
-// ClientMessage accepts only inputs; identity and positions are never supplied.
 // AimAngles carries bounded camera intent, never an origin or hit declaration.
 type AimAngles struct {
 	Yaw   float64 `json:"yaw"`

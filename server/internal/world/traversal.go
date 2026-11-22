@@ -282,7 +282,7 @@ func (w *World) applyTraverse(cmd command) result {
 	z := w.zones[cmd.sub.zone]
 	p := z.players[cmd.sub.character]
 	s := &p.entity.Movement
-	if p.seatID != "" || s.Traversal.RouteID != "" || s.TraversalCooldown > 0 || s.Remaining > collisionEpsilon || p.entity.Flight.Height != p.entity.Flight.Ground || p.entity.Flight.Velocity != 0 {
+	if p.entity.Health.Dead || p.seatID != "" || s.Traversal.RouteID != "" || s.TraversalCooldown > 0 || s.Remaining > collisionEpsilon || p.entity.Flight.Height != p.entity.Flight.Ground || p.entity.Flight.Velocity != 0 {
 		return result{err: ErrInput}
 	}
 	for _, r := range z.cfg.routes() {

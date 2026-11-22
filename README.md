@@ -436,3 +436,12 @@ an authored climbable object; press Space again while hanging to climb, or crouc
 to drop. The server validates the grip and landing, and shared content supplies
 weapon power, material penetration and the opt-in live-fire arena. Existing town,
 wardrobe, missions and saved gunsmith builds remain available.
+
+The shooter continuation now includes thirteen original compact GLB firearms,
+finite server ammunition, compatible additional gunsmith slots and 2x/3x/6x optics,
+opt-in PvP, penetration and synchronized breakable windows. F8 enters live fire,
+F9 returns to town, F10 changes a supported fire mode; visible buttons and native
+touch buttons perform the same server commands. Look up, hold Space while jumping
+at a reachable ledge, release and press again to climb; crouch drops. Looking toward
+a suitable broken window keeps contextual vaulting. See the dated acceptance and
+unfinished production gates in [`docs/upgrade-report.md`](docs/upgrade-report.md).

@@ -26,7 +26,7 @@ func _run() -> void:
 	ui.net = net
 	root.add_child(ui)
 	await process_frame
-	assert(ui.choices.weapon.item_count == 7)
+	assert(ui.choices.weapon.item_count == 13)
 	ui._select("weapon", 3)
 	ui.selection.optic = "scope8"
 	ui.selection.muzzle = "suppressor"

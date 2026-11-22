@@ -436,7 +436,10 @@ func _physics_process(_delta: float) -> void:
 	if (
 		operator_controls.enabled
 		and model.zone_id == "hub"
-		and model.entities.get(model.self_id, {}).get("pose", {}).get("kind", "") != "sit"
+		and (
+			model.entities.get(model.self_id, {}).get("pose", {}).get("kind", "")
+			not in ["sit", "hang", "climb", "vault", "mantle"]
+		)
 		and model.mission.is_empty()
 		and now >= combat_next
 		and now >= combat_reload
@@ -473,7 +476,7 @@ func _physics_process(_delta: float) -> void:
 			}
 		)
 		view.operator_state.fire = true
-	var traversal_target: Dictionary = model.nearby_traversal()
+	var traversal_target: Dictionary = model.nearby_traversal() if view.pitch <= 0.2 else {}
 	if jump_queued and not traversal_target.is_empty():
 		NetClient.send("traverse", {"target_id": traversal_target.id})
 		jump_queued = false
@@ -507,7 +510,7 @@ func _process(_delta: float) -> void:
 			+ notice
 		)
 
-		var traversal_target: Dictionary = model.nearby_traversal()
+		var traversal_target: Dictionary = model.nearby_traversal() if view.pitch <= 0.2 else {}
 		operator_controls.traversal_kind = (
 			"climb"
 			if not model.movement.get("ledge", {}).get("id", "").is_empty()

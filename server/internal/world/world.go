@@ -313,6 +313,9 @@ func (w *World) apply(cmd command, now time.Time) result {
 			return result{err: ErrInput}
 		}
 		p := w.zones[cmd.sub.zone].players[cmd.sub.character]
+		if p.entity.Health.Dead {
+			return result{err: ErrInput}
+		}
 		if p.entity.Movement.Ledge.ID != "" {
 			if cmd.seq <= p.seq {
 				return result{err: ErrSequence}
@@ -378,6 +381,11 @@ func (w *World) remove(s *Subscription) {
 }
 
 func (w *World) step(now time.Time) {
+	for id, until := range w.deathLocks {
+		if !now.Before(until) {
+			delete(w.deathLocks, id)
+		}
+	}
 	w.tick++
 	for _, z := range w.zones {
 		var g *grid
@@ -396,6 +404,12 @@ func (w *World) step(now time.Time) {
 		}
 		for _, p := range z.players {
 			w.advanceLife(z, p, now)
+			if p.training != nil && z.cfg.Training != nil {
+				if state, completed := p.training.FinishReload(z.cfg.Training, now); completed {
+					p.entity.Handling.ReloadUntil = 0
+					w.send(p.sub, protocol.ServerMessage{Version: protocol.Version, Type: "combat", Combat: &state})
+				}
+			}
 			lease := !p.entity.Health.Dead && p.seatID == "" && now.Sub(p.inputAt) <= inputLease
 			if z.advanceHang(p) {
 				if g == nil {

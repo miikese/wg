@@ -118,6 +118,7 @@ export class Renderer {
     const seat=entity.pose&&this.furnishings?.targets.find(t=>t.id===entity.pose.target_id);
     const flight=this.model.renderFlight?.(entity)||{height:0,velocity:0};
     entry.rig.operatorState=entity.id===this.model.selfID?this.operatorState:{...presentation(entity.movement),aim:entity.handling?.aim,fire:(entity.handling?.fire_until||0)>Date.now(),reload:(entity.handling?.reload_until||0)>Date.now()};
+    if(entity.id!==this.model.selfID){const velocity=entity.movement?.velocity||{x:0,z:0},yaw=entity.yaw||0;entry.rig.operatorState.move={x:velocity.x*Math.cos(yaw)-velocity.z*Math.sin(yaw),z:velocity.x*Math.sin(yaw)+velocity.z*Math.cos(yaw)};}
     entry.rig.operatorState={...entry.rig.operatorState,pitch:entity.id===this.model.selfID?-this.pitch:(entity.aim?.pitch||0),weaponClass:this.model.content.world.zones[0].training?.weapons.find(w=>w.id===(entity.equipment?.weapon||'ar4'))?.class||'rifle'};entry.group.position.set(position.x,flight.height,position.z);entry.rig.update(dt,speed,['hang','climb','vault','mantle'].includes(entity.pose?.kind)?entity.yaw:entity.id===this.model.selfID&&(this.operatorState?.aim||this.operatorState?.fire)?this.yaw:this.model.renderYaw?.(entity)??0,now,entity.pose?{...entity.pose,seatHeight:seat?.seatHeight,backOffset:seat?.backOffset}:null,flight);
     entry.group.userData.label.textContent=entity.id===this.model.selfID?'You':/^Guest_[a-f0-9]{16}$/i.test(entity.name)?`Guest ${entity.name.slice(6,10)}`:entity.name;
     entry.last={...position};entry.seen=true;
@@ -154,7 +155,7 @@ export class Renderer {
     this.furnishings?.update(clock);
     for(const target of this.furnishings?.targets||[])if(!(target.kind==='seat'&&self?.pose?.kind==='sit')&&Math.hypot(p.x-target.position.x,p.z-target.position.z)<target.radius+1)this.marker(`furniture:${target.id}`,{position:target.position,radius:.2},target.kind==='seat'?'E · Sit':target.title,'#f9ddae','ring');
     const doorEntities=[...this.model.entities.values()].map(e=>({position:e.id===this.model.selfID?p:this.model.renderPosition(e)}));
-    for(const hint of this.rooms?.update(clock,p,doorEntities,camera.position,elapsed,this.quality,this.model.surfaces)||[])this.marker(`building:${hint.id}`,{position:hint.position,radius:.25},hint.title,'#ffe1a0','ring');
+    for(const hint of this.rooms?.update(clock,p,doorEntities,camera.position,elapsed,this.quality,this.model.surfaces,this.model.flight?.height||0)||[])this.marker(`building:${hint.id}`,{position:hint.position,radius:.25},hint.title,'#ffe1a0','ring');
     this.canvas.dataset.dynamicPointLights=String(this.rooms?.root.userData.dynamicLights||0);this.canvas.dataset.roofOpacity=String(this.rooms?.rooms.find(r=>r.definition===room)?.roof.material.opacity??1);
     if(mission){for(const o of mission.objectives||[])if(o.position)this.marker(`objective:${o.id}`,o,o.title||o.id,o.state==='complete'?'#65b69a':o.state==='locked'?'#697b96':'#f8cf8e','ring');for(const [i,ping] of (mission.pings||[]).entries())this.marker(`ping:${i}`,{position:ping.position,radius:1},'Ping','#e4afff','ring');}
     else if(interior&&house){this.marker('exit',house.layout.exit,'Exit · H','#91f1ce','door');this.marker('mirror',house.layout.mirror,'Mirror · E','#cfafff','mirror');}

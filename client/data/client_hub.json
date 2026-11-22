@@ -826,5 +826,98 @@
         "pitch": 1.05
       }
     }
+  },
+  "weapon_models": {
+    "ar4": {
+      "length": 0.85,
+      "browser_model": "weapons/ar4.glb",
+      "native_model": "res://assets/weapons/ar4.glb",
+      "reload_kind": "modular",
+      "triangles": 2176
+    },
+    "p9": {
+      "length": 0.27,
+      "browser_model": "weapons/p9.glb",
+      "native_model": "res://assets/weapons/p9.glb",
+      "reload_kind": "compact",
+      "triangles": 1040
+    },
+    "sg8": {
+      "length": 1.0,
+      "browser_model": "weapons/sg8.glb",
+      "native_model": "res://assets/weapons/sg8.glb",
+      "reload_kind": "pump",
+      "triangles": 2288
+    },
+    "sr7": {
+      "length": 1.2,
+      "browser_model": "weapons/sr7.glb",
+      "native_model": "res://assets/weapons/sr7.glb",
+      "reload_kind": "bolt",
+      "triangles": 2304
+    },
+    "sm9": {
+      "length": 0.72,
+      "browser_model": "weapons/sm9.glb",
+      "native_model": "res://assets/weapons/sm9.glb",
+      "reload_kind": "compact",
+      "triangles": 2176
+    },
+    "mr6": {
+      "length": 1.08,
+      "browser_model": "weapons/mr6.glb",
+      "native_model": "res://assets/weapons/mr6.glb",
+      "reload_kind": "precision",
+      "triangles": 2224
+    },
+    "lm60": {
+      "length": 1.14,
+      "browser_model": "weapons/lm60.glb",
+      "native_model": "res://assets/weapons/lm60.glb",
+      "reload_kind": "belt",
+      "triangles": 2880
+    },
+    "kr31": {
+      "length": 0.92,
+      "browser_model": "weapons/kr31.glb",
+      "native_model": "res://assets/weapons/kr31.glb",
+      "reload_kind": "classic",
+      "triangles": 2320
+    },
+    "bu30": {
+      "length": 0.79,
+      "browser_model": "weapons/bu30.glb",
+      "native_model": "res://assets/weapons/bu30.glb",
+      "reload_kind": "bullpup",
+      "triangles": 2224
+    },
+    "smx": {
+      "length": 0.8,
+      "browser_model": "weapons/smx.glb",
+      "native_model": "res://assets/weapons/smx.glb",
+      "reload_kind": "tactical",
+      "triangles": 2176
+    },
+    "sr12": {
+      "length": 1.12,
+      "browser_model": "weapons/sr12.glb",
+      "native_model": "res://assets/weapons/sr12.glb",
+      "reload_kind": "semi",
+      "triangles": 2224
+    },
+    "sa12": {
+      "length": 0.98,
+      "browser_model": "weapons/sa12.glb",
+      "native_model": "res://assets/weapons/sa12.glb",
+      "reload_kind": "semi",
+      "triangles": 2240
+    },
+    "hp8": {
+      "length": 0.32,
+      "browser_model": "weapons/hp8.glb",
+      "native_model": "res://assets/weapons/hp8.glb",
+      "reload_kind": "heavy",
+      "triangles": 1040
+    }
   }
 }

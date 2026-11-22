@@ -38,3 +38,10 @@ test('firing recoil tracks cannot twist the rigid aimed weapon socket',async()=>
  const rig=library.create({});await new Promise(resolve=>setTimeout(resolve,0));rig.operatorState={aim:true,fire:true,pitch:.2,weaponClass:'rifle'};
  let previous;for(let i=0;i<30;i++){rig.update(.05,4.8,0,1000+i*50);const socket=rig.weaponSocket(hub.weapon_grips.rifle,'rifle');if(previous)assert.ok(previous.angleTo(socket.quaternion)<1e-6,'fire changed gun angle');previous=socket.quaternion.clone();assert.equal(socket.scale,1);const palms=gripPoints(rig),right=new THREE.Vector3(...hub.weapon_grips.rifle.right).applyQuaternion(socket.quaternion).add(socket.position);assert.ok(right.distanceTo(palms.right)<.01,'hand lost rigid grip');}library.dispose();
 });
+
+test('moving fire keeps licensed legs cycling below the stabilized weapon frame',async()=>{
+ const library=new CharacterLibrary({operator:hub.operator,profile:hub.operator_profile,gaitSpeeds:hub.animation_speeds});library.weaponGrips=hub.weapon_grips;library.weaponHolds=hub.weapon_holds;library.asset=async()=>asset;const rig=library.create({});await new Promise(resolve=>setTimeout(resolve,0));rig.operatorState={fire:true,move:{x:0,z:-1},weaponClass:'rifle'};
+ const object=rig.loaded[0],legs=[];object.traverse(b=>{if(b.isBone&&(hub.operator_profile.lower_body||[]).some(prefix=>b.name.includes(prefix.replace(/[.:]/g,''))))legs.push(b);});assert.ok(legs.length>2);
+ let previous,changed=false;for(let i=0;i<24;i++){rig.update(.05,4.8,0,3000+i*50);const pose=legs.map(b=>b.quaternion.clone());if(previous&&pose.some((q,j)=>q.angleTo(previous[j])>.025))changed=true;previous=pose;}
+ assert.ok(changed,'fire animation froze the legs');library.dispose();
+});

@@ -1,6 +1,7 @@
 package combat
 
 import (
+	"fmt"
 	"math"
 	"testing"
 )
@@ -14,7 +15,7 @@ func TestMaterialThicknessAndRemainingDamage(t *testing.T) {
 		thickness float64
 		passes    bool
 	}{{"glass", .03, true}, {"wood", .2, true}, {"wood", 1, false}, {"metal", .02, true}, {"metal", .2, false}, {"concrete", .01, false}, {"unknown", .01, false}} {
-		t.Run(tc.material+string(rune(int(tc.thickness*1000))), func(t *testing.T) {
+		t.Run(fmt.Sprintf("%s/%g", tc.material, tc.thickness), func(t *testing.T) {
 			wall := Surface{ID: "wall", Material: tc.material, Center: Point{Z: -5}, Half: Point{X: 2, Y: 2, Z: tc.thickness / 2}}
 			impacts := Trace(Point{}, Point{Z: -1}, weapon, []Surface{target, wall}, materials)
 			if len(impacts) == 0 || impacts[0].ID != "wall" || impacts[0].Penetrated != tc.passes {
@@ -31,5 +32,14 @@ func TestMaterialThicknessAndRemainingDamage(t *testing.T) {
 	hits := Intersections(Point{Y: 1}, Point{Z: -1}, 100, []Surface{{ID: "rotated", Center: Point{Z: -5, Y: 1}, Half: Point{X: 2, Y: 1, Z: .1}, Yaw: math.Pi / 4}})
 	if len(hits) != 1 || math.Abs(hits[0].Exit-hits[0].Distance-.2/math.Cos(math.Pi/4)) > 1e-8 || hits[0].Normal.Length() < .99 {
 		t.Fatal(hits)
+	}
+}
+
+func TestInsideSurfaceImpactsKeepAUnitNormal(t *testing.T) {
+	for _, surface := range []Surface{{ID: "target", Radius: .4}, {ID: "box", Half: Point{X: 1, Y: 1, Z: 1}}} {
+		hits := Intersections(Point{}, Point{Z: -1}, 20, []Surface{surface})
+		if len(hits) != 1 || hits[0].Distance != 0 || hits[0].Normal.Length() < .99 {
+			t.Fatal("inside impact had no valid decal normal", hits)
+		}
 	}
 }

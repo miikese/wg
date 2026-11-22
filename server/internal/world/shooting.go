@@ -108,6 +108,9 @@ func (w *World) traceShot(z *zone, p *player, intent combat.Intent, state combat
 	pitch := intent.Pitch + math.Cos(seed*1.7)*spread
 	direction := combat.Point{X: -math.Sin(yaw) * math.Cos(pitch), Y: math.Sin(pitch), Z: -math.Cos(yaw) * math.Cos(pitch)}
 	event := combat.ShotEvent{Shooter: p.entity.ID, Weapon: state.Weapon, Sequence: state.Shots, Origin: origin, Direction: direction, Impacts: combat.Trace(origin, direction, weapon, z.shotSurfaces(p), z.cfg.Training.Rules.Materials)}
+	if p.entity.Health.Active {
+		p.entity.Health.ProtectedUntil = 0
+	}
 	hit, zone, damage, score, killed := "", "", 0, 0, false
 	for index := range event.Impacts {
 		impact := &event.Impacts[index]
@@ -117,6 +120,9 @@ func (w *World) traceShot(z *zone, p *player, intent combat.Intent, state combat
 		}
 		if impact.Victim != "" {
 			victim := z.players[impact.Victim]
+			if victim != nil && (victim.entity.Health.Dead || victim.entity.Health.ProtectedUntil > now.UnixMilli()) {
+				impact.Damage, damage = 0, 0
+			}
 			if victim != nil && victim.entity.Health.ProtectedUntil <= now.UnixMilli() {
 				amount := float64(impact.Damage)
 				if impact.Zone == "head" {
@@ -185,7 +191,7 @@ func (z *zone) breakWindow(id string) {
 
 func (w *World) deploy(z *zone, p *player, now time.Time) error {
 	r := z.cfg.Training.Rules
-	if r == nil || p.entity.Health.Dead {
+	if r == nil || p.entity.Health.Dead || p.entity.Health.Active {
 		return ErrInput
 	}
 	if lock, ok := w.deathLocks[p.entity.ID]; ok && now.Before(lock) {
@@ -220,6 +226,7 @@ func (w *World) advanceLife(z *zone, p *player, now time.Time) {
 		return
 	}
 	p.entity.Health.Dead = false
+	p.entity.Health.Active = false
 	p.respawnAt = time.Time{}
 	delete(w.deathLocks, p.entity.ID)
 	if z.cfg.Training != nil && z.cfg.Training.Rules != nil {

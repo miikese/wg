@@ -329,12 +329,15 @@ func _room(b: Dictionary) -> void:
 	rooms.append({"definition": b, "roof": roof})
 
 
-func update_player(position: Vector2, first: bool) -> void:
+func update_player(position: Vector2, first: bool, height: float = 0) -> void:
 	for room in rooms:
 		var b: Dictionary = room.definition
 		var local := (position - Vector2(b.position.x, b.position.z)).rotated(b.yaw)
 		room.roof.visible = (
-			first or absf(local.x) > b.footprint.x / 2 or absf(local.y) > b.footprint.z / 2
+			first
+			or height >= float(b.height)
+			or absf(local.x) > b.footprint.x / 2
+			or absf(local.y) > b.footprint.z / 2
 		)
 
 

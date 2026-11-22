@@ -26,7 +26,7 @@ const homes=new Map(),graphs=new Map();
 const controls=new BrowserControls($('touch-stick'),()=>{});
 let controlAt=0,shooter=null;
 function clearInputs(){keys.clear();controls.reset();shooter?.reset();jumpQueued=false;}
-function traversalHint(){const self=model?.entities.get(model.selfID);return model?.canMove()&&!model.mission&&!model.movement.traversal?.route_id&&!(model.movement.traversal_cooldown>0)&&!self?.pose&&model.flight.velocity===0?nearbyTraversal(model.zone,model.position,self?.yaw||0,model.flight.height):null;}
+function traversalHint(){const self=model?.entities.get(model.selfID);return renderer?.pitch>=-.2&&model?.canMove()&&!model.mission&&!model.movement.traversal?.route_id&&!(model.movement.traversal_cooldown>0)&&!self?.pose&&model.flight.velocity===0?nearbyTraversal(model.zone,model.position,self?.yaw||0,model.flight.height):null;}
 function queueJump(){if(model?.canMove()&&!transition&&!panelKind&&$('result').hidden&&!isTextInput(document.activeElement)){const target=traversalHint();if(target){const request=traversalRequest(target);send(request.type,{target_id:request.target_id});jumpQueued=false;}else if(!model.movement.traversal?.route_id)jumpQueued=true;}}
 
 function node(tag,text,cls) {const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
@@ -359,5 +359,5 @@ function settingsPanel(){
 }
 
 
-function gunsmithPanel(){if(!model||model.mission||model.zoneID.startsWith('house:')){notice('Practice gunsmith is available in town.');return;}const body=openPanel('gunsmith','Gunsmith / weapon inspection');gunsmithUI=mountGunsmith(body,{training:content.world.zones[0].training,profiles:content.hub.weapon_profiles,state:shooter?.state,presets:gunsmithPresets,send:request=>send('gunsmith',{gunsmith:request})});send('gunsmith',{gunsmith:{action:'list'}});}
+function gunsmithPanel(){if(!model||model.mission||model.zoneID.startsWith('house:')){notice('Practice gunsmith is available in town.');return;}const body=openPanel('gunsmith','Gunsmith / weapon inspection');gunsmithUI=mountGunsmith(body,{training:content.world.zones[0].training,profiles:content.hub.weapon_profiles,assets:content.hub.weapon_models,state:shooter?.state,presets:gunsmithPresets,send:request=>send('gunsmith',{gunsmith:request})});send('gunsmith',{gunsmith:{action:'list'}});}
 $('gunsmith-button').onclick=gunsmithPanel;

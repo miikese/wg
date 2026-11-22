@@ -130,7 +130,7 @@ export class WorldModel {
     if (!movable) this.pending = [];
     this.reconcile(state.position, state.last_seq, state.flight,state.movement);
   }
-  canMove() { return this.zoneID && (!this.mission || this.mission.lifecycle === 'running' && !this.mission.participants?.find(p => p.character_id === this.selfID)?.downed && !this.mission.objectives.every(o => o.state === 'complete')); }
+  canMove() { return this.zoneID && !this.entities.get(this.selfID)?.health?.dead && (!this.mission || this.mission.lifecycle === 'running' && !this.mission.participants?.find(p => p.character_id === this.selfID)?.downed && !this.mission.objectives.every(o => o.state === 'complete')); }
   input(move, jump=false,movement=null) {
     this.intent=direction(move.x,move.z);
     if (!this.canMove()) return null;

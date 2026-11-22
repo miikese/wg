@@ -47,7 +47,8 @@ func burst(position: Vector3, glass: bool = false) -> void:
 
 func shot(event: Dictionary) -> void:
 	burst(point(event.origin))
-	for impact in event.get("impacts", []):
+	var impacts: Array = event.impacts if event.get("impacts") is Array else []
+	for impact in impacts:
 		var position := point(impact.position)
 		var broken := false
 		for state in event.get("surfaces", []):

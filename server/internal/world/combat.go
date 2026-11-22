@@ -55,7 +55,7 @@ func (w *World) applyCombat(cmd command, now time.Time) result {
 		}
 		if p.entity.Movement.FireRecovery > 0 {
 			state := p.training.Status(now)
-			state.ReadyMS = int64(p.entity.Movement.FireRecovery * 1000)
+			state.ReadyMS = max(state.ReadyMS, int64(p.entity.Movement.FireRecovery*1000))
 			w.send(cmd.sub, protocol.ServerMessage{Version: protocol.Version, Type: "combat", Combat: &state})
 			return result{}
 		}

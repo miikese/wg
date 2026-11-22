@@ -30,6 +30,9 @@ func TestAuthoritativeDamageHeadshotDeathRespawnAndPrivateAmmo(t *testing.T) {
 	if err := commandAt(a, combat.Intent{Action: "fire"}, now); err != nil {
 		t.Fatal(err)
 	}
+	if commandAt(b, combat.Intent{Action: "deploy"}, now.Add(time.Millisecond)) == nil {
+		t.Fatal("redeploy healed an active combatant")
+	}
 	if pb.entity.Health.HP != 75 {
 		t.Fatal("body damage", pb.entity.Health)
 	}
@@ -52,6 +55,9 @@ func TestAuthoritativeDamageHeadshotDeathRespawnAndPrivateAmmo(t *testing.T) {
 	}
 	if err := commandAt(a, combat.Intent{Action: "fire"}, now.Add(2*time.Second)); err != nil {
 		t.Fatal(err)
+	}
+	if w.apply(command{ctx: context.Background(), kind: "input", sub: b, seq: 1, jump: true, move: protocol.Vector{X: 1}}, now.Add(2*time.Second)).err == nil {
+		t.Fatal("dead player moved or jumped")
 	}
 	if !pb.entity.Health.Dead {
 		t.Fatal("no death")
@@ -133,5 +139,33 @@ func TestGlassCracksBreakSnapshotAndWindowTraversal(t *testing.T) {
 	inside := transformed(*opening.InsideLanding, building.Position, building.Yaw)
 	if math.Hypot(p.entity.Position.X-inside.X, p.entity.Position.Z-inside.Z) > .01 || p.entity.Pose != nil {
 		t.Fatal("stuck at frame", p.entity)
+	}
+}
+
+func TestProtectionReportsZeroDamageAndAttackEndsImmunity(t *testing.T) {
+	w, now := testWorld(t)
+	a := joinTest(t, w, "protected_a", now)
+	b := joinTest(t, w, "protected_b", now)
+	z := w.zones[a.zone]
+	for _, s := range []*Subscription{a, b} {
+		if err := w.deploy(z, z.players[s.character], now); err != nil {
+			t.Fatal(err)
+		}
+		drain(s)
+	}
+	pa, pb := z.players[a.character], z.players[b.character]
+	pa.entity.Position = protocol.Vector{X: 30, Z: -24}
+	pb.entity.Position = protocol.Vector{X: 30, Z: -28}
+	if err := w.apply(command{ctx: context.Background(), kind: "combat", sub: a, combat: combat.Intent{Action: "fire"}}, now).err; err != nil {
+		t.Fatal(err)
+	}
+	if pa.entity.Health.ProtectedUntil != 0 || pb.entity.Health.HP != 100 || pa.training.Status(now).Damage != 0 {
+		t.Fatal("immunity/feedback", pa.entity.Health, pb.entity.Health, pa.training.Status(now))
+	}
+	if err := w.apply(command{ctx: context.Background(), kind: "combat", sub: b, combat: combat.Intent{Action: "fire", Yaw: math.Pi}}, now).err; err != nil {
+		t.Fatal(err)
+	}
+	if pb.entity.Health.ProtectedUntil != 0 || pa.entity.Health.HP != 75 {
+		t.Fatal("attacking retained immunity", pa.entity.Health, pb.entity.Health)
 	}
 }

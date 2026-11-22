@@ -13,9 +13,16 @@ type Point struct {
 	Z float64 `json:"z"`
 }
 
-func (p Point) Add(q Point) Point     { return Point{p.X + q.X, p.Y + q.Y, p.Z + q.Z} }
+// Add returns a translated point.
+func (p Point) Add(q Point) Point { return Point{p.X + q.X, p.Y + q.Y, p.Z + q.Z} }
+
+// Scale multiplies all coordinates by n.
 func (p Point) Scale(n float64) Point { return Point{p.X * n, p.Y * n, p.Z * n} }
-func (p Point) Length() float64       { return math.Sqrt(p.X*p.X + p.Y*p.Y + p.Z*p.Z) }
+
+// Length returns the Euclidean vector length.
+func (p Point) Length() float64 { return math.Sqrt(p.X*p.X + p.Y*p.Y + p.Z*p.Z) }
+
+// Unit returns a normalized direction, or zero for a zero vector.
 func (p Point) Unit() Point {
 	n := p.Length()
 	if n == 0 {
@@ -50,6 +57,7 @@ type Rules struct {
 	Materials         []Material `json:"materials"`
 }
 
+// Validate bounds authored arena, damage and material configuration.
 func (r *Rules) Validate() error {
 	if r == nil {
 		return nil
@@ -191,6 +199,9 @@ func Intersections(origin, direction Point, rangeLimit float64, surfaces []Surfa
 			}
 		}
 		s.Distance, s.Exit = max(0, entry), min(rangeLimit, exit)
+		if normal.Length() < .5 {
+			normal = d.Unit().Scale(-1)
+		}
 		normal.X, normal.Z = normal.X*c+normal.Z*sn, -normal.X*sn+normal.Z*c
 		s.Normal = normal
 		hits = append(hits, s)
@@ -204,7 +215,7 @@ func Trace(origin, direction Point, w Weapon, surfaces []Surface, materials []Ma
 	hits := Intersections(origin, direction, w.Range, surfaces)
 	power := w.Penetration
 	damage := float64(w.Damage)
-	var impacts []Impact
+	impacts := make([]Impact, 0)
 	for _, s := range hits {
 		if len(impacts) >= 16 || damage < 1 {
 			break
