@@ -80,7 +80,7 @@ func (z ZoneConfig) traversalVolumes() []traversalVolume {
 		}
 	}
 	for _, b := range z.Buildings {
-		volumes = append(volumes, traversalVolume{Collider{Shape: "box", Position: b.Position, Size: b.Footprint, Yaw: b.Yaw}, b.Height, b.Height + b.Roof.Thickness})
+		volumes = append(volumes, traversalVolume{Collider{ID: b.ID + ":roof", Material: "concrete", Shape: "box", Position: b.Position, Size: b.Footprint, Yaw: b.Yaw}, b.Height, b.Height + b.Roof.Thickness})
 		for _, side := range []string{"front", "back", "left", "right"} {
 			xs, ys := []float64{-wallLength(b, side) / 2, wallLength(b, side) / 2}, []float64{0, b.Height}
 			var openings []Opening
@@ -109,9 +109,12 @@ func (z ZoneConfig) traversalVolumes() []traversalVolume {
 					volumes = append(volumes, b.wallVolume(side, along, xs[i]-xs[i-1], ys[j-1], ys[j], b.WallThickness))
 				}
 			}
-			for _, o := range b.Windows {
-				if o.Side == side && !(o.Traversable && o.Open) {
-					volumes = append(volumes, b.wallVolume(side, o.Position.Along, o.Size.Width, o.Position.Y-o.Size.Height/2, o.Position.Y+o.Size.Height/2, .03))
+			for index, o := range b.Windows {
+				if o.Side == side && !o.Open {
+					glass := b.wallVolume(side, o.Position.Along, o.Size.Width, o.Position.Y-o.Size.Height/2, o.Position.Y+o.Size.Height/2, .03)
+					glass.collider.ID = fmt.Sprintf("%s:window:%d", b.ID, index)
+					glass.collider.Material = "glass"
+					volumes = append(volumes, glass)
 				}
 			}
 		}
@@ -137,7 +140,7 @@ func (b Building) wallVolume(side string, along, width, bottom, top, thickness f
 		}
 		size = protocol.Vector{X: thickness, Z: width}
 	}
-	return traversalVolume{Collider{Shape: "box", Position: transformed(p, b.Position, b.Yaw), Size: size, Yaw: b.Yaw}, bottom, top}
+	return traversalVolume{Collider{ID: fmt.Sprintf("%s:wall:%s:%g:%g", b.ID, side, along, bottom), Material: b.WallMaterial, Shape: "box", Position: transformed(p, b.Position, b.Yaw), Size: size, Yaw: b.Yaw}, bottom, top}
 }
 
 func (z ZoneConfig) clearVolume(p protocol.Vector, height, body float64, volumes []traversalVolume) bool {
@@ -241,6 +244,16 @@ func (z ZoneConfig) groundAt(p protocol.Vector, height float64) float64 {
 			}
 		}
 	}
+	for _, b := range z.Buildings {
+		if !b.Roof.Climbable {
+			continue
+		}
+		top := b.Height + b.Roof.Thickness
+		v := local(p, b.Position, b.Yaw)
+		if top <= height+collisionEpsilon && math.Abs(v.X) <= b.Footprint.X/2-radiusFor(z) && math.Abs(v.Z) <= b.Footprint.Z/2-radiusFor(z) {
+			ground = max(ground, top)
+		}
+	}
 	return ground
 }
 
@@ -307,7 +320,11 @@ func (z *zone) advanceTraversal(p *player) bool {
 	if s.Traversal.RouteID == "" {
 		return false
 	}
-	for _, r := range z.cfg.routes() {
+	routes := z.cfg.routes()
+	if s.Traversal.ClimbRoute != nil {
+		routes = append(routes, *s.Traversal.ClimbRoute)
+	}
+	for _, r := range routes {
 		if r.ID == s.Traversal.RouteID {
 			if s.Traversal.Returning || !z.cfg.safePath(r, s.Traversal, z.cfg.traversalVolumes()) {
 				s.Traversal.Returning = true

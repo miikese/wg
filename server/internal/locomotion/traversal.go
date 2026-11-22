@@ -16,11 +16,32 @@ type TraversalRoute struct {
 }
 
 // TraversalState is a copyable fixed-step action, included in owner/observer state.
+// Contact is a server-derived world hand contact point.
+type Contact struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	Z float64 `json:"z"`
+}
+
+// LedgeState describes a validated suspended body and its two hand contacts.
+type LedgeState struct {
+	ID         string  `json:"id"`
+	Position   Vector  `json:"position"`
+	Landing    Vector  `json:"landing"`
+	Right      Contact `json:"right"`
+	Left       Contact `json:"left"`
+	Height     float64 `json:"height"`
+	HangHeight float64 `json:"hang_height"`
+	Ground     float64 `json:"ground"`
+	Remaining  float64 `json:"remaining"`
+}
+
 type TraversalState struct {
-	Returning bool    `json:"returning"`
-	RouteID   string  `json:"route_id"`
-	Elapsed   float64 `json:"elapsed"`
-	From      Vector  `json:"from"`
+	ClimbRoute *TraversalRoute `json:"climb_route,omitempty"`
+	Returning  bool            `json:"returning"`
+	RouteID    string          `json:"route_id"`
+	Elapsed    float64         `json:"elapsed"`
+	From       Vector          `json:"from"`
 }
 
 func smooth(t float64) float64 { return max(0, min(1, t)) }
@@ -40,5 +61,9 @@ func (r TraversalRoute) Sample(s TraversalState) (Vector, float64) {
 }
 
 func (r TraversalRoute) Valid() bool {
-	return len(r.ID) > 0 && len(r.ID) <= 128 && (r.Kind == "vault" || r.Kind == "mantle") && finiteVector(r.Start) && finiteVector(r.End) && math.Hypot(r.End.X-r.Start.X, r.End.Z-r.Start.Z) >= .5 && math.Hypot(r.End.X-r.Start.X, r.End.Z-r.Start.Z) <= 4 && finiteVector(Vector{X: r.Peak, Z: r.Duration}) && finiteVector(Vector{X: r.StartHeight, Z: r.EndHeight}) && r.StartHeight >= 0 && r.EndHeight >= 0 && r.Peak >= max(r.StartHeight, r.EndHeight) && r.Peak <= 2 && r.Duration >= .6 && r.Duration <= 2
+	limit := 2.0
+	if r.Kind == "climb" {
+		limit = 8
+	}
+	return len(r.ID) > 0 && len(r.ID) <= 128 && (r.Kind == "vault" || r.Kind == "mantle" || r.Kind == "climb") && finiteVector(r.Start) && finiteVector(r.End) && math.Hypot(r.End.X-r.Start.X, r.End.Z-r.Start.Z) >= .5 && math.Hypot(r.End.X-r.Start.X, r.End.Z-r.Start.Z) <= 4 && finiteVector(Vector{X: r.Peak, Z: r.Duration}) && finiteVector(Vector{X: r.StartHeight, Z: r.EndHeight}) && r.StartHeight >= 0 && r.EndHeight >= 0 && r.Peak >= max(r.StartHeight, r.EndHeight) && r.Peak <= limit && r.Duration >= .6 && r.Duration <= 2
 }

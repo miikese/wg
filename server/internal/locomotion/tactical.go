@@ -16,7 +16,9 @@ type Vector struct {
 type Intent struct {
 	Stance string  `json:"stance"`
 	Aim    bool    `json:"aim,omitempty"`
+	Fire   bool    `json:"fire,omitempty"`
 	Dodge  *Vector `json:"dodge,omitempty"`
+	Grab   bool    `json:"grab,omitempty"`
 }
 
 // Valid rejects unknown stances and invalid dodge directions.
@@ -55,6 +57,7 @@ func MergeIntent(previous, latest *Intent) *Intent {
 
 // TacticalConfig is authored content. Speeds are relative to the zone's legacy speed.
 type TacticalConfig struct {
+	SprintToFire  float64 `json:"sprint_to_fire,omitempty"`
 	Run           float64 `json:"run"`
 	Walk          float64 `json:"walk"`
 	Sprint        float64 `json:"sprint"`
@@ -84,6 +87,9 @@ func (c *TacticalConfig) Validate() error {
 	if c == nil {
 		return nil // Existing zones/callers retain their legacy movement contract.
 	}
+	if math.IsNaN(c.SprintToFire) || c.SprintToFire < 0 || c.SprintToFire > .8 {
+		return fmt.Errorf("invalid sprint to fire duration")
+	}
 	for _, v := range []float64{c.Run, c.Walk, c.Sprint, c.Tactical, c.Crouch, c.Aim, c.Acceleration, c.Braking, c.AirControl, c.DodgeSpeed, c.DodgeDuration, c.DodgeCooldown, c.DodgeCost, c.SlideSpeed, c.SlideDuration, c.SlideFriction, c.SlideCooldown, c.SlideCost, c.Stamina, c.Recovery, c.SprintDrain, c.TacticalDrain} {
 		if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 || v > 200 {
 			return fmt.Errorf("invalid tactical movement value")
@@ -97,6 +103,8 @@ func (c *TacticalConfig) Validate() error {
 
 // State is server-owned, copyable and sufficient for prediction/reconciliation.
 type State struct {
+	Ledge             LedgeState     `json:"ledge"`
+	FireRecovery      float64        `json:"fire_recovery,omitempty"`
 	Traversal         TraversalState `json:"traversal"`
 	TraversalCooldown float64        `json:"traversal_cooldown"`
 	Mode              string         `json:"mode"`
@@ -151,6 +159,10 @@ func (c *TacticalConfig) Advance(s State, move Vector, request *Intent, speed, d
 	}
 	if s.Mode == "" {
 		s = NewState(c)
+	}
+	s.FireRecovery = max(0, s.FireRecovery-dt)
+	if request != nil && request.Fire && (s.Mode == "sprint" || s.Mode == "tactical") {
+		s.FireRecovery = max(s.FireRecovery, c.SprintToFire)
 	}
 	s.DodgeCooldown = max(0, s.DodgeCooldown-dt)
 	s.SlideCooldown = max(0, s.SlideCooldown-dt)
@@ -207,7 +219,7 @@ func (c *TacticalConfig) Advance(s State, move Vector, request *Intent, speed, d
 				scale = c.Crouch
 			case "sprint", "tactical":
 				scale = c.Run
-				if !s.Exhausted && s.Stamina > 0 && grounded && !intent.Aim && math.Hypot(move.X, move.Z) > .1 {
+				if !s.Exhausted && s.Stamina > 0 && grounded && !intent.Aim && !intent.Fire && s.FireRecovery == 0 && math.Hypot(move.X, move.Z) > .1 {
 					scale = c.Sprint
 					if intent.Stance == "tactical" {
 						scale = c.Tactical

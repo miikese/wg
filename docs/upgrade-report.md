@@ -276,3 +276,27 @@ of 30,720 MiB**, leaving 3,123 MiB hard-limit headroom; filesystem free space
 with two days of grace. This restores working room, not a permanent resolution
 of all user-owned disk usage. No source, game assets, user/database data, Git
 history, exports or uncommitted work was discarded.
+
+## Resumed shooter and climbing work — 2026-11-22
+
+Resumed the existing uncommitted climbing/weapon-pose work on main. The initial
+focused build failed because ballistics referenced undeclared destruction and
+respawn fields. Those fields and authoritative shot/life-cycle paths are now
+connected. Native actual main-scene movement catches the authored raised crate,
+places both palms on the server's hand contacts (measured right contact error 0),
+climbs on a second jump input and lands at 2.2 m. Go validates reach, facing,
+clearance, fixed-step stamina/time and the complete climb landing path.
+
+Go tests exercise real oriented 3D intersections, material thickness/power/damage
+attenuation, concrete/unknown-material blocking, live-fire head/body damage,
+private ammo, death/respawn, invalid-angle rejection, glass cracks/break/snapshot
+retention and a safe broken-window vault. The first proposed cafe back-window
+landing was rejected because it hit a counter; the right-side window instead
+uses a clear landing. The original open back-window traversal is preserved.
+
+Focused combat/world/locomotion/protocol suites, the updated shared-jump realtime
+integration, and focused Go vet pass. Native import, tactical/jump/multitouch and
+licensed operator rendering pass. The browser climbing smoke initially failed
+its sprint-to-fire feedback assertion; it is recorded as a failure until fixed
+and rerun. Client ballistics rendering and connected two-player acceptance remain
+in progress at this milestone. Warden is retained; no asset is redownloaded.

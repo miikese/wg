@@ -22,11 +22,11 @@ func TestJumpAuthorityPublicationAndHeldIntent(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if p.entity.Flight.Height != 0 || p.entity.Flight.Velocity != 6 {
+	if p.entity.Flight.Height != 0 || p.entity.Flight.Velocity != w.zones[a.zone].cfg.Jump.Speed {
 		t.Fatal("input spam advanced simulation", p.entity.Flight)
 	}
 	w.step(now.Add(TickInterval))
-	if math.Abs(p.entity.Flight.Height-0.275) > 1e-9 || p.entity.Position != (protocol.Vector{}) {
+	if math.Abs(p.entity.Flight.Height-(w.zones[a.zone].cfg.Jump.Speed*TickInterval.Seconds()-.5*w.zones[a.zone].cfg.Jump.Gravity*TickInterval.Seconds()*TickInterval.Seconds())) > 1e-9 || p.entity.Position != (protocol.Vector{}) {
 		t.Fatal("wrong stationary takeoff", p.entity)
 	}
 	// Remember both queued immutable entities and owner feedback.
@@ -71,7 +71,7 @@ func TestJumpAuthorityPublicationAndHeldIntent(t *testing.T) {
 	if err := input(102, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := input(103, true); err != nil || p.entity.Flight.Velocity != 6 {
+	if err := input(103, true); err != nil || p.entity.Flight.Velocity != w.zones[a.zone].cfg.Jump.Speed {
 		t.Fatal("released jump could not take off again", err)
 	}
 }
@@ -90,7 +90,7 @@ func TestJumpReleasesSeatAndTransferResetsFlight(t *testing.T) {
 	if r := w.apply(command{ctx: context.Background(), kind: "input", sub: s, seq: 1, jump: true}, now); r.err != nil {
 		t.Fatal(r.err)
 	}
-	if p.entity.Pose != nil || z.occupants[id] != "" || p.entity.Flight.Velocity != 6 {
+	if p.entity.Pose != nil || z.occupants[id] != "" || p.entity.Flight.Velocity != z.cfg.Jump.Speed {
 		t.Fatal("jump did not release occupied seat")
 	}
 	if r := w.apply(command{ctx: context.Background(), kind: "furniture_interact", sub: s, targetID: id}, now); !errors.Is(r.err, ErrInput) {

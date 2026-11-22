@@ -24,6 +24,7 @@ type Bounds struct {
 
 // ZoneConfig defines a zone entirely through content.
 type ZoneConfig struct {
+	Climbing          *ClimbingConfig            `json:"climbing,omitempty"`
 	Movement          *locomotion.TacticalConfig `json:"movement,omitempty"`
 	Training          *combat.Config             `json:"training,omitempty"`
 	Jump              locomotion.JumpConfig      `json:"jump,omitempty"`
@@ -88,6 +89,9 @@ func (c Content) Validate() error {
 	}
 	seen := make(map[string]bool)
 	for _, z := range c.Zones {
+		if err := z.Climbing.validate(); err != nil {
+			return err
+		}
 		if err := z.Training.Validate(); err != nil {
 			return fmt.Errorf("zone %q: %w", z.ID, err)
 		}
@@ -117,6 +121,9 @@ func (c Content) Validate() error {
 			}
 		}
 		seen[z.ID] = true
+		if err := z.validateClimbable(); err != nil {
+			return err
+		}
 		if err := z.validateCollision(); err != nil {
 			return err
 		}

@@ -29,7 +29,20 @@ func (v Vector) ValidDirection() bool {
 }
 
 // ClientMessage accepts only inputs; identity and positions are never supplied.
+// AimAngles carries bounded camera intent, never an origin or hit declaration.
+type AimAngles struct {
+	Yaw   float64 `json:"yaw"`
+	Pitch float64 `json:"pitch"`
+}
+
+// Valid bounds finite camera angle intent.
+func (a AimAngles) Valid() bool {
+	return !math.IsNaN(a.Yaw) && !math.IsInf(a.Yaw, 0) && !math.IsNaN(a.Pitch) && !math.IsInf(a.Pitch, 0) && math.Abs(a.Yaw) <= math.Pi*2 && math.Abs(a.Pitch) <= math.Pi/2
+}
+
+// ClientMessage accepts player intent, never positions or hit results.
 type ClientMessage struct {
+	View        *AimAngles         `json:"view,omitempty"`
 	Movement    *locomotion.Intent `json:"movement,omitempty"`
 	Gunsmith    json.RawMessage    `json:"gunsmith,omitempty"`
 	Combat      *combat.Intent     `json:"combat,omitempty"`
@@ -94,7 +107,7 @@ func DecodeClient(data []byte) (ClientMessage, error) {
 			if bytes.Equal(value, []byte("null")) {
 				return m, errors.New("null combat field")
 			}
-			if key != "action" && !(m.Combat.Action == "fire" && (key == "yaw" || key == "pitch")) && !(m.Combat.Action == "switch" && key == "weapon") {
+			if key != "action" && !(m.Combat.Action == "fire" && (key == "yaw" || key == "pitch")) && !(m.Combat.Action == "switch" && key == "weapon") && !(m.Combat.Action == "mode" && key == "fire_mode") {
 				return m, errors.New("unexpected combat field")
 			}
 		}
@@ -110,6 +123,13 @@ func DecodeClient(data []byte) (ClientMessage, error) {
 		}
 	case "input":
 		expected = 4
+		if raw, ok := fields["view"]; ok {
+			expected++
+			var keys map[string]json.RawMessage
+			if json.Unmarshal(raw, &keys) != nil || len(keys) != 2 || keys["yaw"] == nil || keys["pitch"] == nil || m.View == nil || !m.View.Valid() {
+				return m, errors.New("invalid view intent")
+			}
+		}
 		if _, ok := fields["jump"]; ok {
 			expected++
 			if m.Jump == nil {
@@ -255,6 +275,9 @@ type Pose struct {
 
 // Entity contains server-derived identity, ground position, flight, facing, pose, and appearance.
 type Entity struct {
+	Health            combat.Health     `json:"health"`
+	Kind              string            `json:"kind,omitempty"`
+	Aim               AimAngles         `json:"aim"`
 	Movement          locomotion.State  `json:"movement"`
 	Flight            locomotion.Flight `json:"flight"`
 	encoding          *entityEncoding
@@ -270,6 +293,9 @@ type Entity struct {
 
 // entityEncoding is immutable so queued frames can safely share it across writers.
 type entityEncoding struct {
+	Health            combat.Health
+	Kind              string
+	Aim               AimAngles
 	Equipment         *combat.Loadout
 	Movement          locomotion.State
 	Flight            locomotion.Flight
@@ -285,7 +311,7 @@ type entityEncoding struct {
 }
 
 func (e Entity) encodingMatches() bool {
-	return e.encoding != nil && e.encoding.ID == e.ID && e.encoding.Name == e.Name && e.encoding.Position == e.Position && e.encoding.Flight == e.Flight && e.encoding.Movement == e.Movement && e.encoding.Yaw == e.Yaw && SameEquipment(e.encoding.Equipment, e.Equipment) && samePose(e.encoding.Pose, e.Pose) && e.encoding.AppearanceVersion == e.AppearanceVersion && (e.Appearance == nil || e.encoding.Appearance != nil && *e.encoding.Appearance == *e.Appearance)
+	return e.encoding != nil && e.encoding.ID == e.ID && e.encoding.Name == e.Name && e.encoding.Position == e.Position && e.encoding.Flight == e.Flight && e.encoding.Movement == e.Movement && e.encoding.Yaw == e.Yaw && e.encoding.Aim == e.Aim && e.encoding.Health == e.Health && e.encoding.Kind == e.Kind && SameEquipment(e.encoding.Equipment, e.Equipment) && samePose(e.encoding.Pose, e.Pose) && e.encoding.AppearanceVersion == e.AppearanceVersion && (e.Appearance == nil || e.encoding.Appearance != nil && *e.encoding.Appearance == *e.Appearance)
 }
 
 // SameEquipment compares immutable public catalog selections for snapshots and caches.
@@ -325,7 +351,7 @@ func (e Entity) WithCachedJSON() Entity {
 		value := *e.Equipment
 		equipment = &value
 	}
-	e.encoding = &entityEncoding{Equipment: equipment, Movement: e.Movement, Flight: e.Flight, ID: e.ID, Name: e.Name, Position: e.Position, Yaw: e.Yaw, Pose: pose, AppearanceVersion: e.AppearanceVersion, Appearance: appearance, data: raw, withoutAppearance: withoutAppearance}
+	e.encoding = &entityEncoding{Health: e.Health, Kind: e.Kind, Aim: e.Aim, Equipment: equipment, Movement: e.Movement, Flight: e.Flight, ID: e.ID, Name: e.Name, Position: e.Position, Yaw: e.Yaw, Pose: pose, AppearanceVersion: e.AppearanceVersion, Appearance: appearance, data: raw, withoutAppearance: withoutAppearance}
 	return e
 }
 
@@ -375,32 +401,34 @@ type HouseState struct {
 
 // ServerMessage carries initial snapshots, tick deltas, clock updates, and errors.
 type ServerMessage struct {
-	Gunsmith     json.RawMessage    `json:"gunsmith,omitempty"`
-	SelfMovement *locomotion.State  `json:"self_movement,omitempty"`
-	Combat       *combat.State      `json:"combat,omitempty"`
-	SelfFlight   *locomotion.Flight `json:"self_flight,omitempty"`
-	Social       json.RawMessage    `json:"social,omitempty"`
-	Chat         json.RawMessage    `json:"chat,omitempty"`
-	Mission      json.RawMessage    `json:"mission,omitempty"`
-	House        *HouseState        `json:"house,omitempty"`
-	TargetID     string             `json:"target_id,omitempty"`
-	Version      int                `json:"version"`
-	Type         string             `json:"type"`
-	ZoneID       string             `json:"zone_id,omitempty"`
-	SnapshotHz   int                `json:"snapshot_hz,omitempty"`
-	SelfID       string             `json:"self_id,omitempty"`
-	SelfPosition *Vector            `json:"self_position,omitempty"`
-	Tick         uint64             `json:"tick"`
-	LastSeq      uint64             `json:"last_seq"`
-	Entities     []Entity           `json:"entities,omitempty"`
-	Added        []Entity           `json:"added,omitempty"`
-	Updated      []Entity           `json:"updated,omitempty"`
-	Removed      []string           `json:"removed,omitempty"`
-	Time         *WorldTime         `json:"time,omitempty"`
-	Event        string             `json:"event,omitempty"`
-	Error        *Error             `json:"error,omitempty"`
-	Action       string             `json:"action,omitempty"`
-	Wardrobe     json.RawMessage    `json:"wardrobe,omitempty"`
+	Shot         *combat.ShotEvent    `json:"shot,omitempty"`
+	Surfaces     []combat.Destruction `json:"surfaces,omitempty"`
+	Gunsmith     json.RawMessage      `json:"gunsmith,omitempty"`
+	SelfMovement *locomotion.State    `json:"self_movement,omitempty"`
+	Combat       *combat.State        `json:"combat,omitempty"`
+	SelfFlight   *locomotion.Flight   `json:"self_flight,omitempty"`
+	Social       json.RawMessage      `json:"social,omitempty"`
+	Chat         json.RawMessage      `json:"chat,omitempty"`
+	Mission      json.RawMessage      `json:"mission,omitempty"`
+	House        *HouseState          `json:"house,omitempty"`
+	TargetID     string               `json:"target_id,omitempty"`
+	Version      int                  `json:"version"`
+	Type         string               `json:"type"`
+	ZoneID       string               `json:"zone_id,omitempty"`
+	SnapshotHz   int                  `json:"snapshot_hz,omitempty"`
+	SelfID       string               `json:"self_id,omitempty"`
+	SelfPosition *Vector              `json:"self_position,omitempty"`
+	Tick         uint64               `json:"tick"`
+	LastSeq      uint64               `json:"last_seq"`
+	Entities     []Entity             `json:"entities,omitempty"`
+	Added        []Entity             `json:"added,omitempty"`
+	Updated      []Entity             `json:"updated,omitempty"`
+	Removed      []string             `json:"removed,omitempty"`
+	Time         *WorldTime           `json:"time,omitempty"`
+	Event        string               `json:"event,omitempty"`
+	Error        *Error               `json:"error,omitempty"`
+	Action       string               `json:"action,omitempty"`
+	Wardrobe     json.RawMessage      `json:"wardrobe,omitempty"`
 }
 
 // MarshalJSON assembles frames from immutable entity JSON without reencoding each

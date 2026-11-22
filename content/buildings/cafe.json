@@ -104,12 +104,24 @@
       "size": {
         "width": 2.4,
         "height": 1.4
+      },
+      "traversable": true,
+      "open": false,
+      "sill_height": 0.95,
+      "outside_landing": {
+        "x": 4.2,
+        "z": 0
+      },
+      "inside_landing": {
+        "x": 2.85,
+        "z": 0
       }
     }
   ],
   "roof": {
     "color": "34465d",
-    "thickness": 0.22
+    "thickness": 0.22,
+    "climbable": true
   },
   "interior_id": "cafe"
 }

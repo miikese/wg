@@ -15,18 +15,20 @@ const collisionEpsilon = 1e-8
 // Collider is both authoritative geometry and the browser's solid-object source.
 // Sizes are full horizontal dimensions; yaw follows Three.js rotation about Y.
 type Collider struct {
-	Mantle   *MantleTarget   `json:"mantle,omitempty"`
-	Source   string          `json:"source,omitempty"`
-	ID       string          `json:"id"`
-	Kind     string          `json:"kind"`
-	Shape    string          `json:"shape"`
-	Position protocol.Vector `json:"position"`
-	Size     protocol.Vector `json:"size,omitempty"`
-	Radius   float64         `json:"radius,omitempty"`
-	Yaw      float64         `json:"yaw,omitempty"`
-	Height   float64         `json:"height"`
-	Color    string          `json:"color"`
-	Gap      *DoorGap        `json:"gap,omitempty"`
+	Material  string          `json:"material,omitempty"`
+	Climbable bool            `json:"climbable,omitempty"`
+	Mantle    *MantleTarget   `json:"mantle,omitempty"`
+	Source    string          `json:"source,omitempty"`
+	ID        string          `json:"id"`
+	Kind      string          `json:"kind"`
+	Shape     string          `json:"shape"`
+	Position  protocol.Vector `json:"position"`
+	Size      protocol.Vector `json:"size,omitempty"`
+	Radius    float64         `json:"radius,omitempty"`
+	Yaw       float64         `json:"yaw,omitempty"`
+	Height    float64         `json:"height"`
+	Color     string          `json:"color"`
+	Gap       *DoorGap        `json:"gap,omitempty"`
 }
 
 // DoorGap cuts a rectangular recess from an edge of a building footprint.

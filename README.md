@@ -429,3 +429,10 @@ For an existing external development database, run `go run ./server/cmd/migrate`
 before restarting the rebuilt gateway. The embedded-dependency development mode
 applies pending migrations automatically. Existing exported executables/APKs
 predate this continuation and need a fresh export.
+
+Airborne ledge grips and shooter continuation are documented in
+[`docs/upgrade-report.md`](docs/upgrade-report.md). Hold Space while jumping toward
+an authored climbable object; press Space again while hanging to climb, or crouch
+to drop. The server validates the grip and landing, and shared content supplies
+weapon power, material penetration and the opt-in live-fire arena. Existing town,
+wardrobe, missions and saved gunsmith builds remain available.

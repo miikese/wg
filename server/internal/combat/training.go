@@ -10,15 +10,20 @@ import (
 
 // Weapon defines distinct handling characteristics in world content.
 type Weapon struct {
-	ID         string  `json:"id"`
-	Name       string  `json:"name"`
-	Class      string  `json:"class"`
-	Magazine   int     `json:"magazine"`
-	IntervalMS int     `json:"interval_ms"`
-	ReloadMS   int     `json:"reload_ms"`
-	Damage     int     `json:"damage"`
-	Range      float64 `json:"range"`
-	Recoil     float64 `json:"recoil"`
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Class       string   `json:"class"`
+	Penetration float64  `json:"penetration,omitempty"`
+	Spread      float64  `json:"spread,omitempty"`
+	MoveSpread  float64  `json:"move_spread,omitempty"`
+	AirSpread   float64  `json:"air_spread,omitempty"`
+	FireModes   []string `json:"fire_modes,omitempty"`
+	Magazine    int      `json:"magazine"`
+	IntervalMS  int      `json:"interval_ms"`
+	ReloadMS    int      `json:"reload_ms"`
+	Damage      int      `json:"damage"`
+	Range       float64  `json:"range"`
+	Recoil      float64  `json:"recoil"`
 }
 
 // Target is an authored practice silhouette; clients never supply hits.
@@ -35,6 +40,7 @@ type Config struct {
 	Weapons     []Weapon     `json:"weapons"`
 	Targets     []Target     `json:"targets"`
 	Attachments []Attachment `json:"attachments,omitempty"`
+	Rules       *Rules       `json:"rules,omitempty"`
 }
 
 // Validate bounds content cost and rejects unsafe handling or target values.
@@ -42,7 +48,10 @@ func (c *Config) Validate() error {
 	if c == nil {
 		return nil
 	}
-	if len(c.Weapons) < 1 || len(c.Weapons) > 8 || len(c.Targets) < 1 || len(c.Targets) > 32 {
+	if err := c.Rules.Validate(); err != nil {
+		return err
+	}
+	if len(c.Weapons) < 1 || len(c.Weapons) > 32 || len(c.Targets) < 1 || len(c.Targets) > 32 {
 		return errors.New("invalid practice range size")
 	}
 	if len(c.Attachments) > 32 {
@@ -64,6 +73,14 @@ func (c *Config) Validate() error {
 	for _, w := range c.Weapons {
 		if w.ID == "" || seen[w.ID] || w.Magazine < 1 || w.Magazine > 100 || w.IntervalMS < 80 || w.IntervalMS > 3000 || w.ReloadMS < 300 || w.ReloadMS > 10000 || w.Damage < 1 || w.Damage > 100 || !finite(w.Range, w.Recoil) || w.Range <= 0 || w.Range > 200 || w.Recoil < 0 || w.Recoil > 10 {
 			return fmt.Errorf("invalid weapon %q", w.ID)
+		}
+		if !finite(w.Penetration, w.Spread, w.MoveSpread, w.AirSpread) || w.Penetration < 0 || w.Penetration > 10 || w.Spread < 0 || w.MoveSpread < 0 || w.AirSpread < 0 || w.Spread+w.MoveSpread+w.AirSpread > .15 {
+			return errors.New("invalid weapon ballistics")
+		}
+		for _, mode := range w.FireModes {
+			if mode != "semi" && mode != "auto" {
+				return errors.New("unsupported fire mode")
+			}
 		}
 		seen[w.ID] = true
 	}
@@ -88,23 +105,35 @@ func finite(values ...float64) bool {
 
 // Intent contains actions and view angles, never damage, ammunition or position.
 type Intent struct {
-	Action  string   `json:"action"`
-	Weapon  string   `json:"weapon,omitempty"`
-	Yaw     float64  `json:"yaw,omitempty"`
-	Pitch   float64  `json:"pitch,omitempty"`
-	Loadout *Loadout `json:"loadout,omitempty"`
+	FireMode string   `json:"fire_mode,omitempty"`
+	Action   string   `json:"action"`
+	Weapon   string   `json:"weapon,omitempty"`
+	Yaw      float64  `json:"yaw,omitempty"`
+	Pitch    float64  `json:"pitch,omitempty"`
+	Loadout  *Loadout `json:"loadout,omitempty"`
 }
 
 // Valid accepts only finite view angles and supported action fields.
 func (i Intent) Valid() bool {
 	if i.Action == "configure" {
-		return i.Loadout != nil && i.Weapon == "" && i.Yaw == 0 && i.Pitch == 0
+		return i.Loadout != nil && i.FireMode == "" && i.Weapon == "" && i.Yaw == 0 && i.Pitch == 0
 	}
-	return i.Loadout == nil && finite(i.Yaw, i.Pitch) && math.Abs(i.Yaw) <= math.Pi*2 && math.Abs(i.Pitch) <= math.Pi/2 && ((i.Action == "fire" && i.Weapon == "") || (i.Action == "reload" && i.Weapon == "" && i.Yaw == 0 && i.Pitch == 0) || (i.Action == "switch" && i.Weapon != "" && i.Yaw == 0 && i.Pitch == 0))
+	if i.Action == "mode" {
+		return i.FireMode != "" && i.Weapon == "" && i.Loadout == nil && i.Yaw == 0 && i.Pitch == 0
+	}
+	if i.Action == "deploy" || i.Action == "leave" || i.Action == "release" {
+		return i.FireMode == "" && i.Weapon == "" && i.Loadout == nil && i.Yaw == 0 && i.Pitch == 0
+	}
+	return i.FireMode == "" && i.Loadout == nil && finite(i.Yaw, i.Pitch) && math.Abs(i.Yaw) <= math.Pi*2 && math.Abs(i.Pitch) <= math.Pi/2 && ((i.Action == "fire" && i.Weapon == "") || (i.Action == "reload" && i.Weapon == "" && i.Yaw == 0 && i.Pitch == 0) || (i.Action == "switch" && i.Weapon != "" && i.Yaw == 0 && i.Pitch == 0))
 }
 
 // State is private, ephemeral range state. Shots and score are server-assigned.
 type State struct {
+	FireMode      string  `json:"fire_mode"`
+	Kills         int     `json:"kills"`
+	HitZone       string  `json:"hit_zone,omitempty"`
+	Damage        int     `json:"damage,omitempty"`
+	ReadyMS       int64   `json:"ready_ms,omitempty"`
 	Weapon        string  `json:"weapon"`
 	Loadout       Loadout `json:"loadout"`
 	Magnification float64 `json:"magnification"`
@@ -119,6 +148,7 @@ type State struct {
 
 // Session owns ammunition, score and cooldowns for one connected operator.
 type Session struct {
+	triggerHeld bool
 	state       State
 	ammo        map[string]int
 	lastShot    time.Time
@@ -136,6 +166,10 @@ func New(c *Config) *Session {
 	s.state.Ammo = c.Weapons[0].Magazine
 	s.state.Loadout = Loadout{Weapon: s.state.Weapon}
 	s.handling(c)
+	s.state.FireMode = "auto"
+	if len(c.Weapons[0].FireModes) > 0 {
+		s.state.FireMode = c.Weapons[0].FireModes[0]
+	}
 	return s
 }
 
@@ -148,11 +182,26 @@ func (s *Session) Apply(c *Config, i Intent, x, y, z float64, now time.Time, cle
 	if err != nil {
 		return State{}, err
 	}
+	if i.Action == "release" {
+		s.triggerHeld = false
+		return s.Status(now), nil
+	}
+	if i.Action == "mode" {
+		for _, mode := range weapon.FireModes {
+			if mode == i.FireMode {
+				s.state.FireMode = mode
+				s.triggerHeld = false
+				return s.Status(now), nil
+			}
+		}
+		return State{}, errors.New("unsupported fire mode")
+	}
 	if !s.reloadUntil.IsZero() && !now.Before(s.reloadUntil) {
 		s.ammo[weapon.ID] = weapon.Magazine
 		s.reloadUntil = time.Time{}
 	}
 	s.state.Hit = ""
+	s.state.HitZone, s.state.Damage = "", 0
 	s.state.ReloadMS = max(0, s.reloadUntil.Sub(now).Milliseconds())
 	s.state.Ammo = s.ammo[weapon.ID]
 	if i.Action == "configure" {
@@ -161,6 +210,12 @@ func (s *Session) Apply(c *Config, i Intent, x, y, z float64, now time.Time, cle
 		}
 		if _, _, err := c.Resolve(*i.Loadout); err != nil {
 			return State{}, err
+		}
+		s.triggerHeld = false
+		s.state.FireMode = "auto"
+		selected, _, _ := c.Resolve(*i.Loadout)
+		if len(selected.FireModes) > 0 {
+			s.state.FireMode = selected.FireModes[0]
 		}
 		s.state.Loadout = *i.Loadout
 		s.state.Weapon = i.Loadout.Weapon
@@ -175,6 +230,11 @@ func (s *Session) Apply(c *Config, i Intent, x, y, z float64, now time.Time, cle
 		}
 		for _, w := range c.Weapons {
 			if w.ID == i.Weapon {
+				s.triggerHeld = false
+				s.state.FireMode = "auto"
+				if len(w.FireModes) > 0 {
+					s.state.FireMode = w.FireModes[0]
+				}
 				s.state.Weapon = w.ID
 				s.state.Loadout = Loadout{Weapon: w.ID}
 				s.handling(c)
@@ -186,15 +246,25 @@ func (s *Session) Apply(c *Config, i Intent, x, y, z float64, now time.Time, cle
 		return State{}, errors.New("unknown weapon")
 	}
 	if i.Action == "reload" {
+		if now.Before(s.switchUntil) {
+			return s.state, nil
+		}
 		if s.state.Ammo < weapon.Magazine && s.reloadUntil.IsZero() {
 			s.reloadUntil = now.Add(time.Duration(weapon.ReloadMS) * time.Millisecond)
 			s.state.ReloadMS = int64(weapon.ReloadMS)
 		}
 		return s.state, nil
 	}
+	if i.Action != "fire" {
+		return State{}, errors.New("unsupported session action")
+	}
 	if now.Before(s.reloadUntil) || now.Before(s.switchUntil) || now.Sub(s.lastShot) < time.Duration(weapon.IntervalMS)*time.Millisecond || s.state.Ammo == 0 {
 		return s.state, nil
 	}
+	if s.state.FireMode == "semi" && s.triggerHeld {
+		return s.state, nil
+	}
+	s.triggerHeld = true
 	s.lastShot = now
 	s.ammo[weapon.ID]--
 	s.state.Ammo--
@@ -227,4 +297,23 @@ func (s *Session) handling(c *Config) {
 		s.state.Recoil = w.Recoil
 		s.state.Range = w.Range
 	}
+}
+
+// Status returns private ammo and remaining reload time without firing.
+func (s *Session) Status(now time.Time) State {
+	state := s.state
+	state.ReloadMS = max(0, s.reloadUntil.Sub(now).Milliseconds())
+	return state
+}
+
+// Confirm records server-resolved impacts after 3D world tracing.
+func (s *Session) Confirm(hit, zone string, damage, score int, killed bool) State {
+	s.state.Hit = hit
+	s.state.HitZone = zone
+	s.state.Damage = damage
+	s.state.Score += score
+	if killed {
+		s.state.Kills++
+	}
+	return s.state
 }

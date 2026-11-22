@@ -51,6 +51,7 @@ type Subscription struct {
 func (s *Subscription) Messages() <-chan protocol.ServerMessage { return s.messages }
 
 type player struct {
+	respawnAt   time.Time
 	movement    *locomotion.Intent
 	training    *combat.Session
 	jumpHeld    bool
@@ -64,6 +65,7 @@ type player struct {
 	nextVisible map[string]protocol.Entity
 }
 type zone struct {
+	surfaces    map[string]combat.Destruction
 	seatTargets map[string]seatTarget
 	occupants   map[string]string
 	cfg         ZoneConfig
@@ -77,6 +79,7 @@ type result struct {
 	err      error
 }
 type command struct {
+	aim               *protocol.AimAngles
 	movement          *locomotion.Intent
 	combat            combat.Intent
 	jump              bool
@@ -95,6 +98,7 @@ type command struct {
 
 // World serializes membership, movement, and interest in a single simulation goroutine.
 type World struct {
+	deathLocks          map[string]time.Time
 	observeTick         func(time.Duration, int)
 	houses              houses.Content
 	homes               map[string]*homeInstance
@@ -178,6 +182,11 @@ func (w *World) Input(ctx context.Context, s *Subscription, move protocol.Vector
 // InputMovement adds validated stance requests without changing the legacy Input API.
 func (w *World) InputMovement(ctx context.Context, s *Subscription, move protocol.Vector, seq uint64, jump bool, movement *locomotion.Intent) error {
 	return w.request(command{ctx: ctx, kind: "input", sub: s, move: move, seq: seq, jump: jump, movement: movement}).err
+}
+
+// InputView adds bounded camera angles while retaining all existing movement APIs.
+func (w *World) InputView(ctx context.Context, sub *Subscription, move protocol.Vector, seq uint64, jump bool, movement *locomotion.Intent, view *protocol.AimAngles) error {
+	return w.request(command{ctx: ctx, kind: "input", sub: sub, move: move, seq: seq, jump: jump, movement: movement, aim: view}).err
 }
 
 // Leave removes exactly this membership, allowing a later rejoin.
@@ -297,10 +306,30 @@ func (w *World) apply(cmd command, now time.Time) result {
 		if cmd.sub == nil || w.active[cmd.sub.character] != cmd.sub {
 			return result{err: ErrClosed}
 		}
+		if cmd.aim != nil && !cmd.aim.Valid() {
+			return result{err: ErrInput}
+		}
 		if !cmd.move.ValidDirection() || cmd.movement != nil && (!cmd.movement.Valid() || w.zones[cmd.sub.zone].cfg.Movement == nil) {
 			return result{err: ErrInput}
 		}
 		p := w.zones[cmd.sub.zone].players[cmd.sub.character]
+		if p.entity.Movement.Ledge.ID != "" {
+			if cmd.seq <= p.seq {
+				return result{err: ErrSequence}
+			}
+			p.seq = cmd.seq
+			p.inputAt = now
+			z := w.zones[cmd.sub.zone]
+			if cmd.movement != nil && cmd.movement.Stance == "crouch" {
+				z.dropLedge(p)
+			} else if cmd.jump && !p.jumpHeld {
+				if err := z.climbLedge(p); err != nil {
+					return result{err: err}
+				}
+			}
+			p.jumpHeld = cmd.jump
+			return result{}
+		}
 		if p.entity.Movement.Traversal.RouteID != "" {
 			if cmd.seq <= p.seq {
 				return result{err: ErrSequence}
@@ -316,6 +345,9 @@ func (w *World) apply(cmd command, now time.Time) result {
 		}
 		if cmd.jump && !p.jumpHeld && p.entity.Movement.Traversal.RouteID == "" {
 			p.entity.Flight = w.zones[cmd.sub.zone].cfg.Jump.Launch(p.entity.Flight)
+		}
+		if cmd.aim != nil {
+			p.entity.Aim = *cmd.aim
 		}
 		p.movement = locomotion.MergeIntent(p.movement, cmd.movement)
 		p.jumpHeld = cmd.jump
@@ -362,8 +394,14 @@ func (w *World) step(now time.Time) {
 			}
 		}
 		for _, p := range z.players {
-			lease := p.seatID == "" && now.Sub(p.inputAt) <= inputLease
-			traversing := z.advanceTraversal(p)
+			w.advanceLife(z, p, now)
+			lease := !p.entity.Health.Dead && p.seatID == "" && now.Sub(p.inputAt) <= inputLease
+			if z.advanceHang(p) {
+				if g == nil {
+					g = newGrid(z.cfg.CellSize)
+				}
+			}
+			traversing := z.advanceTraversal(p) || p.entity.Movement.Ledge.ID != ""
 			if !traversing {
 				p.entity.Flight.Ground = z.cfg.groundAt(p.entity.Position, p.entity.Flight.Height)
 				p.entity.Flight = z.cfg.Jump.Advance(p.entity.Flight, TickInterval.Seconds())
@@ -374,6 +412,9 @@ func (w *World) step(now time.Time) {
 				velocity := p.entity.Movement.Velocity
 				if velocity.X != 0 || velocity.Z != 0 {
 					p.entity.Yaw = math.Atan2(-velocity.X, -velocity.Z)
+				}
+				if p.movement != nil && (p.movement.Aim || p.movement.Fire) {
+					p.entity.Yaw = p.entity.Aim.Yaw
 				}
 				oldPosition := p.entity.Position
 				magnitude := math.Hypot(velocity.X, velocity.Z)
@@ -387,6 +428,10 @@ func (w *World) step(now time.Time) {
 
 			}
 
+			z.tryGrip(p)
+			if p.entity.Movement.Ledge.ID != "" && g == nil {
+				g = newGrid(z.cfg.CellSize)
+			}
 			if g != nil {
 				p.entity = p.entity.WithCachedJSON()
 				g.add(p)
@@ -406,7 +451,7 @@ func (w *World) step(now time.Time) {
 				visible[entity.ID] = entity
 				if old, ok := p.visible[entity.ID]; !ok {
 					msg.Added = append(msg.Added, entity)
-				} else if old.ID != entity.ID || old.Name != entity.Name || old.Position != entity.Position || old.Yaw != entity.Yaw || old.Flight != entity.Flight || old.Movement != entity.Movement || old.Pose != entity.Pose || !protocol.SameEquipment(old.Equipment, entity.Equipment) || old.AppearanceVersion != entity.AppearanceVersion {
+				} else if old.ID != entity.ID || old.Name != entity.Name || old.Position != entity.Position || old.Yaw != entity.Yaw || old.Aim != entity.Aim || old.Health != entity.Health || old.Flight != entity.Flight || old.Movement != entity.Movement || old.Pose != entity.Pose || !protocol.SameEquipment(old.Equipment, entity.Equipment) || old.AppearanceVersion != entity.AppearanceVersion {
 					if msg.Updated == nil {
 						msg.Updated = make([]protocol.Entity, 0, len(p.visible))
 					}

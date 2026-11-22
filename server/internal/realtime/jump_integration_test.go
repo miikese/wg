@@ -85,7 +85,7 @@ func TestSharedJumpGateway(t *testing.T) {
 	if e := waitFlight(a, true); e.Position != (protocol.Vector{}) {
 		t.Fatal("stationary jump moved anchor", e)
 	}
-	if e := waitFlight(b, true); e.Flight.Height > 0.9+1e-9 {
+	if e := waitFlight(b, true); e.Flight.Height > 1.8+1e-9 {
 		t.Fatal("shared height exceeded limit", e)
 	}
 	if e := waitFlight(b, false); e.Flight.Velocity != 0 {

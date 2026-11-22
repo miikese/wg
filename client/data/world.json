@@ -18,8 +18,8 @@
       },
       "speed": 6,
       "jump": {
-        "speed": 6,
-        "gravity": 20
+        "speed": 8,
+        "gravity": 18
       },
       "cell_size": 32,
       "interest_radius": 64,
@@ -592,6 +592,22 @@
             },
             "landing_height": 1.2
           }
+        },
+        {
+          "id": "climbing_crate",
+          "kind": "crate",
+          "shape": "box",
+          "position": {
+            "x": 18,
+            "z": -6
+          },
+          "size": {
+            "x": 2,
+            "z": 2
+          },
+          "height": 2.2,
+          "color": "6c7256",
+          "climbable": true
         }
       ],
       "building_ids": [
@@ -613,7 +629,15 @@
             "reload_ms": 1800,
             "damage": 25,
             "range": 100,
-            "recoil": 0.65
+            "recoil": 0.65,
+            "penetration": 1.5,
+            "spread": 0.001,
+            "move_spread": 0.009,
+            "air_spread": 0.022,
+            "fire_modes": [
+              "auto",
+              "semi"
+            ]
           },
           {
             "id": "p9",
@@ -624,7 +648,14 @@
             "reload_ms": 1100,
             "damage": 20,
             "range": 45,
-            "recoil": 0.45
+            "recoil": 0.45,
+            "penetration": 0.35,
+            "spread": 0.001,
+            "move_spread": 0.009,
+            "air_spread": 0.022,
+            "fire_modes": [
+              "semi"
+            ]
           },
           {
             "id": "sg8",
@@ -635,7 +666,14 @@
             "reload_ms": 2600,
             "damage": 70,
             "range": 22,
-            "recoil": 2.3
+            "recoil": 2.3,
+            "penetration": 0.2,
+            "spread": 0.001,
+            "move_spread": 0.009,
+            "air_spread": 0.022,
+            "fire_modes": [
+              "semi"
+            ]
           },
           {
             "id": "sr7",
@@ -646,7 +684,14 @@
             "reload_ms": 2800,
             "damage": 100,
             "range": 160,
-            "recoil": 1.8
+            "recoil": 1.8,
+            "penetration": 3,
+            "spread": 0.001,
+            "move_spread": 0.009,
+            "air_spread": 0.022,
+            "fire_modes": [
+              "semi"
+            ]
           },
           {
             "id": "sm9",
@@ -657,7 +702,15 @@
             "reload_ms": 1500,
             "damage": 17,
             "range": 65,
-            "recoil": 0.4
+            "recoil": 0.4,
+            "penetration": 0.4,
+            "spread": 0.001,
+            "move_spread": 0.009,
+            "air_spread": 0.022,
+            "fire_modes": [
+              "auto",
+              "semi"
+            ]
           },
           {
             "id": "mr6",
@@ -668,7 +721,14 @@
             "reload_ms": 2200,
             "damage": 55,
             "range": 140,
-            "recoil": 1.1
+            "recoil": 1.1,
+            "penetration": 2,
+            "spread": 0.001,
+            "move_spread": 0.009,
+            "air_spread": 0.022,
+            "fire_modes": [
+              "semi"
+            ]
           },
           {
             "id": "lm60",
@@ -679,7 +739,15 @@
             "reload_ms": 4200,
             "damage": 30,
             "range": 120,
-            "recoil": 0.95
+            "recoil": 0.95,
+            "penetration": 1.8,
+            "spread": 0.001,
+            "move_spread": 0.009,
+            "air_spread": 0.022,
+            "fire_modes": [
+              "auto",
+              "semi"
+            ]
           }
         ],
         "targets": [
@@ -856,7 +924,61 @@
               0.055
             ]
           }
-        ]
+        ],
+        "rules": {
+          "max_health": 100,
+          "head_multiplier": 2,
+          "limb_multiplier": 0.65,
+          "respawn_seconds": 3,
+          "protection_seconds": 2,
+          "arena": {
+            "min": {
+              "x": 24,
+              "y": 0,
+              "z": -48
+            },
+            "max": {
+              "x": 46,
+              "y": 0,
+              "z": -20
+            },
+            "spawns": [
+              {
+                "x": 30,
+                "y": 0,
+                "z": -24
+              },
+              {
+                "x": 40,
+                "y": 0,
+                "z": -24
+              }
+            ]
+          },
+          "materials": [
+            {
+              "id": "glass",
+              "resistance": 1,
+              "penetrable": true,
+              "health": 70
+            },
+            {
+              "id": "wood",
+              "resistance": 3,
+              "penetrable": true
+            },
+            {
+              "id": "metal",
+              "resistance": 24,
+              "penetrable": true
+            },
+            {
+              "id": "concrete",
+              "resistance": 100,
+              "penetrable": false
+            }
+          ]
+        }
       },
       "movement": {
         "run": 0.8,
@@ -880,7 +1002,16 @@
         "stamina": 100,
         "recovery": 20,
         "sprint_drain": 14,
-        "tactical_drain": 24
+        "tactical_drain": 24,
+        "sprint_to_fire": 0.2
+      },
+      "climbing": {
+        "reach": 1.85,
+        "tolerance": 0.2,
+        "range": 0.6,
+        "cost": 8,
+        "drain": 5,
+        "duration": 6
       }
     }
   ],

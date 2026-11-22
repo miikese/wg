@@ -539,7 +539,7 @@ func (h *Handler) session(ctx context.Context, conn *websocket.Conn, playerID st
 					response = &m
 					break
 				}
-				if err := h.world.InputMovement(ctx, sub, *in.message.Move, *in.message.Seq, in.message.Jump != nil && *in.message.Jump, in.message.Movement); err != nil {
+				if err := h.world.InputView(ctx, sub, *in.message.Move, *in.message.Seq, in.message.Jump != nil && *in.message.Jump, in.message.Movement, in.message.View); err != nil {
 					m := worldError(err)
 					response = &m
 				}

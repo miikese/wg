@@ -791,3 +791,40 @@ Only the public `equipment` selection is added to entity snapshots/deltas;
 ammo, score, shots and saved presets remain private. Equipment is compared in
 the publication/cache path, so stationary observers receive attachment changes.
 Version stays 1 because these server fields and the command are additive.
+
+### Version 1 airborne grips and authoritative ballistics (2026-11-22)
+
+Input optionally includes `view:{yaw,pitch}` (finite radians, ±2π yaw and ±π/2
+pitch). Tactical intent adds held `fire` and `grab` booleans. Movement remains
+normalized intent, with fixed-step acceleration, stamina and sprint-to-fire
+recovery. Entity `aim` replicates facing independently of strafing velocity.
+Holding jump near an authored reachable ledge requests a grip. Go validates
+height, facing, body clearance and stamina; `movement.ledge` publishes ID,
+position, landing, left/right world hand contacts, heights and remaining time.
+A fresh jump edge climbs; crouch drops. Timeout/stamina releases the grip.
+`pose.kind` adds `hang`/`climb`; a climb's server-created route is carried in
+`movement.traversal.climb_route`. It is never accepted from a client.
+
+Combat adds `release`, `mode` with `fire_mode:"semi"|"auto"`, `deploy`, and
+`leave` actions. Modes must belong to the equipped weapon's content definition.
+Semi fire requires release before another accepted shot. Deploy enters the
+content-defined live-fire arena; only deployed, living players within its bounds
+can damage each other. Death blocks actions and movement until the server's
+respawn deadline, including early redeploy. Town practice and existing missions
+retain their separate behavior. Native/browser controls must send these actions;
+clients never submit hits, material damage, destruction or HP.
+
+An accepted shot broadcasts `type:"shot",shot:{shooter,weapon,sequence,origin,
+direction,impacts,surfaces}` to zone subscribers. Each impact includes object ID,
+material, world position/normal, remaining damage, penetration status and optional
+victim/hit zone. Actual 3D entry/exit thickness and weapon power determine glass,
+wood and metal penetration; concrete and unknown materials stop rounds. Public
+entity `health` includes HP, maximum, active/dead, protection and respawn timestamps.
+Private combat state adds hit_zone, damage, kills, fire_mode and ready_ms.
+
+Snapshots include `surfaces` destruction records with ID, health, maximum, hits,
+broken flag and at most four crack contacts. Shot events include changed records.
+Window IDs are `<building>:window:<index>`; breaking glass opens its collision
+volume and any authored safe vault route. Ordinary movement still collides with
+the physical sill/frame. Destruction survives reconnects in the running zone;
+it is ephemeral across gateway restart. Existing PostgreSQL loadouts are intact.

@@ -15,6 +15,9 @@ func TestPracticeRangeUsesServerPositionAndPrivateState(t *testing.T) {
 	a := joinTest(t, w, "operator", now)
 	b := joinTest(t, w, "observer", now)
 	z := w.zones[a.zone]
+	legacy := *z.cfg.Training
+	legacy.Rules = nil
+	z.cfg.Training = &legacy
 	z.collision = NewCollisionGrid(nil, .4, 8)
 	fire := func(sub *Subscription, at time.Time) error {
 		return w.apply(command{ctx: context.Background(), kind: "combat", sub: sub, combat: combat.Intent{Action: "fire"}}, at).err

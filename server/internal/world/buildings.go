@@ -44,12 +44,14 @@ type Building struct {
 	Floors             int             `json:"floors"`
 	Height             float64         `json:"height"`
 	WallThickness      float64         `json:"wall_thickness"`
+	WallMaterial       string          `json:"wall_material,omitempty"`
 	WallColor          string          `json:"wall_color"`
 	FloorColor         string          `json:"floor_color"`
 	InteriorLightColor string          `json:"interior_light_color"`
 	Door               Opening         `json:"door"`
 	Windows            []Opening       `json:"windows"`
 	Roof               struct {
+		Climbable bool    `json:"climbable,omitempty"`
 		Color     string  `json:"color"`
 		Thickness float64 `json:"thickness"`
 	} `json:"roof"`
