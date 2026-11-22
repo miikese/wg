@@ -112,7 +112,7 @@ async function reconnect() {
   const ws=new WebSocket(url,['mission.v1',`bearer.${tokens.access_token}`]);socket=ws;
   let joined=false,fatal=false;
   ws.onopen=()=>{if(epoch!==connectionEpoch)return;connection('Joining town…');joinTimer=setTimeout(()=>{if(epoch===connectionEpoch&&!joined)guard(()=>send('join_zone',{zone_id:content.world.zones[0].id}));},650);};
-  ws.onmessage=e=>{if(epoch!==connectionEpoch)return;guard(()=>{const m=JSON.parse(e.data);if(m.version!==1)throw new Error('Unsupported server protocol.');if(m.type==='snapshot'||m.type==='mission'){joined=true;clearTimeout(joinTimer);}if(m.type==='error'&&['already_joined','mission_active','invalid_input','invalid_sequence'].includes(m.error.code)){fatal=true;connection('Session stopped');}receive(m);});};
+  ws.onmessage=e=>{if(epoch!==connectionEpoch)return;guard(()=>{const m=JSON.parse(e.data);if(m.version!==1)throw new Error('Unsupported server protocol.');if(m.type==='snapshot'||m.type==='mission'){joined=true;clearTimeout(joinTimer);}if(m.type==='error'&&['already_joined','mission_active'].includes(m.error.code)){fatal=true;connection('Session stopped');}receive(m);});};
   ws.onclose=()=>{if(epoch!==connectionEpoch)return;clearTimeout(joinTimer);clearInputs();model.pending=[];connection('Disconnected');if(tokens&&!fatal)reconnectTimer=setTimeout(()=>guard(reconnect),2000);else if(fatal)notice('This character may already be active in another tab, or the session was rejected. Use a separate account or log in again.');};
   ws.onerror=()=>{if(epoch===connectionEpoch)connection('Connection failed');};
 }
@@ -136,6 +136,7 @@ function receive(m) {
       if(panelKind==='home')homePanel();break;
     }
     case 'combat':shooter?.receive(m.combat);gunsmithUI?.combat(m.combat);break;
+    case 'shot':shooter?.receiveShot(m.shot);break;
     case 'gunsmith':gunsmithPresets=m.gunsmith.presets;gunsmithUI?.receive(m);break;
     case 'wardrobe':wardrobe=m.wardrobe;renderer.itemMetadata=wardrobe.items;renderer.selfAppearance=Object.fromEntries(wardrobe.items.filter(i=>wardrobe.equipped[i.slot]===i.id).map(i=>[i.slot,i.asset_key]));if(panelKind==='wardrobe')wardrobePanel();break;
     case 'social':if(m.action!=='chat'){social=m.social;$('copy-social').dataset.id=social.self_id;if(panelKind==='social')socialPanel();}break;
@@ -314,7 +315,7 @@ setInterval(()=>{
   const blocked=document.hidden||!document.hasFocus()||panelKind||!$('result').hidden||isTextInput(document.activeElement);
   const move=blocked?{x:0,z:0}:controls.movement(x,z);
   const input=model.input(renderer.movement(move.x,move.z),!blocked&&jumpQueued,blocked?null:shooter?.movementIntent());
-  if(input){jumpQueued=false;if(shooter)shooter.dodgeQueued=null;sendInput(input);}
+  if(input){input.view={yaw:Math.atan2(Math.sin(renderer.yaw),Math.cos(renderer.yaw)),pitch:-renderer.pitch};jumpQueued=false;if(shooter)shooter.dodgeQueued=null;sendInput(input);}
 },50);
 setInterval(()=>{
   if(!model||!tokens||socket?.readyState!==WebSocket.OPEN)return;
@@ -331,7 +332,7 @@ function frame(now) {
     $('zone-name').textContent=model.mission?'Private mission':insideHome?insideHome.layout.name:room?.title||'Town';$('population').textContent=`${Math.max(0,model.entities.size-(model.entities.has(model.selfID)?1:0))} nearby · you ${model.position.x.toFixed(1)}, ${model.position.z.toFixed(1)}`;
     const m=model.mission;
     const sitting=model.entities.get(model.selfID)?.pose?.kind==='sit',furniture=nearbyFurniture(model.zone,model.position,renderer.furnishings?.targets)[0];
-    const traverse=traversalHint();$('touch-jump').textContent=traverse?traverse.kind.toUpperCase():'Jump';
+    const traverse=traversalHint();$('touch-jump').textContent=model.movement.ledge?.id?'Climb':traverse?traverse.kind.toUpperCase():'Jump';
     $('touch-action').textContent=m?.lifecycle==='lobby'?'Ready':sitting?'Stand':furniture?.kind==='seat'?'Sit':wardrobeAllowed()?'Outfit':'Use';
     if(m){const remaining=Math.max(0,m.remaining_ms-(['running','briefing','lobby'].includes(m.lifecycle)?now-missionAt:0));$('mission-timer').textContent=`${Math.floor(remaining/60000)}:${String(Math.floor(remaining/1000)%60).padStart(2,'0')} remaining${m.match_remaining_ms?' · partner '+Math.ceil(Math.max(0,m.match_remaining_ms-(now-missionAt))/1000)+'s':''}${m.downed_remaining_ms?' · REVIVE '+Math.ceil(Math.max(0,m.downed_remaining_ms-(now-missionAt))/1000)+'s':''}`;
       const nearest=m.objectives.filter(o=>o.state==='available'&&o.position&&(!o.roles?.length||o.roles.includes(m.role))).sort((a,b)=>distance(model.position,a.position)-distance(model.position,b.position))[0];$('context').textContent=nearest?`${nearest.title || nearest.id} · ${distance(model.position,nearest.position).toFixed(1)}m${nearest.kind==='interact'?' · E to interact':''}`:'Follow the mission HUD · wait for your team';

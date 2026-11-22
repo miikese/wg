@@ -34,6 +34,8 @@ var movement_config: Dictionary = (
 var combat_state: Dictionary = {}
 var combat_next := 0
 var combat_reload := 0
+var combat_ready := 0
+var trigger_held := false
 var toolbar: HBoxContainer
 var chat_ui
 var mission_hud
@@ -49,6 +51,7 @@ func _ready() -> void:
 	operator_controls.reloaded.connect(
 		func(): NetClient.send("combat", {"combat": {"action": "reload"}})
 	)
+	operator_controls.combat_action.connect(_combat_action)
 	operator_controls.looked.connect(
 		func(relative: Vector2):
 			if is_instance_valid(view):
@@ -278,6 +281,12 @@ func _frame(frame: Dictionary) -> void:
 		if is_instance_valid(view):
 			view.receive_combat(combat_state)
 		combat_reload = Time.get_ticks_msec() + int(combat_state.reload_ms)
+		combat_ready = Time.get_ticks_msec() + int(combat_state.get("ready_ms", 0))
+		return
+	if frame.get("type") == "shot" and model != null:
+		model.apply_surfaces(frame.shot.get("surfaces", []))
+		if is_instance_valid(view.practice_range):
+			view.practice_range.receive_shot(frame.shot)
 		return
 	if model == null:
 		return
@@ -322,6 +331,11 @@ func _physics_process(_delta: float) -> void:
 	var pad_fire := (
 		not pads.is_empty() and Input.get_joy_axis(pads[0], JOY_AXIS_TRIGGER_RIGHT) > 0.4
 	)
+	var firing: bool = (
+		Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		or operator_controls.held("fire")
+		or pad_fire
+	)
 	var pad_aim := not pads.is_empty() and Input.get_joy_axis(pads[0], JOY_AXIS_TRIGGER_LEFT) > 0.4
 	var crouch: bool = (
 		Input.is_physical_key_pressed(KEY_CTRL)
@@ -364,12 +378,21 @@ func _physics_process(_delta: float) -> void:
 				)
 			)
 		),
-		"aim": aim
+		"aim": aim,
+		"grab":
+		(
+			Input.is_action_pressed("operator_jump")
+			or Input.is_physical_key_pressed(KEY_SPACE)
+			or operator_controls.held("grab")
+		),
+		"fire": firing
 	}
 	direction = move if model.zone.has("movement") else move * float(movement_config[mode])
 	view.operator_state = {
 		"yaw": view.yaw,
+		"pitch": view.pitch,
 		"move": move.rotated(view.yaw),
+		"fire": firing,
 		"crouch": crouch,
 		"aim": aim,
 		"sprint": sprint,
@@ -405,7 +428,11 @@ func _physics_process(_delta: float) -> void:
 		request.dodge = model.TacticalMovement.packed(dodge_queued.rotated(-view.yaw))
 	operator_controls.locomotion = model.movement
 	operator_controls.combat = combat_state
+	operator_controls.health = model.public_self.get("health", {})
 	var now := Time.get_ticks_msec()
+	if trigger_held and (not firing or not operator_controls.enabled):
+		NetClient.send("combat", {"combat": {"action": "release"}})
+	trigger_held = firing and operator_controls.enabled
 	if (
 		operator_controls.enabled
 		and model.zone_id == "hub"
@@ -413,6 +440,8 @@ func _physics_process(_delta: float) -> void:
 		and model.mission.is_empty()
 		and now >= combat_next
 		and now >= combat_reload
+		and now >= combat_ready
+		and not model.public_self.get("health", {}).get("dead", false)
 		and (
 			Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 			or operator_controls.held("fire")
@@ -456,6 +485,7 @@ func _physics_process(_delta: float) -> void:
 	if not intent.is_empty():
 		jump_queued = false
 		dodge_queued = Vector2.ZERO
+		intent.view = {"yaw": wrapf(view.yaw, -PI, PI), "pitch": view.pitch}
 		NetClient.send("input", intent)
 
 
@@ -478,7 +508,11 @@ func _process(_delta: float) -> void:
 		)
 
 		var traversal_target: Dictionary = model.nearby_traversal()
-		operator_controls.traversal_kind = str(traversal_target.get("kind", ""))
+		operator_controls.traversal_kind = (
+			"climb"
+			if not model.movement.get("ledge", {}).get("id", "").is_empty()
+			else str(traversal_target.get("kind", ""))
+		)
 		if not traversal_target.is_empty():
 			hud.text += "\n" + str(traversal_target.kind).to_upper() + " - PRESS SPACE"
 
@@ -516,6 +550,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		view.first_person = not view.first_person
 	if event.keycode == KEY_R and model.mission.is_empty():
 		NetClient.send("combat", {"combat": {"action": "reload"}})
+	if event.keycode == KEY_F8:
+		_combat_action("deploy")
+	if event.keycode == KEY_F9:
+		_combat_action("leave")
+	if event.keycode == KEY_F10:
+		_combat_action("mode")
 	if event.keycode >= KEY_1 and event.keycode <= KEY_7:
 		var weapons: Array = model.zone.get("training", {}).get("weapons", [])
 		var index := int(event.keycode - KEY_1)
@@ -614,3 +654,18 @@ func _show_message(text: String) -> void:
 	notice = text
 	if is_instance_valid(message):
 		message.text = text
+
+
+func _combat_action(action: String) -> void:
+	if model == null or model.zone_id != "hub" or not model.mission.is_empty():
+		return
+	var intent := {"action": action}
+	if action == "mode":
+		for weapon in model.zone.get("training", {}).get("weapons", []):
+			if weapon.id != combat_state.get("weapon", "ar4"):
+				continue
+			var modes: Array = weapon.get("fire_modes", ["auto"])
+			intent.fire_mode = modes[
+				(modes.find(combat_state.get("fire_mode", "auto")) + 1) % modes.size()
+			]
+	NetClient.send("combat", {"combat": intent})

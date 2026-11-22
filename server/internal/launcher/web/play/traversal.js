@@ -38,5 +38,8 @@ export function sampleTraversal(route,state) {
 export function traversalRequest(target) {return target?{version:1,type:'traverse',target_id:target.id}:null;}
 
 export function groundAt(zone,position,height) {
- let ground=0;for(const c of zone.colliders||[])if(c.kind!=='building'&&c.height<=height+1e-8&&c.height>ground&&!collisionFor({...zone,colliders:[c]}).clear(position,zone.player_radius||.4))ground=c.height;return ground;
+ let ground=0;
+ for(const c of zone.colliders||[])if(c.kind!=='building'&&c.height<=height+1e-8&&c.height>ground&&!collisionFor({...zone,colliders:[c]}).clear(position,zone.player_radius||.4))ground=c.height;
+ for(const b of zone.buildings||[])if(b.roof?.climbable){const dx=position.x-b.position.x,dz=position.z-b.position.z,c=Math.cos(b.yaw),s=Math.sin(b.yaw),x=dx*c-dz*s,z=dx*s+dz*c,top=b.height+b.roof.thickness;if(top<=height+1e-8&&Math.abs(x)<=b.footprint.x/2-(zone.player_radius||.4)&&Math.abs(z)<=b.footprint.z/2-(zone.player_radius||.4))ground=Math.max(ground,top);}
+ return ground;
 }

@@ -49,3 +49,5 @@ button{border-radius:3px;background:#242d26}.primary{color:#1b211a}.primary:hove
 @media(orientation:portrait){.shooter-touch #touch-dodge-left{left:var(--touch-left);right:auto;bottom:260px}.shooter-touch #touch-dodge-right{left:calc(var(--touch-left) + 65px);right:auto;bottom:260px}.shooter-touch #touch-tactical{bottom:185px}}
 
 #crosshair.scoped{width:min(68vw,68vh);height:min(68vw,68vh);border:2px solid #171e20;border-radius:50%;box-shadow:0 0 0 100vmax #04070be6}#crosshair.scoped b{position:absolute;left:50%;top:50%}#crosshair.scoped i{left:50%;top:50%}
+.combat-actions {display:flex;gap:4px;pointer-events:auto;margin-top:6px}
+.combat-actions button {font-size:10px;padding:5px;background:#203331;color:#e4efdf;border:1px solid #536e65;border-radius:3px}

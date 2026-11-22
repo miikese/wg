@@ -5,6 +5,8 @@ var geometry: Dictionary = {}
 var materials: Dictionary = {}
 var rooms: Array = []
 var blockers: StaticBody3D
+var panes: Dictionary = {}
+var crack_lines: Dictionary = {}
 
 
 func configure(zone: Dictionary) -> void:
@@ -76,7 +78,7 @@ func _material(tag: String) -> StandardMaterial3D:
 		var material := StandardMaterial3D.new()
 		material.vertex_color_use_as_albedo = true
 		material.roughness = 0.85
-		if tag == "glass":
+		if tag.begins_with("glass"):
 			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			material.emission_enabled = true
 			material.emission = Color("ffd893")
@@ -89,7 +91,7 @@ func _material(tag: String) -> StandardMaterial3D:
 
 func _commit() -> void:
 	for key in records:
-		var words: PackedStringArray = key.split(":")
+		var words: PackedStringArray = key.split(":", true, 1)
 		var mesh: PrimitiveMesh = geometry[words[0]].duplicate()
 		mesh.material = _material(words[1])
 		var batch := MultiMesh.new()
@@ -106,6 +108,8 @@ func _commit() -> void:
 		var instance := MultiMeshInstance3D.new()
 		instance.multimesh = batch
 		add_child(instance)
+		if words[1].begins_with("glass@"):
+			panes[words[1].substr(6)] = instance
 
 
 func _block(point: Vector3, size: Vector3, yaw: float = 0, radius: float = 0) -> void:
@@ -267,10 +271,7 @@ func _room(b: Dictionary) -> void:
 			xs.append(opening.position.along + opening.size.width / 2)
 			ys.append(opening.position.y - opening.size.height / 2)
 			ys.append(opening.position.y + opening.size.height / 2)
-			if (
-				opening != b.door
-				and not (opening.get("traversable", false) and opening.get("open", false))
-			):
+			if opening != b.door and not opening.get("open", false):
 				var glass := Color("a7c9cd")
 				glass.a = 0.25
 				_emit(
@@ -283,7 +284,7 @@ func _room(b: Dictionary) -> void:
 					),
 					glass,
 					b.yaw,
-					"glass"
+					"glass@%s:window:%d" % [b.id, b.windows.find(opening)]
 				)
 		xs.sort()
 		ys.sort()
@@ -335,3 +336,45 @@ func update_player(position: Vector2, first: bool) -> void:
 		room.roof.visible = (
 			first or absf(local.x) > b.footprint.x / 2 or absf(local.y) > b.footprint.z / 2
 		)
+
+
+func update_surfaces(states: Dictionary) -> void:
+	for id in states:
+		if not panes.has(id):
+			continue
+		var state: Dictionary = states[id]
+		panes[id].visible = not state.broken
+		if state.broken:
+			if crack_lines.has(id):
+				crack_lines[id].visible = false
+			continue
+		if int(state.hits) == 0:
+			continue
+		if crack_lines.has(id) and crack_lines[id].get_meta("hits") == state.hits:
+			continue
+		if crack_lines.has(id):
+			crack_lines[id].queue_free()
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_LINES)
+		var basis: Basis = panes[id].multimesh.get_instance_transform(0).basis.orthonormalized()
+		var pane_size: Vector3 = panes[id].multimesh.get_instance_transform(0).basis.get_scale()
+		var tangent: Vector3 = basis.z if pane_size.x < pane_size.z else basis.x
+		var normal: Vector3 = basis.x if pane_size.x < pane_size.z else basis.z
+		for contact in state.get("cracks", []):
+			var origin := Vector3(contact.x, contact.y, contact.z) + normal * 0.02
+			for index in 7:
+				var angle := index * TAU / 7
+				var length := 0.07 + (index % 3) * 0.045
+				surface.add_vertex(origin)
+				surface.add_vertex(
+					origin + (tangent * cos(angle) + Vector3.UP * sin(angle)) * length
+				)
+		var line := MeshInstance3D.new()
+		line.mesh = surface.commit()
+		var paint := StandardMaterial3D.new()
+		paint.albedo_color = Color("e8f7fa")
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		line.material_override = paint
+		line.set_meta("hits", state.hits)
+		add_child(line)
+		crack_lines[id] = line

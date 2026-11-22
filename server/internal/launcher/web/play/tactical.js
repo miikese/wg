@@ -8,6 +8,7 @@ export const movementState=config=>({mode:'idle',velocity:zero(),stamina:config?
 export function advanceMovement(state,move,request,speed,config,grounded=true,lease=true,dt=.05){
  if(!config)return {mode:'run',velocity:{x:lease?normalized(move).x*speed:0,z:lease?normalized(move).z*speed:0}};
  const s={...(state?.mode?state:movementState(config)),velocity:{...(state?.velocity||zero())}};
+ s.fire_recovery=Math.max(0,(s.fire_recovery||0)-dt);if(request?.fire&&['sprint','tactical'].includes(s.mode))s.fire_recovery=Math.max(s.fire_recovery,config.sprint_to_fire||0);
  s.dodge_cooldown=Math.max(0,s.dodge_cooldown-dt);s.slide_cooldown=Math.max(0,s.slide_cooldown-dt);
  if(!lease){s.velocity=zero();s.remaining=0;s.mode='idle';s.crouch_held=false;s.stamina=Math.min(config.stamina,s.stamina+config.recovery*dt);return s;}
  move=normalized(move);const intent=request||{stance:'legacy'},crouch=intent.stance==='crouch';
@@ -24,7 +25,7 @@ export function advanceMovement(state,move,request,speed,config,grounded=true,le
    s.mode=intent.stance;let scale=config[intent.stance]??1;
    if(!request){s.mode='run';const n=length(move);if(n>config.run){if(grounded&&!s.exhausted&&s.stamina>0)s.mode='sprint';else scale=config.run/n;}}
    if(['sprint','tactical'].includes(intent.stance)){
-    if(s.exhausted||s.stamina<=0||!grounded||intent.aim||length(move)<=.1){scale=config.run;s.mode='run';}
+    if(s.exhausted||s.stamina<=0||!grounded||intent.aim||intent.fire||s.fire_recovery>0||length(move)<=.1){scale=config.run;s.mode='run';}
    }
    if(intent.aim){scale=Math.min(scale,config.aim);if(!crouch)s.mode='aim';}
    const target={x:move.x*speed*scale,z:move.z*speed*scale};
@@ -41,6 +42,6 @@ export function advanceMovement(state,move,request,speed,config,grounded=true,le
 }
 export function movementRequest(actions,dodge){
  const stance=actions.held('crouch')?'crouch':actions.held('tactical')?'tactical':actions.held('sprint')?'sprint':actions.held('walk')?'walk':'run';
- return {stance,aim:actions.held('aim'),...(dodge?{dodge}:{})};
+ return {stance,aim:actions.held('aim'),fire:actions.held('fire'),grab:actions.held('grab'),...(dodge?{dodge}:{})};
 }
-export const presentation=s=>({traversal:s?.traversal||{},mode:s?.mode||'idle',crouch:['crouch','slide'].includes(s?.mode),sprint:['sprint','tactical'].includes(s?.mode),slide:s?.mode==='slide',dodge:s?.mode==='dodge'});
+export const presentation=s=>({ledge:s?.ledge||{},traversal:s?.traversal||{},mode:s?.mode||'idle',crouch:['crouch','slide'].includes(s?.mode),sprint:['sprint','tactical'].includes(s?.mode),slide:s?.mode==='slide',dodge:s?.mode==='dodge'});

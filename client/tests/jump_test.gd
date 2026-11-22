@@ -11,29 +11,35 @@ func _run() -> void:
 	var state := State.new()
 	state.apply(
 		{
-			"type": "snapshot", "zone_id": "hub", "self_id": "self",
-			"tick": 0, "last_seq": 0,
+			"type": "snapshot",
+			"zone_id": "hub",
+			"self_id": "self",
+			"tick": 0,
+			"last_seq": 0,
 			"entities": [{"id": "self", "position": {"x": 0, "z": 0}}]
 		}
 	)
 	var intent := state.predict(Vector2.RIGHT, true)
 	assert(intent.jump and intent.seq == 1)
-	assert(absf(state.flight.x - 0.275) < 0.00001)
+	assert(absf(state.flight.x - 0.3775) < 0.00001)
 	state.predict(Vector2.RIGHT)
 	state.apply(
 		{
-			"type": "delta", "zone_id": "hub", "tick": 1, "last_seq": 1,
+			"type": "delta",
+			"zone_id": "hub",
+			"tick": 1,
+			"last_seq": 1,
 			"self_position": {"x": 0.3, "z": 0},
 			"self_flight": {"height": 0.275, "velocity": 5}
 		}
 	)
 	assert(state.pending.size() == 1)
-	assert(absf(state.flight.x - 0.5) < 0.00001)
+	assert(absf(state.flight.x - 0.5025) < 0.00001)
 	var flight := Vector2.ZERO
-	for tick in range(13):
+	for tick in range(20):
 		flight = state.advance_flight(flight, tick < 10)
 		if tick == 5:
-			assert(absf(flight.x - 0.9) < 0.00001)
+			assert(absf(flight.x - 1.59) < 0.00001)
 	assert(flight == Vector2.ZERO)
 	var actor := Actor.new()
 	actor.samples = [
@@ -45,8 +51,11 @@ func _run() -> void:
 	actor.free()
 	state.apply(
 		{
-			"type": "snapshot", "zone_id": "hub", "self_id": "self",
-			"tick": 20, "last_seq": 2,
+			"type": "snapshot",
+			"zone_id": "hub",
+			"self_id": "self",
+			"tick": 20,
+			"last_seq": 2,
 			"entities": [{"id": "self", "position": {"x": 0, "z": 0}}]
 		}
 	)

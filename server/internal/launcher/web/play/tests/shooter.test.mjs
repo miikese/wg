@@ -34,7 +34,7 @@ test('held fire runs on the input clock without render frames and respects clien
  shooter.actions=new HeldActions();shooter.actions.set('fire','finger',true);shooter.controls={pad:{armed:false}};shooter.renderer={yaw:0,pitch:0};shooter.blocked=()=>false;shooter.nextRequest=0;shooter.reloadUntil=0;shooter.send=(type,body)=>sent.push({type,...body});
  for(let now=1000;now<=2000;now+=50)shooter.input(now);
  assert.equal(sent.length,7);assert.ok(sent.every(m=>m.type==='combat'&&m.combat.action==='fire'));
- shooter.actions.set('fire','finger',false);shooter.input(2200);assert.equal(sent.length,7);
+ shooter.actions.set('fire','finger',false);shooter.input(2200);assert.equal(sent.length,8);assert.equal(sent.at(-1).combat.action,'release');assert.equal(sent.filter(m=>m.combat.action==='fire').length,7);
 });
 
 test('imported operator paints owned slots without mutating other actors and retains the wave action',async()=>{

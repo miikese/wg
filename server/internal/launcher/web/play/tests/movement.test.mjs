@@ -42,7 +42,7 @@ test('W/S/A/D, arrows and every diagonal send camera-relative unit input at four
   rotations.forEach((rotate,i)=>{
     for(const [events,local] of inputs){
       const h=harness(i*Math.PI/2);for(let j=0;j<events.length;j+=2)h.press(events[j],events[j+1]);
-      const input=h.poll();assert.deepEqual(Object.keys(input).sort(),['move','seq','type','version']);assert.equal(input.type,'input');
+      const input=h.poll();assert.deepEqual(Object.keys(input).sort(),['move','seq','type','version','view']);assert.equal(input.type,'input');
       vector(input.move,rotate(local),`${i*90}° ${events}`);assert.ok(Math.abs(Math.hypot(input.move.x,input.move.z)-1)<1e-10);
       assert.ok(Math.abs(h.model.renderYaw(h.model.entities.get('self'))-facing(input.move))<1e-10);
     }
@@ -84,4 +84,8 @@ test('Space queues exactly one jump per press, preserves movement and clears on 
   h.press('Space',' ');h.focus('INPUT');assert.equal(h.poll().jump,undefined);
   h.focus('CANVAS');h.press('Space',' ');h.blur();assert.equal(h.poll().jump,undefined);
   h.focus('TEXTAREA');h.press('Space',' ');assert.equal(h.poll().jump,undefined);
+});
+
+test('same-player corrective snapshots cannot replay already sent input sequences',()=>{
+ const model=new WorldModel({world:{zones:[{id:'hub',speed:6,bounds:{min:{x:-100,z:-100},max:{x:100,z:100}}}]}});model.snapshot({zone_id:'hub',self_id:'one',tick:0,last_seq:0,entities:[]});model.seq=24;model.snapshot({zone_id:'hub',self_id:'one',tick:1,last_seq:20,entities:[]});assert.equal(model.seq,24);
 });

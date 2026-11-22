@@ -1,4 +1,6 @@
 import {WeaponView} from './weapon-view.js';
+import {BallisticEffects} from './ballistic-effects.js';
+import {applyDestruction} from './destruction.js';
 import * as THREE from './vendor/three.module.js';
 import {HeldActions} from './controls.js';
 import {bindPressAction} from './press-action.js';
@@ -22,6 +24,7 @@ export class Shooter {
     let saved={};try{saved=JSON.parse(localStorage.getItem('mission.shooter.settings')||'{}');}catch{}
     renderer.pitch=0;renderer.distance=4.2;renderer.shoulderOffset=.4;
     this.settings=safeSettings(saved,matchMedia('(pointer:coarse)').matches);this.applySettings(this.settings);
+    this.actions.bind($('touch-jump'),'grab');
     for(const action of ['fire','aim','sprint','crouch'])this.actions.bind($('touch-'+action),action);
     $('touch-fire').addEventListener('pointerdown',()=>this.input(performance.now()),{signal:this.events.signal});
     bindPressAction($('touch-reload'),()=>this.command('reload'));
@@ -29,10 +32,11 @@ export class Shooter {
     this.actions.bind($('touch-tactical'),'tactical');
     $('settings-button').onclick=openSettings;
     $('capture-mouse').onclick=()=>renderer.canvas.requestPointerLock?.();
+    $('combat-deploy').onclick=()=>this.command('deploy');$('combat-leave').onclick=()=>this.command('leave');$('combat-mode').onclick=()=>this.changeMode();
     const options={signal:this.events.signal};
     renderer.canvas.addEventListener('pointerdown',event=>{if(event.pointerType==='touch')return;this.actions.set(event.button===2?'aim':'fire','mouse',true);if(event.button===0)this.input(performance.now());},options);
     window.addEventListener('pointerup',event=>{if(event.pointerType==='touch')return;this.actions.set(event.button===2?'aim':'fire','mouse',false);},options);
-    const bindings={ShiftLeft:'sprint',ShiftRight:'sprint',ControlLeft:'crouch',ControlRight:'crouch',AltLeft:'walk',AltRight:'walk',KeyZ:'tactical'};
+    const bindings={Space:'grab',ShiftLeft:'sprint',ShiftRight:'sprint',ControlLeft:'crouch',ControlRight:'crouch',AltLeft:'walk',AltRight:'walk',KeyZ:'tactical'};
     document.addEventListener('keydown',event=>{
       if(this.blocked()||isTextInput(document.activeElement))return;
       const action=bindings[event.code];if(action){event.preventDefault();this.actions.set(action,event.code,true);}
@@ -41,6 +45,9 @@ export class Shooter {
       if(event.code==='KeyG')this.queueDodge({x:1,z:0});
       if(event.code==='KeyX')this.queueDodge();
       if(event.code==='KeyR'&&!model.mission){event.preventDefault();this.command('reload');}
+      if(event.code==='F8')this.command('deploy');
+      if(event.code==='F9')this.command('leave');
+      if(event.code==='F10')this.changeMode();
       if(/^Digit[1-7]$/.test(event.code))this.command('switch',this.weapons[Number(event.code.slice(-1))-1]?.id);
       if(event.code==='KeyC'){this.settings.perspective=this.settings.perspective==='third'?'first':'third';this.applySettings(this.settings);}
     },options);
@@ -48,21 +55,28 @@ export class Shooter {
     for(const event of ['blur'])window.addEventListener(event,()=>this.reset(),options);
     document.addEventListener('visibilitychange',()=>this.reset(),options);
     document.addEventListener('focusin',event=>{if(isTextInput(event.target))this.reset();},options);
-    this.weaponView=new WeaponView(renderer,model.content.hub.weapon_profiles);this.buildRange();this.command('switch',this.weapons[0]?.id);
+    this.weaponView=new WeaponView(renderer,model.content.hub.weapon_profiles);this.ballistics=new BallisticEffects(renderer.root);this.buildRange();this.command('switch',this.weapons[0]?.id);
   }
   get weapons(){return this.model.content.world.zones[0].training?.weapons||[];}
   get weapon(){return this.weapons.find(w=>w.id===this.state?.weapon)||this.weapons[0];}
   queueDodge(move=null){if(this.blocked())return;this.dodgeQueued=move||this.renderer.operatorState?.move||{x:0,z:-1};if(Math.hypot(this.dodgeQueued.x,this.dodgeQueued.z)<.1)this.dodgeQueued={x:0,z:-1};}
   movementIntent(){return this.model.zone.movement?movementRequest(this.actions,this.dodgeQueued?cameraDirection(this.dodgeQueued.x,this.dodgeQueued.z,this.renderer.yaw):null):null;}
-  reset(){this.dodgeQueued=null;this.actions.reset();this.controls.speedScale=1;}
+  reset(){if(this.triggerHeld){this.send('combat',{combat:{action:'release'}});this.triggerHeld=false;}this.dodgeQueued=null;this.actions.reset();this.controls.speedScale=1;}
+  changeMode(){const modes=this.weapon.fire_modes||['auto'];this.send('combat',{combat:{action:'mode',fire_mode:modes[(modes.indexOf(this.state?.fire_mode)+1)%modes.length]}});}
   command(action,weapon){if(this.blocked()||this.model.mission||this.model.zoneID.startsWith('house:'))return;const combat={action};if(action==='switch'){if(!weapon)return;combat.weapon=weapon;}this.send('combat',{combat});}
   receive(state,now=performance.now()) {
     const previous=this.state;this.state=state;
-    this.reloadUntil=now+state.reload_ms;
+    this.reloadUntil=now+state.reload_ms;this.readyUntil=now+(state.ready_ms||0);
     if(state.shots>(previous?.shots||0)){this.shotAt=now;this.renderer.recoilKick=(this.renderer.recoilKick||0)+(state.recoil??this.weapon.recoil)*.008;this.flash(now);this.sound();}
     if(state.hit){this.hitUntil=now+180;const target=this.rangeTargets.get(state.hit);if(target)target.userData.hitUntil=now+180;}
   }
+  receiveShot(event) {
+    this.model.surfaces=applyDestruction(this.model.zone,event.surfaces,this.model.surfaces);
+    this.ballistics.shot(event);this.renderer.canvas.dataset.lastImpact=event.impacts?.at(-1)?.material||'miss';
+    if(event.shooter!==this.model.selfID)this.sound();
+  }
   update(now) {
+    const dt=Math.min(.1,Math.max(0,(now-(this.effectsAt||now))/1000));this.effectsAt=now;this.ballistics.update(now,dt);
     const blocked=this.blocked();this.renderer.canvas.dataset.combatBlocked=String(blocked);this.renderer.canvas.dataset.combatFire=String(this.actions.held('fire'));
     if(blocked)this.reset();
     // Controller triggers share the same actions without claiming touch pointers.
@@ -74,12 +88,14 @@ export class Shooter {
     this.renderer.aiming=aiming;
     const intent=this.model.intent||{x:0,z:0};
     const move={x:intent.x*Math.cos(this.renderer.yaw)-intent.z*Math.sin(this.renderer.yaw),z:intent.x*Math.sin(this.renderer.yaw)+intent.z*Math.cos(this.renderer.yaw)};
-    this.renderer.operatorState={move,aim:aiming,fire:now-this.shotAt<140,reload:now<this.reloadUntil,...presentation(this.model.movement)};
+    this.renderer.operatorState={pitch:-this.renderer.pitch,move,aim:aiming,fire:this.actions.held('fire'),reload:now<this.reloadUntil,...presentation(this.model.movement)};
     $('combat-hud').hidden=blocked||!!this.model.mission||this.model.zoneID.startsWith('house:');$('crosshair').hidden=blocked;$('crosshair').classList.toggle('aiming',aiming);$('crosshair').classList.toggle('scoped',aiming&&(this.state?.magnification||1)>1);$('crosshair').classList.toggle('hit',now<this.hitUntil);
     $('weapon-name').textContent=this.weapon?.name||'OUTRIDER';$('weapon-class').textContent=this.weapon?.class?.toUpperCase()||'RIFLE';
     $('ammo-count').textContent=String(this.state?.ammo??this.weapon?.magazine??0).padStart(2,'0');$('ammo-max').textContent='/ '+(this.weapon?.magazine??0);
     $('movement-status').textContent=`${(this.model.movement?.mode||'idle').toUpperCase()} / STAMINA ${Math.round(this.model.movement?.stamina||0)} / DODGE ${(this.model.movement?.dodge_cooldown||0).toFixed(1)}s`;
-    $('combat-status').textContent=now<this.reloadUntil?'RELOADING · '+((this.reloadUntil-now)/1000).toFixed(1)+'s':this.actions.held('crouch')?'CROUCHED':this.actions.held('sprint')?'SPRINTING':aiming?'AIMING':'PRACTICE RANGE';
+    const health=this.model.entities.get(this.model.selfID)?.health;
+    $('health-value').textContent=String(health?.active?health.hp:100);$('health-fill').style.width=(health?.active?health.hp/health.maximum*100:100)+'%';
+    $('combat-status').textContent=health?.dead?'RESPAWNING':now<(this.readyUntil||0)?'LOWERING FROM SPRINT':now<this.reloadUntil?'RELOADING · '+((this.reloadUntil-now)/1000).toFixed(1)+'s':`${(this.model.movement?.mode||'idle').toUpperCase()} · ${this.state?.fire_mode||'AUTO'} · ${health?.active?'LIVE FIRE':'PRACTICE'}`;
     $('range-score').textContent=String(this.state?.score||0).padStart(4,'0');
     this.range.visible=!this.model.mission&&!this.model.zoneID.startsWith('house:');
     const camera=this.renderer.topDown?this.renderer.overhead:this.renderer.camera;
@@ -98,12 +114,14 @@ export class Shooter {
     if(this.model.entities?.get(this.model.selfID)?.pose?.kind==='sit')return;
     let pads=[];try{pads=navigator.getGamepads?.()||[];}catch{}
     const pad=[...pads].find(p=>p?.connected&&p.mapping==='standard');
+    this.actions.set('grab','pad',this.controls.pad.armed&&!!pad?.buttons[0]?.pressed);
     this.actions.set('fire','pad',this.controls.pad.armed&&(pad?.buttons[7]?.value||0)>.5);
     this.actions.set('aim','pad',this.controls.pad.armed&&(pad?.buttons[6]?.value||0)>.5);
     this.actions.set('sprint','pad',this.controls.pad.armed&&!!pad?.buttons[10]?.pressed);
     this.actions.set('crouch','pad',this.controls.pad.armed&&!!pad?.buttons[1]?.pressed);
     const dodgeHeld=this.controls.pad.armed&&!!pad?.buttons[4]?.pressed;if(dodgeHeld&&!this.dodgePadHeld)this.queueDodge();this.dodgePadHeld=dodgeHeld;
-    if(!blocked&&this.actions.held('fire')&&now>=this.nextRequest&&now>=this.reloadUntil){
+    const held=!blocked&&this.actions.held('fire');if(this.triggerHeld&&!held)this.send('combat',{combat:{action:'release'}});this.triggerHeld=held;
+    if(!blocked&&this.actions.held('fire')&&now>=this.nextRequest&&now>=this.reloadUntil&&now>=(this.readyUntil||0)){
       this.nextRequest=now+(this.weapon?.interval_ms||110);
       const first=this.settings?.perspective==='first';
       const heading=this.renderer.yaw-(first?0:Math.atan2(this.renderer.shoulderOffset||0,30));
@@ -147,5 +165,5 @@ export class Shooter {
       gain.gain.setValueAtTime(.12,now);gain.gain.exponentialRampToValueAtTime(.001,now+.12);oscillator.connect(gain);gain.connect(this.audio.destination);oscillator.start();oscillator.stop(now+.13);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
     }catch{}
   }
-  dispose(){this.weaponView.dispose();this.reset();this.controls.speedProvider=null;this.events.abort();this.actions.dispose();for(const target of this.rangeTargets.values())target.userData.label?.remove();this.range.removeFromParent();for(const e of this.effects)e.mesh.removeFromParent();for(const resource of this.resources)resource.dispose();this.audio?.close();}
+  dispose(){this.ballistics.dispose();this.weaponView.dispose();this.reset();this.controls.speedProvider=null;this.events.abort();this.actions.dispose();for(const target of this.rangeTargets.values())target.userData.label?.remove();this.range.removeFromParent();for(const e of this.effects)e.mesh.removeFromParent();for(const resource of this.resources)resource.dispose();this.audio?.close();}
 }

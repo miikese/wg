@@ -2,7 +2,7 @@ import * as THREE from './vendor/three.module.js';
 import {clone as cloneRig} from './vendor/SkeletonUtils.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {ITEM_STYLES} from './catalog.js';
-import {solvePistol,weaponSocket} from './weapon-pose.js';
+import {solveWeapon,weaponSocket,solveLedge} from './weapon-pose.js';
 import {lerpYaw} from './model.js';
 
 const RANK={common:0,uncommon:0,rare:1,epic:2,legendary:3,mythic:4};
@@ -161,7 +161,7 @@ export class CharacterRig {
   wave(now=performance.now()) {this.waveUntil=now+1800;}
   update(dt,speed,yaw,now,pose=null,flight=null) {
     dt=Math.min(.1,Math.max(0,dt));this.speed+= (Math.min(12,speed)-this.speed)*(1-Math.exp(-dt*12));
-    const traversal=['vault','mantle'].includes(pose?.kind)?pose.kind:'';
+    const hanging=this.operatorState?.ledge?.id;const traversal=['vault','mantle','climb'].includes(pose?.kind)?pose.kind:'';
     const jumping=!traversal&&((flight?.height||0)>(flight?.ground||0)||(flight?.velocity||0)>0);
     if(this.wasAirborne&&!jumping&&!traversal)this.landUntil=now+200;this.wasAirborne=jumping;const landing=!traversal&&this.actions.some(entry=>entry.actions.land)&&now<(this.landUntil||0);
     const sitting=!jumping&&pose?.kind==='sit';if(sitting)this.speed=0;
@@ -181,21 +181,21 @@ export class CharacterRig {
     if(this.tail)this.tail.rotation.z=Math.sin(now*.005)*.18;
     if(this.rim&&this.rarity==='mythic')this.rim.scale.set(1.6+Math.sin(now*.005)*.08,2.75,1.45);
     if(this.particles){for(let i=0;i<12;i++){const t=now*.001+i*Math.PI/6;this.matrix.makeScale(.07,.07,.07);this.matrix.setPosition(Math.cos(t)*.75,1.1+Math.sin(t*1.7)*1.05,Math.sin(t)*.75);this.particles.setMatrixAt(i,this.matrix);}this.particles.instanceMatrix.needsUpdate=true;}
-    const basicGait=sitting?'sit':jumping?((flight?.velocity||0)<0?'fall':'jump'):landing?'land':this.speed>4?'run':this.speed>2.6?'jog':moving?'walk':'idle';let gait=basicGait;
+    const basicGait=sitting?'sit':jumping?((flight?.velocity||0)<0?'fall':'jump'):landing?'land':this.speed>4?'run':this.speed>2.6?'jog':moving?'walk':'idle';let gait=moving&&this.operatorState?.mode==='walk'?'walk':basicGait;
     const move=this.operatorState?.move;if(moving&&!sitting&&!jumping&&move&&(this.operatorState.aim||this.operatorState.fire)){const side=move.x<-.2?'left':move.x>.2?'right':'';gait=move.z>.2?(side?'backward_'+side:'backward'):Math.abs(move.z)<.2&&side?'strafe_'+side:move.z<-.2&&side?'forward_'+side:basicGait;}
     for(const entry of this.actions){let name=sitting?(entry.actions.sit?'sit':'idle'):wave&&entry.actions.wave?'wave':jumping&&!entry.actions.jump?'idle':gait;
       if(!sitting&&!jumping&&this.operatorState){const state=this.operatorState;name=state.slide?'slide':state.dodge?'dodge':state.reload?'reload':state.fire?'fire':state.aim?'aim':state.crouch?(moving?'crouch':'crouch_idle'):moving&&state.mode==='tactical'?'tactical':moving&&state.sprint?'sprint':wave&&entry.actions.wave?'wave':gait;}
-      if(traversal)name=traversal;else if(landing)name='land';
+      if(traversal)name=traversal==='climb'?'mantle':traversal;else if(hanging)name='fall';else if(landing)name='land';
       if(!entry.actions[name])name=basicGait;
       if(entry.fullBody){const fallback=sitting&&!entry.actions.sit||wave&&!entry.actions.wave&&!entry.arm;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm&&!wave)entry.arm.rotation.z=entry.armBindZ;}
       if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.18);entry.actions[name]?.reset().fadeIn(.18).play();entry.current=name;}const layered=entry.fullBody&&this.operatorState&&!sitting&&!jumping&&['aim','fire','reload','wave'].includes(name);
       const lower=layered?(this.operatorState.crouch?(moving?'crouch':'crouch_idle'):gait):'';
       if(entry.lowerCurrent!==lower){entry.lowerActions[entry.lowerCurrent]?.fadeOut(.18);entry.lowerActions[lower]?.reset().fadeIn(.18).play();entry.lowerCurrent=lower;}
       const active=entry.lowerActions[lower]||entry.actions[name];const nominal=this.library.gaitSpeeds?.[lower||name];if(nominal)active?.setEffectiveTimeScale(Math.max(.35,Math.min(this.library.profile.max_animation_rate||1.8,this.speed/nominal)));
-      if(traversal){const progress=this.operatorState?.traversal?.elapsed;const routeDuration=traversal==='vault'?.9:.7;entry.actions[name]?.setEffectiveTimeScale(0);if(Number.isFinite(progress))entry.actions[name].time=Math.min(entry.actions[name].getClip().duration-.001,progress/routeDuration*entry.actions[name].getClip().duration);}else if(!nominal)active?.setEffectiveTimeScale(1);
+      if(hanging){entry.actions[name]?.setEffectiveTimeScale(0);entry.actions[name].time=.08;}else if(traversal){const progress=this.operatorState?.traversal?.elapsed;const routeDuration=traversal==='vault'||traversal==='climb'?.9:.7;entry.actions[name]?.setEffectiveTimeScale(0);if(Number.isFinite(progress))entry.actions[name].time=Math.min(entry.actions[name].getClip().duration-.001,progress/routeDuration*entry.actions[name].getClip().duration);}else if(!nominal)active?.setEffectiveTimeScale(1);
       const carrying=!!entry.carryAction&&['slide','dodge'].includes(name);if(carrying!==entry.carrying){carrying?entry.carryAction.reset().fadeIn(.18).play():entry.carryAction.fadeOut(.18);entry.carrying=carrying;}
-      entry.mixer.update(dt);if(this.operatorState?.weaponClass==='pistol')solvePistol(this,this.library.weaponGrips?.pistol||{right:[0,-.1,-.08],left:[0,-.1,-.15]});if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y-(entry.operator ? .29 : 0):0)-(this.library.profile.procedural_offsets===false?0:this.operatorState?.slide ? .2 : this.operatorState?.crouch ? .22 : 0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
-    this.root.userData.animation=this.operatorState&&this.actions.length?this.actions[0].current:sitting?'sit':jumping?'jump':wave?'wave':gait;
+      entry.mixer.update(dt);if(hanging)solveLedge(this,this.operatorState.ledge);else if(!traversal&&this.library.weaponGrips?.[this.operatorState?.weaponClass])solveWeapon(this,this.library.weaponGrips[this.operatorState.weaponClass],this.operatorState.weaponClass);if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y-(entry.operator ? .29 : 0):0)-(this.library.profile.procedural_offsets===false?0:this.operatorState?.slide ? .2 : this.operatorState?.crouch ? .22 : 0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
+    this.root.userData.animation=hanging?'hang':traversal==='climb'?'climb':this.operatorState&&this.actions.length?this.actions[0].current:sitting?'sit':jumping?'jump':wave?'wave':gait;
   }
   weaponSocket(grips,kind) {return weaponSocket(this,grips,kind);}
   dispose() {if(this.disposed)return;this.disposed=true;for(const entry of this.actions){entry.mixer.stopAllAction();entry.mixer.uncacheRoot(entry.mixer.getRoot());}for(const material of this.ownedMaterials)material.dispose();const skeletons=new Set();for(const object of this.loaded)object.traverse(mesh=>{if(mesh.isSkinnedMesh&&!skeletons.has(mesh.skeleton)){skeletons.add(mesh.skeleton);mesh.skeleton.dispose();}});this.effectMaterial?.dispose();this.root.removeFromParent();this.library.rigs.delete(this);}

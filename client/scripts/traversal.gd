@@ -120,4 +120,16 @@ static func ground_at(zone: Dictionary, position: Vector2, height: float) -> flo
 		collision.configure({"colliders": [collider]})
 		if not collision.clear_at(position, float(zone.get("player_radius", 0.4))):
 			ground = maxf(ground, collider.height)
+	for building in zone.get("buildings", []):
+		if not building.roof.get("climbable", false):
+			continue
+		var point := (position - Movement.vector(building.position)).rotated(building.yaw)
+		var radius := float(zone.get("player_radius", 0.4))
+		var top := float(building.height) + float(building.roof.thickness)
+		if (
+			top <= height + 0.00000001
+			and absf(point.x) <= float(building.footprint.x) / 2 - radius
+			and absf(point.y) <= float(building.footprint.z) / 2 - radius
+		):
+			ground = maxf(ground, top)
 	return ground

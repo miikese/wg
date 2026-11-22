@@ -28,6 +28,15 @@ func receive(entity: Dictionary) -> void:
 	operator_state = preload("res://scripts/tactical_movement.gd").presentation(
 		entity.get("movement", {})
 	)
+	operator_state.pitch = float(entity.get("aim", {}).get("pitch", 0))
+	var handling: Dictionary = entity.get("handling", {})
+	operator_state.aim = handling.get("aim", false)
+	operator_state.fire = (
+		int(handling.get("fire_until", 0)) > int(Time.get_unix_time_from_system() * 1000)
+	)
+	operator_state.reload = (
+		int(handling.get("reload_until", 0)) > int(Time.get_unix_time_from_system() * 1000)
+	)
 	operator_state.vertical_velocity = float(entity.get("flight", {}).get("velocity", 0))
 	ground_height = float(entity.get("flight", {}).get("ground", 0))
 	authoritative_yaw = float(entity.get("yaw", rotation.y))
@@ -88,7 +97,7 @@ func _process(delta: float) -> void:
 	):
 		visual_height -= 0.2 if operator_state.get("slide", false) else 0.22
 	geometry.position.y = lerpf(geometry.position.y, visual_height, minf(1, delta * 12))
-	if operator_state.get("mode", "") in ["vault", "mantle"]:
+	if operator_state.get("mode", "") in ["vault", "mantle", "climb", "hang"]:
 		rotation.y = authoritative_yaw
 	geometry.animate(
 		displacement.length() / maxf(delta, 0.001),

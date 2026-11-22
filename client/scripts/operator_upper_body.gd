@@ -12,7 +12,10 @@ var character: Node3D
 var weapon_class := ""
 var palms: Dictionary = {}
 var carrying := false
-var pistol_grips: Dictionary = {}
+var grips: Dictionary = {}
+var holds: Dictionary = {}
+var state: Dictionary = {}
+var weapon_socket: Dictionary = {}
 
 
 func select(value: String) -> void:
@@ -30,8 +33,17 @@ func _process(delta: float) -> void:
 
 func _process_modification() -> void:
 	_apply_action()
-	if weapon_class == "pistol" and is_instance_valid(character):
-		WeaponPose.pistol(get_skeleton(), profile, character, pistol_grips)
+	if not state.get("ledge", {}).get("id", "").is_empty():
+		WeaponPose.grip_ledge(get_skeleton(), profile, state.ledge)
+		weapon_socket = {}
+	elif state.get("mode", "") in ["climb", "vault", "mantle"]:
+		weapon_socket = {}
+	elif grips.has(weapon_class) and holds.has(weapon_class) and is_instance_valid(character):
+		var transform := WeaponPose.hold(
+			get_skeleton(), profile, character, holds[weapon_class], state
+		)
+		WeaponPose.solve_weapon(get_skeleton(), profile, character, grips[weapon_class], transform)
+		weapon_socket = {"transform": transform}
 	if is_instance_valid(character):
 		palms = WeaponPose.points(get_skeleton(), profile, character)
 

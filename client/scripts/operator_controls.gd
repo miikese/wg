@@ -3,6 +3,7 @@ extends Control
 signal dodged(direction: Vector2)
 signal jumped
 signal reloaded
+signal combat_action(action: String)
 signal looked(relative: Vector2)
 var fingers: Dictionary = {}
 var movement := Vector2.ZERO
@@ -13,6 +14,7 @@ var enabled := false
 var touch_enabled := false
 var buttons: Dictionary = {}
 var combat: Dictionary = {}
+var health: Dictionary = {}
 var locomotion: Dictionary = {}
 var traversal_kind := ""
 
@@ -52,7 +54,10 @@ func _process(_delta: float) -> void:
 		"sprint": Rect2(Vector2(48, screen.y - 245), Vector2(56, 48)),
 		"tactical": Rect2(Vector2(115, screen.y - 245), Vector2(56, 48)),
 		"dodge_l": Rect2(screen - Vector2(320, 225), Vector2(62, 46)),
-		"dodge_r": Rect2(screen - Vector2(320, 170), Vector2(62, 46))
+		"dodge_r": Rect2(screen - Vector2(320, 170), Vector2(62, 46)),
+		"deploy": Rect2(Vector2(screen.x / 2 - 104, 92), Vector2(64, 36)),
+		"leave": Rect2(Vector2(screen.x / 2 - 32, 92), Vector2(64, 36)),
+		"mode": Rect2(Vector2(screen.x / 2 + 40, 92), Vector2(64, 36))
 	}
 	visible = enabled
 	if visible:
@@ -78,15 +83,20 @@ func _input(event: InputEvent) -> void:
 				origin = event.position
 			fingers[event.index] = role
 			if role == "jump":
+				actions.grab = actions.get("grab", 0) + 1
 				jumped.emit()
 			elif role in ["dodge_l", "dodge_r"]:
 				dodged.emit(Vector2.LEFT if role == "dodge_l" else Vector2.RIGHT)
 			elif role == "reload":
 				reloaded.emit()
+			elif role in ["deploy", "leave", "mode"]:
+				combat_action.emit(role)
 			elif role != "look" and role != "move":
 				actions[role] = actions.get(role, 0) + 1
 		elif fingers.has(event.index):
 			var role: String = fingers[event.index]
+			if role == "jump":
+				actions.grab = maxi(0, int(actions.get("grab", 0)) - 1)
 			fingers.erase(event.index)
 			if role == "move":
 				movement = Vector2.ZERO
@@ -106,13 +116,24 @@ func _draw() -> void:
 	draw_string(
 		font,
 		Vector2(22, size.y - 48),
-		operator_name + " / 100 HP",
+		(
+			operator_name
+			+ " / %d HP" % int(health.get("hp", 100) if health.get("active", false) else 100)
+		),
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		14,
 		Color("e8e2c8")
 	)
-	draw_rect(Rect2(22, size.y - 35, 145, 4), Color("d6c997"))
+	draw_rect(
+		Rect2(
+			22,
+			size.y - 35,
+			145 * (float(health.get("hp", 100)) / 100 if health.get("active", false) else 1),
+			4
+		),
+		Color("d6c997")
+	)
 	draw_rect(
 		Rect2(22, size.y - 24, 145 * float(locomotion.get("stamina", 0)) / 100.0, 3),
 		Color("79a9a2")

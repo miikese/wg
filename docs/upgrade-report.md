@@ -300,3 +300,39 @@ licensed operator rendering pass. The browser climbing smoke initially failed
 its sprint-to-fire feedback assertion; it is recorded as a failure until fixed
 and rerun. Client ballistics rendering and connected two-player acceptance remain
 in progress at this milestone. Warden is retained; no asset is redownloaded.
+
+## Connected client acceptance — 2026-11-22
+
+Both clients consume accepted shot events and snapshot/shot destruction updates.
+They show oriented authoritative impact marks, bounded particles/glass fragments,
+progressive crack lines, hidden broken panes, server HP and functional deployment,
+town return and fire-mode controls (F8/F9/F10 or the visible/touch buttons).
+Semi-auto release is explicit. Accepted shot/reload timing and aim replicate to
+remote upper-body animation while local locomotion stays active. The weapon frame
+uses a fixed authored carry/aim/sprint pitch; recoil clips cannot twist its frame.
+Both arms solve to its grips and to world contacts while hanging.
+
+Actual connected browser checks pass: sprint really increases speed; firing lowers
+sprint and continues movement; Warden catches/climbs the crate; two rendered guests
+see matching body damage, ammo, sniper death and respawn; saved 8x build restores;
+glass cracks/breaks replicate and a validated vault clears the broken window.
+Actual native main scene with a second independent native transport passes ammo,
+shot effects, sniper/body damage, death/respawn and observer replication. Native
+climbing also passes using real keyboard events, with both contacts below 3.5 cm.
+The native check is one graphical game plus a second connected native transport,
+not two physical devices. Renderer screenshots are llvmpipe/SwiftShader Linux.
+
+A corrective same-zone snapshot originally reused a sent sequence and marked the
+browser session stopped. Input sequences now stay monotonic for the same player;
+ordinary rejected actions show feedback and keep the connection usable. Initial
+fixed-time smoke assertions were replaced with waiting for authoritative responses;
+prior failures are retained above. Focused Node suites, world/protocol tests/vet,
+Godot import and gdtoolkit lint pass. Screenshots were visually inspected; the
+original Warden remains conspicuously armored/futuristic and does not satisfy the
+requested contemporary face/cap/uniform reference. Terrain foot IK, bespoke
+reloads/death animation and final weapon art are not claimed by this milestone.
+
+![Native ledge contact](media/shooter-native-grip.png)
+![Native connected combat](media/shooter-native-combat.png)
+![Browser climb landing](media/shooter-browser-climb.png)
+![Browser broken-window traversal](media/shooter-browser-window.png)

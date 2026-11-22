@@ -500,3 +500,16 @@ while retargeted slide/dodge animates torso/legs, and hide weapons during hand
 traversal. Scopes magnify the actual game camera; receiver art is hidden during
 magnified first-person aiming so it cannot cover the sight. These changes do not
 claim universal production IK or detailed firearm assets.
+
+### 2026-11-22 — Resume shooter authority and protect the social town
+
+Live player damage is opt-in in an authored arena; practice shots and breakable
+world windows remain available outside it, without altering mission rewards or
+saved wardrobe/loadouts. Glass destruction is bounded ephemeral zone state,
+published on snapshots/reconnects, and admits only authored clear traversal paths.
+Unknown materials block bullets. Existing open cafe traversal is preserved; the
+counter-blocked back window is excluded from new vaults. Original Warden stays
+until a contemporary replacement is licensed and verified in both clients.
+Corrective snapshots preserve sequence monotonicity; rejected actions are
+recoverable. Local/native/browser art acceptance uses software rendering and
+cannot stand in for Windows/Android hardware acceptance.

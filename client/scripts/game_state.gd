@@ -34,6 +34,7 @@ var clock: Dictionary = {}
 var clock_received_ms := 0
 var mission_received_ms := 0
 var generation := 0
+var surfaces: Dictionary = {}
 
 
 func _init() -> void:
@@ -76,7 +77,9 @@ func apply(frame: Dictionary) -> bool:
 			else:
 				for definition in world.zones:
 					if definition.id == zone_id:
-						zone = definition
+						zone = definition.duplicate(true)
+			surfaces.clear()
+			apply_surfaces(frame.get("surfaces", []))
 			collision.configure(zone)
 			pending.clear()
 			if transferring:
@@ -225,6 +228,8 @@ func advance(position: Vector2, direction: Vector2) -> Vector2:
 
 
 func can_move() -> bool:
+	if public_self.get("health", {}).get("dead", false):
+		return false
 	if zone_id.is_empty() or zone.is_empty():
 		return false
 	if not mission.is_empty():
@@ -244,9 +249,18 @@ func can_move() -> bool:
 
 
 func _predict_step(entry: Dictionary) -> void:
+	if not movement.get("ledge", {}).get("id", "").is_empty():
+		movement.velocity = {"x": 0.0, "z": 0.0}
+		return
 	var action: Dictionary = movement.get("traversal", {})
 	if not action.get("route_id", "").is_empty():
-		for target in Traversal.targets(zone):
+		var routes: Array = Traversal.targets(zone)
+		if action.has("climb_route"):
+			var route: Dictionary = action.climb_route.duplicate(true)
+			route.start = vector(route.start)
+			route.end = vector(route.end)
+			routes.append(route)
+		for target in routes:
 			if target.id == action.route_id:
 				var duration: float = target.duration
 				action = action.duplicate(true)
@@ -376,3 +390,14 @@ func nearby_traversal() -> Dictionary:
 	if not entity.get("pose", {}).is_empty():
 		return {}
 	return Traversal.nearby(zone, predicted, float(entity.get("yaw", 0)), flight.x)
+
+
+func apply_surfaces(updates: Array) -> void:
+	for state in updates:
+		surfaces[state.id] = state
+		if not state.get("broken", false):
+			continue
+		for building in zone.get("buildings", []):
+			for index in building.windows.size():
+				if state.id == "%s:window:%d" % [building.id, index]:
+					building.windows[index].open = true

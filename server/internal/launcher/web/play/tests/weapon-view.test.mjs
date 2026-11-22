@@ -31,3 +31,10 @@ test('Warden animated palms contact both rifle grips and pistol IK preserves com
  const palms=gripPoints(rig);assert.ok(Math.abs(palms.right.distanceTo(palms.left)-.07)<.005);
  library.dispose();
 });
+
+
+test('firing recoil tracks cannot twist the rigid aimed weapon socket',async()=>{
+ const library=new CharacterLibrary({operator:hub.operator,profile:hub.operator_profile,gaitSpeeds:hub.animation_speeds});library.weaponGrips=hub.weapon_grips;library.weaponHolds=hub.weapon_holds;library.asset=async()=>asset;
+ const rig=library.create({});await new Promise(resolve=>setTimeout(resolve,0));rig.operatorState={aim:true,fire:true,pitch:.2,weaponClass:'rifle'};
+ let previous;for(let i=0;i<30;i++){rig.update(.05,4.8,0,1000+i*50);const socket=rig.weaponSocket(hub.weapon_grips.rifle,'rifle');if(previous)assert.ok(previous.angleTo(socket.quaternion)<1e-6,'fire changed gun angle');previous=socket.quaternion.clone();assert.equal(socket.scale,1);const palms=gripPoints(rig),right=new THREE.Vector3(...hub.weapon_grips.rifle.right).applyQuaternion(socket.quaternion).add(socket.position);assert.ok(right.distanceTo(palms.right)<.01,'hand lost rigid grip');}library.dispose();
+});

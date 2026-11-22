@@ -75,12 +75,11 @@ func _ready() -> void:
 			upper_body.bone_prefixes = operator_profile.get("upper_body", [])
 			upper_body.profile = operator_profile
 			upper_body.character = self
-			upper_body.pistol_grips = (
-				JSON
-				. parse_string(FileAccess.get_file_as_string("res://data/client_hub.json"))
-				. get("weapon_grips", {})
-				. get("pistol", {})
+			var hub: Dictionary = JSON.parse_string(
+				FileAccess.get_file_as_string("res://data/client_hub.json")
 			)
+			upper_body.grips = hub.get("weapon_grips", {})
+			upper_body.holds = hub.get("weapon_holds", {})
 			rigs[0].add_child(upper_body)
 		animate(0, false)
 	else:
@@ -187,6 +186,8 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 		gait = "fall"
 	elif not airborne and landing_remaining > 0 and animator.has_animation("land"):
 		gait = "land"
+	if not airborne and state.get("mode", "") == "walk" and speed > 0.2:
+		gait = "walk"
 	if not airborne and state.get("crouch", false):
 		gait = "crouch" if speed > 0.2 else "crouch_idle"
 	var action := ""
@@ -222,8 +223,12 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 		gait = "land"
 		action = ""
 	var traversal_mode: String = state.get("mode", "")
-	if traversal_mode in ["vault", "mantle"]:
-		gait = traversal_mode
+	if traversal_mode in ["vault", "mantle", "climb", "hang"]:
+		gait = (
+			"fall"
+			if traversal_mode == "hang"
+			else "mantle" if traversal_mode == "climb" else traversal_mode
+		)
 		action = ""
 	if locomotion != gait and animator.has_animation(gait):
 		animator.play(gait, 0.18)
@@ -250,10 +255,29 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 			true
 		)
 	if is_instance_valid(upper_body):
+		upper_body.state = state
 		upper_body.weapon_class = state.get("weapon_class", "")
 		upper_body.carrying = gait in ["slide", "dodge"] and operator_profile.has("carry_prefixes")
 		upper_body.select("idle" if upper_body.carrying else action)
-	animation = action if not action.is_empty() else gait
+	if traversal_mode == "hang":
+		animator.pause()
+		animator.seek(0.08, true)
+		if is_instance_valid(upper_body):
+			upper_body._process_modification()
+	elif traversal_mode == "climb":
+		animator.pause()
+		animator.seek(
+			(
+				clampf(float(state.get("traversal", {}).get("elapsed", 0)) / .9, 0, .999)
+				* animator.get_animation("mantle").length
+			),
+			true
+		)
+	animation = (
+		traversal_mode
+		if traversal_mode in ["hang", "climb"]
+		else action if not action.is_empty() else gait
+	)
 
 
 func _paint_operator(outfit: Dictionary) -> void:
@@ -297,6 +321,8 @@ func _paint_operator(outfit: Dictionary) -> void:
 
 
 func weapon_transform(grips: Dictionary, kind: String) -> Dictionary:
+	if is_instance_valid(upper_body) and not upper_body.weapon_socket.is_empty():
+		return upper_body.weapon_socket
 	if not is_instance_valid(operator_skeleton):
 		return {}
 	var palms: Dictionary = WeaponPose.points(operator_skeleton, operator_profile, self)

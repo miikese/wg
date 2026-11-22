@@ -1,4 +1,5 @@
 import {collisionFor} from './collision.js';
+import {applyDestruction} from './destruction.js';
 import {traversalTargets,sampleTraversal,groundAt} from './traversal.js';
 import {movementState,advanceMovement} from './tactical.js';
 export const STEP = 0.05;
@@ -72,9 +73,10 @@ export class WorldModel {
     this.entities.set(e.id, entity);
   }
   snapshot(m, house) {
-    const transfer = this.zoneID && this.zoneID !== m.zone_id;
-    this.entities.clear(); this.pending = []; this.mission = null; this.zoneID = m.zone_id; this.selfID = m.self_id; this.tick = m.tick; this.seq = transfer ? Math.max(this.seq, m.last_seq) : m.last_seq;
+    const transfer = this.zoneID && this.zoneID !== m.zone_id, continuing=this.selfID===m.self_id;
+    this.entities.clear(); this.pending = []; this.mission = null; this.zoneID = m.zone_id; this.selfID = m.self_id; this.tick = m.tick; this.seq = continuing||transfer ? Math.max(this.seq, m.last_seq) : m.last_seq;
     this.zone = m.zone_id.startsWith('house:') && house ? {bounds:{min:house.layout.min,max:house.layout.max},speed:house.layout.speed,jump:this.content.world.zones.find(z=>z.id===house.layout.zone_id)?.jump,movement:this.content.world.zones.find(z=>z.id===house.layout.zone_id)?.movement} : this.content.world.zones.find(z => z.id === m.zone_id) || this.content.world.zones[0];
+    this.zone=structuredClone(this.zone);this.surfaces=applyDestruction(this.zone,m.surfaces,new Map());
     this.collision=collisionFor(this.zone);
     for (const e of m.entities || []) this.sample(e);
     const self = this.entities.get(this.selfID);
@@ -85,9 +87,10 @@ export class WorldModel {
     this.updatedAt = this.now();
   }
   predictStep(input) {
+    if(this.movement.ledge?.id){this.movement={...this.movement,mode:'hang',velocity:{x:0,z:0}};this.flightAt=this.now();return;}
     const action=this.movement.traversal;
     if(action?.route_id){
-      const route=traversalTargets(this.zone).find(t=>t.id===action.route_id);
+      const route=action.climb_route||traversalTargets(this.zone).find(t=>t.id===action.route_id);
       if(route){const elapsed=action.returning?Math.max(0,action.elapsed-STEP):Math.min(route.duration,action.elapsed+STEP),sample=sampleTraversal(route,{...action,elapsed});this.position=sample.position;this.flight={height:sample.height,velocity:0,ground:elapsed>=route.duration?route.end_height:route.start_height};this.flightAt=this.now();this.movement={...this.movement,traversal:{...action,elapsed},velocity:{x:0,z:0}};if(elapsed>=route.duration||action.returning&&elapsed===0){this.movement.traversal={};this.movement.mode='idle';}return;}
     }
     this.flight={...this.flight,ground:groundAt(this.zone,this.position,this.flight.height)};
@@ -140,7 +143,7 @@ export class WorldModel {
     this.pending.push(input);this.predictStep(input);return input;
   }
   renderFlight(e,delay=100) {
-    if(e.id===this.selfID&&this.movement.traversal?.route_id)return this.flight;
+    if(e.id===this.selfID&&(this.movement.traversal?.route_id||this.movement.ledge?.id))return this.flight;
     if(e.id===this.selfID)return advanceFlight(this.flight,false,this.zone.jump,Math.min(STEP,Math.max(0,(this.now()-this.flightAt)/1000)));
     const samples=e.samples||[];if(!samples.length)return e.flight||groundedFlight();
     const target=this.now()-delay;if(target<=samples[0].at)return samples[0].flight;

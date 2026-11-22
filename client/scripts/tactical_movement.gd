@@ -27,6 +27,7 @@ static func presentation(state: Dictionary) -> Dictionary:
 	var mode: String = state.get("mode", "idle")
 	return {
 		"mode": mode,
+		"ledge": state.get("ledge", {}),
 		"traversal": state.get("traversal", {}),
 		"crouch": mode in ["crouch", "slide"],
 		"sprint": mode in ["sprint", "tactical"],
@@ -52,6 +53,9 @@ static func advance(
 		}
 	var result := state.duplicate(true) if not state.get("mode", "").is_empty() else initial(config)
 	var velocity := vector(result.get("velocity", {}))
+	result.fire_recovery = maxf(0, float(result.get("fire_recovery", 0)) - dt)
+	if request.get("fire", false) and result.mode in ["sprint", "tactical"]:
+		result.fire_recovery = maxf(result.fire_recovery, float(config.get("sprint_to_fire", 0)))
 	result.dodge_cooldown = maxf(0, float(result.dodge_cooldown) - dt)
 	result.slide_cooldown = maxf(0, float(result.slide_cooldown) - dt)
 	if not lease:
@@ -122,6 +126,8 @@ static func advance(
 					or result.stamina <= 0
 					or not grounded
 					or aiming
+					or intent.get("fire", false)
+					or result.fire_recovery > 0
 					or move.length() <= 0.1
 				)
 			):

@@ -273,8 +273,16 @@ type Pose struct {
 	TargetID string `json:"target_id"`
 }
 
+// WeaponHandling publishes accepted weapon action timing to nearby observers.
+type WeaponHandling struct {
+	Aim         bool  `json:"aim"`
+	FireUntil   int64 `json:"fire_until,omitempty"`
+	ReloadUntil int64 `json:"reload_until,omitempty"`
+}
+
 // Entity contains server-derived identity, ground position, flight, facing, pose, and appearance.
 type Entity struct {
+	Handling          WeaponHandling    `json:"handling"`
 	Health            combat.Health     `json:"health"`
 	Kind              string            `json:"kind,omitempty"`
 	Aim               AimAngles         `json:"aim"`
@@ -293,6 +301,7 @@ type Entity struct {
 
 // entityEncoding is immutable so queued frames can safely share it across writers.
 type entityEncoding struct {
+	Handling          WeaponHandling
 	Health            combat.Health
 	Kind              string
 	Aim               AimAngles
@@ -311,7 +320,7 @@ type entityEncoding struct {
 }
 
 func (e Entity) encodingMatches() bool {
-	return e.encoding != nil && e.encoding.ID == e.ID && e.encoding.Name == e.Name && e.encoding.Position == e.Position && e.encoding.Flight == e.Flight && e.encoding.Movement == e.Movement && e.encoding.Yaw == e.Yaw && e.encoding.Aim == e.Aim && e.encoding.Health == e.Health && e.encoding.Kind == e.Kind && SameEquipment(e.encoding.Equipment, e.Equipment) && samePose(e.encoding.Pose, e.Pose) && e.encoding.AppearanceVersion == e.AppearanceVersion && (e.Appearance == nil || e.encoding.Appearance != nil && *e.encoding.Appearance == *e.Appearance)
+	return e.encoding != nil && e.encoding.ID == e.ID && e.encoding.Name == e.Name && e.encoding.Position == e.Position && e.encoding.Flight == e.Flight && e.encoding.Movement == e.Movement && e.encoding.Yaw == e.Yaw && e.encoding.Aim == e.Aim && e.encoding.Health == e.Health && e.encoding.Handling == e.Handling && e.encoding.Kind == e.Kind && SameEquipment(e.encoding.Equipment, e.Equipment) && samePose(e.encoding.Pose, e.Pose) && e.encoding.AppearanceVersion == e.AppearanceVersion && (e.Appearance == nil || e.encoding.Appearance != nil && *e.encoding.Appearance == *e.Appearance)
 }
 
 // SameEquipment compares immutable public catalog selections for snapshots and caches.
@@ -351,7 +360,7 @@ func (e Entity) WithCachedJSON() Entity {
 		value := *e.Equipment
 		equipment = &value
 	}
-	e.encoding = &entityEncoding{Health: e.Health, Kind: e.Kind, Aim: e.Aim, Equipment: equipment, Movement: e.Movement, Flight: e.Flight, ID: e.ID, Name: e.Name, Position: e.Position, Yaw: e.Yaw, Pose: pose, AppearanceVersion: e.AppearanceVersion, Appearance: appearance, data: raw, withoutAppearance: withoutAppearance}
+	e.encoding = &entityEncoding{Handling: e.Handling, Health: e.Health, Kind: e.Kind, Aim: e.Aim, Equipment: equipment, Movement: e.Movement, Flight: e.Flight, ID: e.ID, Name: e.Name, Position: e.Position, Yaw: e.Yaw, Pose: pose, AppearanceVersion: e.AppearanceVersion, Appearance: appearance, data: raw, withoutAppearance: withoutAppearance}
 	return e
 }
 

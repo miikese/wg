@@ -73,7 +73,5 @@ func _run() -> void:
 	rig.queue_free()
 	net.free()
 	await process_frame
-	print(
-		"PASS native gunsmith classes/parts/inspection/commands and pistol IK"
-	)
+	print("PASS native gunsmith classes/parts/inspection/commands and pistol IK")
 	quit()

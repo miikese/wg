@@ -189,7 +189,10 @@ func _process(delta: float) -> void:
 		)
 		if stick.length() > 0.18:
 			look(stick * delta * 300)
-	var traversing: bool = not model.movement.get("traversal", {}).get("route_id", "").is_empty()
+	var traversing: bool = (
+		not model.movement.get("traversal", {}).get("route_id", "").is_empty()
+		or not model.movement.get("ledge", {}).get("id", "").is_empty()
+	)
 	for id in actors:
 		if id == model.self_id:
 			var target := Vector3(model.predicted.x, model.flight.x, model.predicted.y)
@@ -231,6 +234,7 @@ func _process(delta: float) -> void:
 	focus = camera_focus
 	if is_instance_valid(city):
 		city.update_player(model.predicted, first_person)
+		city.update_surfaces(model.surfaces)
 	if is_instance_valid(practice_range):
 		var kind := "rifle"
 		for weapon in model.zone.get("training", {}).get("weapons", []):

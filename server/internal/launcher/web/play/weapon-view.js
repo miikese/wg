@@ -36,7 +36,7 @@ export class WeaponView {
       if(!equipment?.weapon)continue;
       const className=training.weapons.find(w=>w.id===equipment.weapon)?.class||'rifle',build=JSON.stringify([className,equipment]);let view=this.third.get(id);
       if(!view||view.key!==build||view.rig!==entry.rig){view?.model.removeFromParent();view={key:build,rig:entry.rig,model:this.factory.create(className,equipment)};entry.rig.root.add(view.model);this.third.set(id,view);}
-      const pose=entry.rig.operatorState?.mode,socket=entry.rig.weaponSocket(this.renderer.scene.weapon_grips[className],className);view.model.visible=!!socket&&!['vault','mantle'].includes(pose)&&!(id===this.renderer.model.selfID&&first);
+      const pose=entry.rig.operatorState?.mode,socket=entry.rig.weaponSocket(this.renderer.scene.weapon_grips[className],className);view.model.visible=!!socket&&!['vault','mantle','climb','hang'].includes(pose)&&!(id===this.renderer.model.selfID&&first);
       if(socket){view.model.position.copy(socket.position);view.model.quaternion.copy(socket.quaternion);view.model.scale.setScalar(socket.scale);}
       view.model.userData.ignoreBudget=true;
     }

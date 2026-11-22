@@ -188,7 +188,9 @@ func update_actors(
 		var socket: Dictionary = rig.weapon_transform(grip_profiles[kind], kind)
 		node.visible = (
 			not socket.is_empty()
-			and not actors[id].operator_state.get("mode", "") in ["vault", "mantle"]
+			and not (
+				actors[id].operator_state.get("mode", "") in ["vault", "mantle", "climb", "hang"]
+			)
 			and not (id == self_id and first)
 		)
 		if not socket.is_empty():
@@ -198,3 +200,12 @@ func update_actors(
 			if is_instance_valid(third_views[id].node):
 				third_views[id].node.queue_free()
 			third_views.erase(id)
+
+
+func receive_shot(event: Dictionary) -> void:
+	var effects := get_node_or_null("BallisticEffects")
+	if effects == null:
+		effects = preload("res://scripts/ballistic_effects.gd").new()
+		effects.name = "BallisticEffects"
+		add_child(effects)
+	effects.shot(event)

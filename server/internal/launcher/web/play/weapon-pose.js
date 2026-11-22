@@ -11,6 +11,12 @@ export function gripPoints(rig) {
 }
 // Fit authored receiver grip points to animated palms in character-space units.
 export function weaponSocket(rig,grips,kind) {
+  if(rig.library.weaponHolds?.[kind]) {
+    const object=rig.loaded[0],head=object&&bone(object,rig.library.profile.bones?.head);if(!head)return null;
+    rig.root.updateMatrixWorld(true);const state=rig.operatorState||{},mode=state.aim||state.fire?'aim':state.mode==='tactical'?'tactical':state.sprint?'sprint':'carry',hold=rig.library.weaponHolds[kind][mode];
+    const position=rig.root.worldToLocal(head.getWorldPosition(new THREE.Vector3())).add(v(hold.offset)),quaternion=new THREE.Quaternion().setFromEuler(new THREE.Euler(hold.pitch+(mode==='aim'?(state.pitch||0):0),0,0));
+    return {position,quaternion,scale:1};
+  }
   const points=gripPoints(rig);if(!points)return null;
   const right=v(grips.right),left=v(grips.left),local=left.clone().sub(right),target=points.left.clone().sub(points.right);
   const frame=direction=>new THREE.Matrix4().lookAt(new THREE.Vector3(),direction,new THREE.Vector3(0,1,0));
@@ -25,22 +31,21 @@ function rotateWorld(object,delta) {
   const parent=object.parent.getWorldQuaternion(new THREE.Quaternion()).invert();object.quaternion.copy(parent.multiply(world));object.updateWorldMatrix(false,true);
 }
 // Two-bone support-arm solve keeps the compact pistol's support hand on its grip.
-export function solvePistol(rig,grips) {
-  const object=rig.loaded[0],mapping=rig.library.profile.bones||{},palms=gripPoints(rig);
-  if(!object||!mapping.arm_left||!palms)return;
-  const center=palms.right.clone();center.x=0;
-  for(const side of ['right','left']) {
-    const upper=bone(object,mapping['arm_'+side]),lower=bone(object,mapping['forearm_'+side]),hand=bone(object,mapping['hand_'+side]),finger=bone(object,rig.library.profile.grip_bones?.[side]);
-    if(!upper||!lower||!hand||!finger)continue;
-    const target=rig.root.localToWorld(center.clone().add(side==='left'?v(grips.left).sub(v(grips.right)):new THREE.Vector3()));
-    const A=upper.getWorldPosition(new THREE.Vector3()),B=lower.getWorldPosition(new THREE.Vector3()),C=hand.getWorldPosition(new THREE.Vector3()),F=finger.getWorldPosition(new THREE.Vector3());
-    const wristRotation=hand.getWorldQuaternion(new THREE.Quaternion());target.sub(F.sub(C));
-    const l1=A.distanceTo(B),l2=B.distanceTo(C),direction=target.clone().sub(A),distance=THREE.MathUtils.clamp(direction.length(),Math.abs(l1-l2)+.001,l1+l2-.001);direction.normalize();
-    let bend=B.clone().sub(A);bend.addScaledVector(direction,-bend.dot(direction));if(bend.lengthSq()<1e-8)bend.set(side==='left'?-1:1,0,0);bend.normalize();
-    const cosine=THREE.MathUtils.clamp((l1*l1+distance*distance-l2*l2)/(2*l1*distance),-1,1),elbow=A.clone().addScaledVector(direction,l1*cosine).addScaledVector(bend,l1*Math.sqrt(1-cosine*cosine));
-    rotateWorld(upper,new THREE.Quaternion().setFromUnitVectors(B.sub(A).normalize(),elbow.sub(A).normalize()));
-    const nextB=lower.getWorldPosition(new THREE.Vector3()),nextC=hand.getWorldPosition(new THREE.Vector3());
-    rotateWorld(lower,new THREE.Quaternion().setFromUnitVectors(nextC.sub(nextB).normalize(),target.sub(nextB).normalize()));
-    hand.quaternion.copy(hand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(wristRotation));hand.updateWorldMatrix(false,true);
-  }
+export function solveWeapon(rig,grips,kind='pistol') {
+ const socket=weaponSocket(rig,grips,kind);if(!socket)return;
+ const targets=Object.fromEntries(['right','left'].map(side=>[side,rig.root.localToWorld(v(grips[side]).multiplyScalar(socket.scale).applyQuaternion(socket.quaternion).add(socket.position))]));solveTargets(rig,targets);
+}
+export const solvePistol=(rig,grips)=>solveWeapon(rig,grips,'pistol');
+export function solveLedge(rig,ledge) {solveTargets(rig,Object.fromEntries(['right','left'].map(side=>[side,new THREE.Vector3(ledge[side].x,ledge[side].y,ledge[side].z)])));}
+function solveTargets(rig,targets) {
+ const object=rig.loaded[0],mapping=rig.library.profile.bones||{};if(!object||!mapping.arm_left)return;
+ rig.root.updateMatrixWorld(true);
+ for(const side of ['right','left']){
+  const upper=bone(object,mapping['arm_'+side]),lower=bone(object,mapping['forearm_'+side]),hand=bone(object,mapping['hand_'+side]),finger=bone(object,rig.library.profile.grip_bones?.[side]);if(!upper||!lower||!hand||!finger)continue;
+  const target=targets[side].clone(),A=upper.getWorldPosition(new THREE.Vector3()),B=lower.getWorldPosition(new THREE.Vector3()),C=hand.getWorldPosition(new THREE.Vector3()),F=finger.getWorldPosition(new THREE.Vector3()),rotation=hand.getWorldQuaternion(new THREE.Quaternion());target.sub(F.sub(C));
+  const l1=A.distanceTo(B),l2=B.distanceTo(C),direction=target.clone().sub(A),distance=THREE.MathUtils.clamp(direction.length(),Math.abs(l1-l2)+.001,l1+l2-.001);direction.normalize();
+  let bend=B.clone().sub(A);bend.addScaledVector(direction,-bend.dot(direction));if(bend.lengthSq()<1e-8)bend.set(side==='left'?-1:1,0,0);bend.normalize();
+  const cosine=THREE.MathUtils.clamp((l1*l1+distance*distance-l2*l2)/(2*l1*distance),-1,1),elbow=A.clone().addScaledVector(direction,l1*cosine).addScaledVector(bend,l1*Math.sqrt(1-cosine*cosine));
+  rotateWorld(upper,new THREE.Quaternion().setFromUnitVectors(B.sub(A).normalize(),elbow.sub(A).normalize()));const nextB=lower.getWorldPosition(new THREE.Vector3()),nextC=hand.getWorldPosition(new THREE.Vector3());rotateWorld(lower,new THREE.Quaternion().setFromUnitVectors(nextC.sub(nextB).normalize(),target.sub(nextB).normalize()));hand.quaternion.copy(hand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(rotation));hand.updateWorldMatrix(false,true);
+ }
 }

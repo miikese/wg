@@ -90,6 +90,13 @@ func (w *World) applyCombat(cmd command, now time.Time) result {
 	if err != nil {
 		return result{err: ErrInput}
 	}
+	p.entity.Handling.ReloadUntil = now.UnixMilli() + state.ReloadMS
+	if state.ReloadMS == 0 {
+		p.entity.Handling.ReloadUntil = 0
+	}
+	if state.Shots > before {
+		p.entity.Handling.FireUntil = now.Add(140 * time.Millisecond).UnixMilli()
+	}
 	if state.Shots > before && z.cfg.Training.Rules != nil {
 		state = w.traceShot(z, p, cmd.combat, state, now)
 	}

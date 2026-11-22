@@ -349,6 +349,7 @@ func (w *World) apply(cmd command, now time.Time) result {
 		if cmd.aim != nil {
 			p.entity.Aim = *cmd.aim
 		}
+		p.entity.Handling.Aim = cmd.movement != nil && cmd.movement.Aim
 		p.movement = locomotion.MergeIntent(p.movement, cmd.movement)
 		p.jumpHeld = cmd.jump
 		p.move, p.seq, p.inputAt = cmd.move, cmd.seq, now
@@ -451,7 +452,7 @@ func (w *World) step(now time.Time) {
 				visible[entity.ID] = entity
 				if old, ok := p.visible[entity.ID]; !ok {
 					msg.Added = append(msg.Added, entity)
-				} else if old.ID != entity.ID || old.Name != entity.Name || old.Position != entity.Position || old.Yaw != entity.Yaw || old.Aim != entity.Aim || old.Health != entity.Health || old.Flight != entity.Flight || old.Movement != entity.Movement || old.Pose != entity.Pose || !protocol.SameEquipment(old.Equipment, entity.Equipment) || old.AppearanceVersion != entity.AppearanceVersion {
+				} else if old.ID != entity.ID || old.Name != entity.Name || old.Position != entity.Position || old.Yaw != entity.Yaw || old.Aim != entity.Aim || old.Health != entity.Health || old.Handling != entity.Handling || old.Flight != entity.Flight || old.Movement != entity.Movement || old.Pose != entity.Pose || !protocol.SameEquipment(old.Equipment, entity.Equipment) || old.AppearanceVersion != entity.AppearanceVersion {
 					if msg.Updated == nil {
 						msg.Updated = make([]protocol.Entity, 0, len(p.visible))
 					}

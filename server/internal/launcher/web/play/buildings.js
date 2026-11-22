@@ -4,7 +4,7 @@ import {buildingAt,toLocal,wallPoint,wallPanels,doorPosition,cameraObstacles} fr
 // Shared box geometry, per-wall instance batches, and a fixed nearby light pool.
 export class BuildingRooms {
   constructor(zone){
-    this.zone=zone;this.root=new THREE.Group();this.root.name='shared_buildings';this.geometry=new THREE.BoxGeometry(1,1,1);this.materials=[];this.rooms=[];this.obstacles=cameraObstacles(zone);
+    this.zone=zone;this.root=new THREE.Group();this.root.name='shared_buildings';this.geometry=new THREE.BoxGeometry(1,1,1);this.materials=[];this.rooms=[];this.glass=new Map();this.cracks=new Map();this.obstacles=cameraObstacles(zone);
     for(const b of zone.buildings||[])this.rooms.push(this.build(b));
     this.lights=Array.from({length:4},()=>{const light=new THREE.PointLight('#ffd19a',0,13,2);light.castShadow=false;light.visible=false;this.root.add(light);return light;});
   }
@@ -26,7 +26,7 @@ export class BuildingRooms {
       const horizontal=o.side==='front'||o.side==='back',point=wallPoint(b,o.side,o.position.along,0),at=(along,y)=>{const p=wallPoint(b,o.side,along,0);return [p.x,y,p.z];};
       for(const sign of [-1,1])trim.push({position:at(o.position.along+sign*(o.size.width/2+.035),o.position.y),size:horizontal?[.07,o.size.height+.14,.24]:[.24,o.size.height+.14,.07]});
       for(const sign of o===b.door?[1]:[-1,1])trim.push({position:at(o.position.along,o.position.y+sign*(o.size.height/2+.035)),size:horizontal?[o.size.width+.14,.07,.24]:[.24,.07,o.size.width+.14]});
-      if(o!==b.door&&!(o.traversable&&o.open))glass.push({position:[point.x,o.position.y,point.z],size:horizontal?[o.size.width,o.size.height,.025]:[.025,o.size.height,o.size.width]});
+      if(o!==b.door&&!o.open)glass.push({id:`${b.id}:window:${b.windows.indexOf(o)}`,position:[point.x,o.position.y,point.z],size:horizontal?[o.size.width,o.size.height,.025]:[.025,o.size.height,o.size.width]});
     }
     this.batch(group,trim,this.material('dcc8a0',b.interior_light_color),'opening_frames');
     if(b.id==='range_depot'){
@@ -40,7 +40,7 @@ export class BuildingRooms {
       const vents=[];for(let n=0;n<12;n++)vents.push({position:[-3+n*.05,b.height+.25,0],size:[.023,.42,1.1]});
       this.batch(group,vents,this.material('74796b',b.interior_light_color),'roof_vent_fins');
     }
-    const glassMaterial=new THREE.MeshBasicMaterial({color:'#b4dce9',transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});this.materials.push(glassMaterial);this.batch(group,glass,glassMaterial,'window_glass');
+    const glassMaterial=new THREE.MeshBasicMaterial({color:'#b4dce9',transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});this.materials.push(glassMaterial);const glassBatch=this.batch(group,glass,glassMaterial,'window_glass');glass.forEach((g,index)=>this.glass.set(g.id,{mesh:glassBatch,index,definition:b,opening:b.windows[Number(g.id.split(':').at(-1))]}));
     this.box(group,[0,-.025,0],[b.footprint.x,.1,b.footprint.z],this.material(b.floor_color,b.interior_light_color));
     const roof=this.box(group,[0,b.height+b.roof.thickness/2,0],[b.footprint.x+.15,b.roof.thickness,b.footprint.z+.15],this.material(b.roof.color,b.interior_light_color,true));roof.name='roof_and_ceiling';
     const lightPanel=this.box(group,[0,b.height-.09,0],[1.5,.04,.65],this.material('fff1d6',b.interior_light_color));lightPanel.name='ceiling_lamp';
@@ -48,7 +48,19 @@ export class BuildingRooms {
     for(const sign of [-1,1]){const p=wallPoint(b,b.door.side,b.door.position.along+sign*b.door.size.width/4,0),door=this.box(group,[p.x,b.door.position.y,p.z],horizontal?[b.door.size.width/2-.025,b.door.size.height,.06]:[.06,b.door.size.height,b.door.size.width/2-.025],this.material('567481',b.interior_light_color));door.name='sliding_door';doors.push({mesh:door,sign});}
     return {definition:b,group,walls,roof,lightPanel,doors,open:0};
   }
-  update(clock,player,entities,camera,dt,quality='low'){
+  updateSurfaces(states){
+    for(const [id,state] of states||[]){
+      const pane=this.glass.get(id);if(!pane)continue;
+      if(state.broken){const matrix=new THREE.Matrix4().makeScale(0,0,0);pane.mesh.setMatrixAt(pane.index,matrix);pane.mesh.instanceMatrix.needsUpdate=true;this.cracks.get(id)?.removeFromParent();continue;}
+      if(this.cracks.get(id)?.userData.hits===state.hits||!state.hits)continue;
+      const previous=this.cracks.get(id);previous?.removeFromParent();previous?.geometry.dispose();previous?.material.dispose();
+      const vertices=[],b=pane.definition,o=pane.opening,angle=b.yaw+(o.side==='left'||o.side==='right'?Math.PI/2:0),tangent=new THREE.Vector3(Math.cos(angle),0,-Math.sin(angle)),normal=new THREE.Vector3(Math.sin(angle),0,Math.cos(angle));
+      for(const point of state.cracks||[]){const origin=new THREE.Vector3(point.x,point.y,point.z).addScaledVector(normal,.02);for(let n=0;n<7;n++){const a=n*Math.PI*2/7,length=.07+(n%3)*.045,end=origin.clone().addScaledVector(tangent,Math.cos(a)*length);end.y+=Math.sin(a)*length;vertices.push(...origin.toArray(),...end.toArray());}}
+      const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));const lines=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:'#e8f7fa',transparent:true,opacity:.9}));lines.userData.hits=state.hits;this.root.add(lines);this.cracks.set(id,lines);
+    }
+  }
+  update(clock,player,entities,camera,dt,quality='low',surfaces){
+    this.updateSurfaces(surfaces);
     const inside=buildingAt(this.zone,player),night=clock.phase==='night'||clock.phase==='dusk',blend=1-Math.exp(-dt*12),hints=[];
     for(const room of this.rooms){
       const b=room.definition,door=doorPosition(b),near=entities.some(e=>Math.hypot(e.position.x-door.x,e.position.z-door.z)<2);
@@ -64,5 +76,5 @@ export class BuildingRooms {
     this.root.userData.inside=inside?.id||'';this.root.userData.dynamicLights=this.lights.filter(l=>l.visible).length;
     return hints;
   }
-  dispose(){this.root.removeFromParent();this.geometry.dispose();for(const m of this.materials)m.dispose();for(const light of this.lights)light.dispose();this.rooms=[];}
+  dispose(){this.root.removeFromParent();this.geometry.dispose();for(const m of this.materials)m.dispose();for(const c of this.cracks.values()){c.geometry.dispose();c.material.dispose();}for(const light of this.lights)light.dispose();this.rooms=[];}
 }

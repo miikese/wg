@@ -34,19 +34,15 @@ static func _rotate_world(rig: Skeleton3D, bone: int, rotation: Quaternion) -> v
 	rig.force_update_all_bone_transforms()
 
 
-static func pistol(rig: Skeleton3D, profile: Dictionary, owner: Node3D, grips: Dictionary) -> void:
+static func solve_weapon(
+	rig: Skeleton3D, profile: Dictionary, owner: Node3D, grips: Dictionary, transform: Transform3D
+) -> void:
 	var palms := points(rig, profile, owner)
 	if palms.is_empty():
 		return
-	var offset := (
-		Vector3(grips.left[0], grips.left[1], grips.left[2])
-		- Vector3(grips.right[0], grips.right[1], grips.right[2])
-	)
-	var center: Vector3 = palms.right
-	center.x = 0.0
 	for side in ["right", "left"]:
-		var desired: Vector3 = center + (offset if side == "left" else Vector3.ZERO)
-		_solve_arm(rig, profile, side, rig.to_local(owner.to_global(desired)))
+		var point := Vector3(grips[side][0], grips[side][1], grips[side][2])
+		_solve_arm(rig, profile, side, rig.to_local(owner.to_global(transform * point)))
 
 
 static func _solve_arm(
@@ -88,3 +84,32 @@ static func _solve_arm(
 	var local := rig.get_bone_global_pose(parent).basis.inverse() * wrist_basis
 	rig.set_bone_pose_rotation(hand, local.get_rotation_quaternion())
 	rig.force_update_all_bone_transforms()
+
+
+static func hold(
+	rig: Skeleton3D, profile: Dictionary, owner: Node3D, holds: Dictionary, state: Dictionary
+) -> Transform3D:
+	var head := rig.find_bone(profile.bones.head)
+	var mode := (
+		"aim"
+		if state.get("aim", false) or state.get("fire", false)
+		else (
+			"tactical"
+			if state.get("mode", "") == "tactical"
+			else "sprint" if state.get("sprint", false) else "carry"
+		)
+	)
+	var definition: Dictionary = holds[mode]
+	var offset: Array = definition.offset
+	var point := (
+		owner.to_local(rig.to_global(rig.get_bone_global_pose(head).origin))
+		+ Vector3(offset[0], offset[1], offset[2])
+	)
+	var pitch := float(definition.pitch) + (float(state.get("pitch", 0)) if mode == "aim" else 0.0)
+	return Transform3D(Basis(Vector3.RIGHT, pitch), point)
+
+
+static func grip_ledge(rig: Skeleton3D, profile: Dictionary, ledge: Dictionary) -> void:
+	for side in ["right", "left"]:
+		var contact: Dictionary = ledge[side]
+		_solve_arm(rig, profile, side, rig.to_local(Vector3(contact.x, contact.y, contact.z)))
