@@ -107,16 +107,24 @@ func (w *World) traceShot(z *zone, p *player, intent combat.Intent, state combat
 	yaw := intent.Yaw + math.Sin(seed)*spread
 	pitch := intent.Pitch + math.Cos(seed*1.7)*spread
 	direction := combat.Point{X: -math.Sin(yaw) * math.Cos(pitch), Y: math.Sin(pitch), Z: -math.Cos(yaw) * math.Cos(pitch)}
-	event := combat.ShotEvent{Shooter: p.entity.ID, Weapon: state.Weapon, Sequence: state.Shots, Origin: origin, Direction: direction, Impacts: combat.Trace(origin, direction, weapon, z.shotSurfaces(p), z.cfg.Training.Rules.Materials)}
+	rays, impacts := combat.TracePattern(origin, yaw, pitch, state.Shots, weapon, z.shotSurfaces(p), z.cfg.Training.Rules.Materials)
+	event := combat.ShotEvent{Shooter: p.entity.ID, Weapon: state.Weapon, Sequence: state.Shots, Origin: origin, Direction: direction, Impacts: impacts}
+	if len(rays) > 1 {
+		event.Rays = rays
+	}
 	if p.entity.Health.Active {
 		p.entity.Health.ProtectedUntil = 0
 	}
 	hit, zone, damage, score, killed := "", "", 0, 0, false
+	totalDamage := 0
+	confirmedHit, confirmedZone := "", ""
 	for index := range event.Impacts {
 		impact := &event.Impacts[index]
 		hit, zone, damage = impact.ID, impact.Zone, impact.Damage
 		if impact.Material == "target" {
 			score += impact.Damage
+			totalDamage += impact.Damage
+			confirmedHit, confirmedZone = impact.ID, "target"
 		}
 		if impact.Victim != "" {
 			victim := z.players[impact.Victim]
@@ -131,6 +139,13 @@ func (w *World) traceShot(z *zone, p *player, intent combat.Intent, state combat
 					amount *= z.cfg.Training.Rules.LimbMultiplier
 				}
 				damage = int(math.Round(amount))
+				totalDamage += damage
+				if damage > 0 {
+					confirmedHit = impact.ID
+					if confirmedZone != "head" {
+						confirmedZone = impact.Zone
+					}
+				}
 				impact.Damage = damage
 				victim.entity.Health.HP = max(0, victim.entity.Health.HP-damage)
 				if victim.entity.Health.HP == 0 && !victim.entity.Health.Dead {
@@ -165,6 +180,10 @@ func (w *World) traceShot(z *zone, p *player, intent combat.Intent, state combat
 				z.breakWindow(impact.ID)
 			}
 		}
+	}
+	damage = totalDamage
+	if confirmedHit != "" {
+		hit, zone = confirmedHit, confirmedZone
 	}
 	state = p.training.Confirm(hit, zone, damage, score, killed)
 	for _, other := range z.players {

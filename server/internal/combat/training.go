@@ -10,21 +10,23 @@ import (
 
 // Weapon defines distinct handling characteristics in world content.
 type Weapon struct {
-	Reserve     int      `json:"reserve,omitempty"`
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Class       string   `json:"class"`
-	Penetration float64  `json:"penetration,omitempty"`
-	Spread      float64  `json:"spread,omitempty"`
-	MoveSpread  float64  `json:"move_spread,omitempty"`
-	AirSpread   float64  `json:"air_spread,omitempty"`
-	FireModes   []string `json:"fire_modes,omitempty"`
-	Magazine    int      `json:"magazine"`
-	IntervalMS  int      `json:"interval_ms"`
-	ReloadMS    int      `json:"reload_ms"`
-	Damage      int      `json:"damage"`
-	Range       float64  `json:"range"`
-	Recoil      float64  `json:"recoil"`
+	Reserve      int      `json:"reserve,omitempty"`
+	ID           string   `json:"id"`
+	Name         string   `json:"name"`
+	Class        string   `json:"class"`
+	Penetration  float64  `json:"penetration,omitempty"`
+	Spread       float64  `json:"spread,omitempty"`
+	MoveSpread   float64  `json:"move_spread,omitempty"`
+	AirSpread    float64  `json:"air_spread,omitempty"`
+	Pellets      int      `json:"pellets,omitempty"`
+	PelletSpread float64  `json:"pellet_spread,omitempty"`
+	FireModes    []string `json:"fire_modes,omitempty"`
+	Magazine     int      `json:"magazine"`
+	IntervalMS   int      `json:"interval_ms"`
+	ReloadMS     int      `json:"reload_ms"`
+	Damage       int      `json:"damage"`
+	Range        float64  `json:"range"`
+	Recoil       float64  `json:"recoil"`
 }
 
 // Target is an authored practice silhouette; clients never supply hits.
@@ -75,7 +77,7 @@ func (c *Config) Validate() error {
 		if w.ID == "" || seen[w.ID] || w.Reserve < 0 || w.Reserve > 600 || w.Magazine < 1 || w.Magazine > 100 || w.IntervalMS < 80 || w.IntervalMS > 3000 || w.ReloadMS < 300 || w.ReloadMS > 10000 || w.Damage < 1 || w.Damage > 100 || !finite(w.Range, w.Recoil) || w.Range <= 0 || w.Range > 200 || w.Recoil < 0 || w.Recoil > 10 {
 			return fmt.Errorf("invalid weapon %q", w.ID)
 		}
-		if !finite(w.Penetration, w.Spread, w.MoveSpread, w.AirSpread) || w.Penetration < 0 || w.Penetration > 10 || w.Spread < 0 || w.MoveSpread < 0 || w.AirSpread < 0 || w.Spread+w.MoveSpread+w.AirSpread > .15 {
+		if !finite(w.Penetration, w.Spread, w.MoveSpread, w.AirSpread, w.PelletSpread) || w.Penetration < 0 || w.Penetration > 10 || w.Spread < 0 || w.MoveSpread < 0 || w.AirSpread < 0 || w.Spread+w.MoveSpread+w.AirSpread > .15 || w.Pellets < 0 || w.Pellets > 12 || w.PelletSpread < 0 || w.PelletSpread > .12 || w.Pellets > 1 && (w.PelletSpread == 0 || w.Pellets > w.Damage) {
 			return errors.New("invalid weapon ballistics")
 		}
 		for _, mode := range w.FireModes {

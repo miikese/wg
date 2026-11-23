@@ -676,7 +676,9 @@
             "fire_modes": [
               "semi"
             ],
-            "reserve": 24
+            "reserve": 24,
+            "pellets": 8,
+            "pellet_spread": 0.035
           },
           {
             "id": "sr7",
@@ -852,7 +854,9 @@
             "fire_modes": [
               "semi"
             ],
-            "reserve": 32
+            "reserve": 32,
+            "pellets": 8,
+            "pellet_spread": 0.035
           },
           {
             "id": "hp8",

@@ -530,3 +530,8 @@ Source art and hardware performance remain explicit production gates.
   Damage feedback uses new accepted shot sequences and server health; zero-damage
   protected hits never create a damage number. Embedded play assets revalidate
   after rebuilds so refreshed sessions receive the current control handlers.
+
+- 2026-11-23: Shotgun damage is a per-cartridge budget, divided over eight
+  server-derived rays. Seed and spread come from accepted server sequences and
+  authored content. Health and private damage feedback use the combined accepted
+  contacts; clients never report hits or choose the pattern.

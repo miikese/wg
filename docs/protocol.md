@@ -847,3 +847,12 @@ Changing magazine size conserves ammunition and cannot bypass reload/switch busy
 states. Zero-reserve legacy content retains its prior unlimited practice behavior.
 Cadence follows the weapon that actually fired; changing weapons cannot erase
 that deadline or impose the new weapon's unfired cadence on the previous shot.
+
+### Shotgun patterns (v1 compatible extension, 2026-11-23)
+
+Accepted `shot` events may include `rays`, an array of at most twelve normalized
+server-derived directions. `direction` remains the central ray; `impacts` contains
+all accepted pellet contacts. Authored `pellets` / `pellet_spread` divide one
+cartridge's damage among the rays. One cartridge consumes one round and advances
+`shots` once. Clients never submit rays, spread, damage, seeds or hit declarations.
+The private `combat.damage` feedback sums accepted target/player damage.

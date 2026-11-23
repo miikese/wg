@@ -456,3 +456,8 @@ the visible button to damage other active combatants; town players stay protecte
 
 Focused live checks: `node server/internal/launcher/web/play/tests/handling-smoke.mjs`
 and native `handling_live.gd` / `combat_live.gd` through `client/tools/check.py`.
+
+Shotguns now emit eight authoritative pellet rays per cartridge. The authored
+cartridge damage is divided among the rays; one trigger consumes one round.
+Damage readouts sum actual target/player contacts and solid cover still blocks
+the shot. Rifle behavior retains its existing single-ray contract.

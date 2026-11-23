@@ -123,8 +123,35 @@ type ShotEvent struct {
 	Sequence  uint64        `json:"sequence"`
 	Origin    Point         `json:"origin"`
 	Direction Point         `json:"direction"`
+	Rays      []Point       `json:"rays,omitempty"`
 	Impacts   []Impact      `json:"impacts"`
 	Surfaces  []Destruction `json:"surfaces,omitempty"`
+}
+
+// TracePattern conserves one cartridge's total damage across bounded pellet rays.
+// The server supplies the shot sequence; no client random seed or hit is used.
+func TracePattern(origin Point, yaw, pitch float64, sequence uint64, w Weapon, surfaces []Surface, materials []Material) ([]Point, []Impact) {
+	count := max(1, w.Pellets)
+	rays := make([]Point, 0, count)
+	impacts := make([]Impact, 0)
+	for pellet := 0; pellet < count; pellet++ {
+		y, p := yaw, pitch
+		if pellet > 0 {
+			angle := float64(pellet)*2.399963229728653 + float64(sequence%1024)*.37
+			radius := math.Sqrt(float64(pellet)/float64(count-1)) * w.PelletSpread
+			y += math.Cos(angle) * radius
+			p += math.Sin(angle) * radius
+		}
+		direction := Point{X: -math.Sin(y) * math.Cos(p), Y: math.Sin(p), Z: -math.Cos(y) * math.Cos(p)}
+		rays = append(rays, direction)
+		part := w
+		part.Damage = w.Damage / count
+		if pellet < w.Damage%count {
+			part.Damage++
+		}
+		impacts = append(impacts, Trace(origin, direction, part, surfaces, materials)...)
+	}
+	return rays, impacts
 }
 
 // Health is immutable public combat state; ammo and saved builds stay private.

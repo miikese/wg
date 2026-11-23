@@ -9,6 +9,41 @@ import (
 	"time"
 )
 
+func TestShotgunDamagesWithEightPelletsAndOneCartridge(t *testing.T) {
+	w, now := testWorld(t)
+	a := joinTest(t, w, "shotgun", now)
+	b := joinTest(t, w, "target", now)
+	z := w.zones[a.zone]
+	apply := func(s *Subscription, intent combat.Intent, at time.Time) {
+		t.Helper()
+		if err := w.apply(command{ctx: context.Background(), kind: "combat", sub: s, combat: intent}, at).err; err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply(a, combat.Intent{Action: "deploy"}, now)
+	apply(b, combat.Intent{Action: "deploy"}, now)
+	z.players[a.character].entity.Position = protocol.Vector{X: 30, Z: -24}
+	z.players[b.character].entity.Position = protocol.Vector{X: 30, Z: -28}
+	z.players[b.character].entity.Health.ProtectedUntil = 0
+	apply(a, combat.Intent{Action: "switch", Weapon: "sg8"}, now)
+	drain(a)
+	drain(b)
+	apply(a, combat.Intent{Action: "fire", Pitch: math.Atan2(-.35, 4)}, now.Add(time.Second))
+	var state *combat.State
+	var shot *combat.ShotEvent
+	for _, frame := range drain(a) {
+		if frame.Combat != nil {
+			state = frame.Combat
+		}
+		if frame.Shot != nil {
+			shot = frame.Shot
+		}
+	}
+	if state == nil || shot == nil || state.Shots != 1 || state.Ammo != state.Capacity-1 || len(shot.Rays) != 8 || state.Damage != 70 || z.players[b.character].entity.Health.HP != 30 {
+		t.Fatalf("shotgun cartridge/state/health mismatch: state=%+v shot=%+v hp=%d", state, shot, z.players[b.character].entity.Health.HP)
+	}
+}
+
 func TestAuthoritativeDamageHeadshotDeathRespawnAndPrivateAmmo(t *testing.T) {
 	w, now := testWorld(t)
 	a := joinTest(t, w, "shooter", now)
