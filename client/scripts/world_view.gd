@@ -164,6 +164,23 @@ func _sign(parent: Node, text: String, position: Vector3) -> Label3D:
 	return label
 
 
+func prepare_operator() -> void:
+	# Compile character materials before a live socket can accumulate snapshots.
+	if DisplayServer.get_name() == "headless":
+		return
+	var scene_tree := get_tree()
+	var preview := Actor.new()
+	add_child(preview)
+	preview.set_process(false)
+	preview.label.hide()
+	preview.geometry.animate(0, false, {})
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	if is_instance_valid(preview):
+		preview.queue_free()
+	await scene_tree.process_frame
+
+
 func sync_entities() -> void:
 	if model.zone_id != _zone_id:
 		_zone_id = model.zone_id

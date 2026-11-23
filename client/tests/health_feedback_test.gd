@@ -1,5 +1,6 @@
 extends SceneTree
 const Feedback = preload("res://scripts/health_feedback.gd")
+const State = preload("res://scripts/game_state.gd")
 
 
 func _initialize() -> void:
@@ -22,5 +23,12 @@ func _initialize() -> void:
 	feedback.receive({"active": true, "hp": 25}, 4500)
 	feedback.receive({"active": true, "hp": 25}, 4600)
 	assert(feedback.damage == 0 and feedback.hurt_until == 0)
+	var state := State.new()
+	state.self_id = "self"
+	state.public_self = {"health": {"dead": true}}
+	state.pending = [{"seq": 4, "move": Vector2.RIGHT}]
+	state.seq = 4
+	state._reconcile(0, Vector2.ZERO)
+	assert(state.pending.is_empty() and state.seq == 4 and state.predicted == Vector2.ZERO)
 	print("PASS authoritative HP loss, damage accumulation, bar decay, respawn and protected joins")
 	quit()

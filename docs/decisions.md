@@ -560,3 +560,10 @@ Source art and hardware performance remain explicit production gates.
   elimination and extraction. Cap lethal damage feedback at actual HP loss.
   Subsequent mission frames omit unchanged geometry after the initial lobby;
   clients retain content for reconnects and native sockets have bounded buffers.
+
+- 2026-11-23: Warm native operator materials before live socket admission so
+  initial shader/model work cannot consume the snapshot queue. Keep chat above
+  the health HUD. On authoritative death discard pending client movement without
+  rewinding sequence counters, and suppress only the corresponding in-flight
+  movement error in the HUD. Server rejection and movement authority remain in
+  place. Native acceptance awaits logout completion to close requests cleanly.

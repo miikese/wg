@@ -30,7 +30,12 @@ production-character standard.
 Touch sprint/tactical toggles survive releasing their buttons. Native physical
 movement keys and held Shift work independently of fire/aim and UI focus.
 Accepted hit damage is shown by the crosshair, and authoritative health drives
-incoming-hit feedback. Shotguns generate eight authoritative pellet rays per
+incoming-hit feedback. Both clients also show recent `-HP` loss, a trailing
+damage bar, low-health warnings and the server respawn countdown. Full-body
+shooting turns through 360 degrees without strafing pulling it off the shot angle.
+Native startup warms character materials before live admission, and chat leaves
+the health HUD clear. Death clears prediction and stale in-flight movement errors.
+Shotguns generate eight authoritative pellet rays per
 cartridge, consume one round and combine actual contacts. Foot IK in both clients
 plants/supports feet against shared collision surfaces and releases airborne;
 it only changes visual bone positions.

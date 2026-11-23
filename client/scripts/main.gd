@@ -270,6 +270,11 @@ func _enter_world(connect: bool = true) -> void:
 		model.world = content.world
 		if content.has("missions"):
 			model.remember_board({"missions": content.missions})
+		hud.text = "Loading character…"
+		await view.prepare_operator()
+		if model != joining_model or not is_instance_valid(view):
+			return
+		hud.text = "Joining town…"
 		NetClient.connect_world()
 
 
@@ -301,6 +306,8 @@ func _frame(frame: Dictionary) -> void:
 	if model == null:
 		return
 	if model.apply(frame):
+		if model.public_self.get("health", {}).get("dead", false) and notice == "invalid movement":
+			notice = ""
 		view.sync_entities()
 		if frame.type == "mission" and frame.mission.has("combat"):
 			if combat_scope != str(frame.mission.run_id):
@@ -660,7 +667,7 @@ func _close_modal() -> void:
 func _layout() -> void:
 	var size := get_viewport().get_visible_rect().size
 	if is_instance_valid(chat_ui):
-		chat_ui.position = Vector2(20, size.y - maxf(chat_ui.size.y, 230) - 20)
+		chat_ui.position = Vector2(20, maxf(0, size.y - maxf(chat_ui.size.y, 230) - 90))
 	if is_instance_valid(mission_hud):
 		mission_hud.position = Vector2(size.x - 415, 20)
 	if is_instance_valid(modal):
@@ -694,6 +701,9 @@ func _close_wardrobe() -> void:
 
 
 func _show_message(text: String) -> void:
+	if model != null and model.public_self.get("health", {}).get("dead", false):
+		if text == "invalid movement":
+			return
 	notice = text
 	if is_instance_valid(message):
 		message.text = text

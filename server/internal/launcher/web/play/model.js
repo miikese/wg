@@ -103,6 +103,7 @@ export class WorldModel {
   }
   reconcile(position, ack, flight=groundedFlight(), movement=movementState(this.zone.movement)) {
     this.serverPosition = {...position};this.pending = this.pending.filter(p => p.seq > ack);this.seq = Math.max(this.seq, ack);
+    if(this.entities.get(this.selfID)?.health?.dead)this.pending=[];
     this.flight={...flight};this.movement={...movement};this.position={...position};
     for(const input of this.pending)this.predictStep(input);
     this.updatedAt = this.now();

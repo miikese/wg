@@ -1,4 +1,7 @@
 // Feedback follows accepted shot sequences and authoritative health only.
+export function deathInputError(error,health) {
+  return !!health?.dead&&error?.code==='invalid_input'&&error?.message==='invalid movement';
+}
 export class CombatFeedback {
   constructor() {this.sequence=0;this.hp=null;this.maximum=100;this.trail=100;this.damage=0;this.damageUntil=0;this.hitUntil=0;this.hurtUntil=0;this.text='';this.killed=false;}
   receive(state,now) {

@@ -495,3 +495,9 @@ Open `http://127.0.0.1:8080/play` and refresh for current assets, or run the God
 client. Native package locations and device limitations are in
 [docs/client-exports.md](docs/client-exports.md); current evidence and remaining
 production work are in [docs/upgrade-report.md](docs/upgrade-report.md).
+
+Native startup preloads the operator before opening the live socket, and chat
+leaves the health HUD clear. Death discards unacknowledged movement while keeping
+input sequences monotonic. In-flight movement rejected after death does not leave
+a gameplay error banner. Connected acceptance: browser `tests/health-smoke.mjs`
+and native `tests/health_combat_live.gd`; both use the existing gateway.

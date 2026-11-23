@@ -1,3 +1,4 @@
+import {deathInputError} from './combat-feedback.js';
 import {mountGunsmith} from './gunsmith.js';
 import {Shooter} from './shooter.js';
 import {WorldModel, inCircle, colorFor, distance, movementKey, keyboardDirection, isTextInput, movementDebug} from './model.js';
@@ -127,7 +128,7 @@ function receive(m) {
   if(m.time)model.observeTime(m.time);
   switch(m.type){
     case 'snapshot':transition=false;model.snapshot(m,insideHome);connection('Online');$('mission-hud').hidden=true;$('result').hidden=true;socialCommand('list');send('list_inventory');break;
-    case 'delta':model.delta(m);break;
+    case 'delta':model.delta(m);if(lastError&&performance.now()-lastError.at<1000&&deathInputError(lastError,model.entities.get(model.selfID)?.health))$('notice').hidden=true;break;
     case 'house':{
       if(m.action==='home')home=m.house;
       if(m.action==='invited'){homes.set(m.house.home_id,m.house);notice('Home invitation received. Open Home to visit.');}
@@ -153,7 +154,7 @@ function receive(m) {
       if(['success','fail'].includes(state.lifecycle)&&resultSeen!==state.run_id){resultSeen=state.run_id;terminalAt=performance.now();if(lastError&&terminalAt-lastError.at<500&&['mission_state','objective_unavailable','mission_not_found'].includes(lastError.code))$('notice').hidden=true;clearInputs();closePanel();$('result-title').textContent=state.lifecycle==='success'?'Mission complete':'Mission ended';$('result-details').textContent=state.rewards?`${state.rewards.xp} XP · ${state.rewards.coins} coins · ${(state.rewards.item_drops || []).join(', ') || 'No item drops'}`:`Reason: ${state.failure || 'Mission failed'}`;$('result').hidden=false;send('list_inventory');}
       break;
     }
-    case 'error':gunsmithUI?.error(m.error?.message||'Request rejected');transition=false;lastError={code:m.error.code,at:performance.now()};if(['success','fail'].includes(model.mission?.lifecycle)&&lastError.at-terminalAt<500&&['mission_state','objective_unavailable','mission_not_found'].includes(m.error.code))break;notice(`${m.error.message} (${m.error.code})`);if(panelKind==='missions')guard(loadBoard);break;
+    case 'error':gunsmithUI?.error(m.error?.message||'Request rejected');transition=false;lastError={code:m.error.code,message:m.error.message,at:performance.now()};if(deathInputError(m.error,model.entities.get(model.selfID)?.health))break;if(['success','fail'].includes(model.mission?.lifecycle)&&lastError.at-terminalAt<500&&['mission_state','objective_unavailable','mission_not_found'].includes(m.error.code))break;notice(`${m.error.message} (${m.error.code})`);if(panelKind==='missions')guard(loadBoard);break;
     case 'left':model.disconnect();send('join_zone',{zone_id:content.world.zones[0].id});break;
   }
 }

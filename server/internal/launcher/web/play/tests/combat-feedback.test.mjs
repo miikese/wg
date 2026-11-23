@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CombatFeedback} from '../combat-feedback.js';
+import {CombatFeedback,deathInputError} from '../combat-feedback.js';
 import {HeldActions} from '../controls.js';
 test('damage feedback requires a new accepted damaging shot and expires independently of movement',()=>{
   const feedback=new CombatFeedback();
@@ -47,4 +47,12 @@ test('joining wounded and protected or unchanged health never invents incoming d
   feedback.health({active:true,hp:25,maximum:100},1100);
   assert.equal(feedback.healthFrame(1100,.05).damage,0);assert.equal(feedback.hurtUntil,0);
   feedback.health({active:false},1200);assert.equal(feedback.healthFrame(1200,.05).low,false);
+});
+
+test('only in-flight movement rejected after authoritative death is a quiet HUD error',()=>{
+  const error={code:'invalid_input',message:'invalid movement'};
+  assert.equal(deathInputError(error,{dead:true}),true);
+  assert.equal(deathInputError(error,{dead:false}),false);
+  assert.equal(deathInputError({code:'invalid_input',message:'invalid combat'}, {dead:true}),false);
+  assert.equal(deathInputError({code:'sequence',message:'invalid movement'}, {dead:true}),false);
 });

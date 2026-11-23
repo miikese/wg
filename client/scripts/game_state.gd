@@ -216,6 +216,8 @@ func _reconcile(
 	last_seq = ack
 	seq = maxi(seq, ack)
 	pending = pending.filter(func(entry: Dictionary): return int(entry.seq) > ack)
+	if public_self.get("health", {}).get("dead", false):
+		pending.clear()
 	if authoritative == Vector2.INF:
 		if not entities.has(self_id):
 			return
