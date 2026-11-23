@@ -113,6 +113,21 @@ connected gameplay checks pass; this host cannot access its GPU render device,
 and software-rendering FPS remains low. These builds have not been executed on
 Windows or a physical Android device.
 
+## Current GPU performance packages — 2026-11-23
+
+Fresh development exports preserve the earlier packages:
+
+- `.devdata/exports/performance-2026-11-23/windows/ProjectMission.exe` — x86_64
+  release with embedded PCK, 129,918,112 bytes; unsigned.
+- `.devdata/exports/performance-2026-11-23/android/ProjectMission-debug.apk` —
+  arm64 debug, 69,923,614 bytes; signature schemes v1/v2/v3 verified.
+
+Includes the current controls, health/combat handling and native resolution policy
+that preserves full image detail above the 30 FPS gameplay floor. Actual Linux
+Intel GPU acceptance passes at full resolution; browser GPU acceptance passes in
+Low. See [performance measurements](performance-acceptance.md). Windows execution
+and physical Android FPS/input acceptance remain unmeasured on this host.
+
 ### Health and shooting builds — 2026-11-23
 
 The health milestone `7f24856` is available in these refreshed development builds:

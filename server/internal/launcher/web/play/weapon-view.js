@@ -1,10 +1,11 @@
 import * as THREE from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
+import {warmAsset} from './quality-budget.js';
 
 // Reuse original data-authored contours; all compatible parts are visible meshes.
 export class WeaponModels {
-  constructor(profiles,attachments=[],assets={}) {this.profiles=profiles;this.attachments=attachments;this.assets=assets;this.loads=new Map();this.models=new Map();this.resources=[];this.assetResources=new Set();this.loader=new GLTFLoader();}
-  finish(root,weapon){const definition=this.assets[weapon];if(!definition)return root;if(!this.loads.has(weapon))this.loads.set(weapon,this.loader.loadAsync(new URL('./assets/'+definition.browser_model,import.meta.url).href).then(asset=>{asset.scene.traverse(o=>{if(o.isMesh){this.assetResources.add(o.geometry);for(const material of Array.isArray(o.material)?o.material:[o.material]){this.assetResources.add(material);if(material.map)this.assetResources.add(material.map);}}});return asset.scene;}));this.loads.get(weapon).then(scene=>{if(!this.disposed){root.add(scene.clone(true));root.userData.detailedAsset=definition.browser_model;}}).catch(error=>{root.userData.assetError=String(error);});return root;}
+  constructor(profiles,attachments=[],assets={},prepareAsset=null) {this.profiles=profiles;this.attachments=attachments;this.assets=assets;this.prepareAsset=prepareAsset;this.loads=new Map();this.models=new Map();this.resources=[];this.assetResources=new Set();this.loader=new GLTFLoader();}
+  finish(root,weapon){const definition=this.assets[weapon];if(!definition){root.userData.assetReady=true;return root;}root.userData.assetReady=false;if(!this.loads.has(weapon))this.loads.set(weapon,this.loader.loadAsync(new URL('./assets/'+definition.browser_model,import.meta.url).href).then(asset=>{asset.scene.traverse(o=>{if(o.isMesh){this.assetResources.add(o.geometry);for(const material of Array.isArray(o.material)?o.material:[o.material]){this.assetResources.add(material);if(material.map)this.assetResources.add(material.map);}}});return asset.scene;}));this.loads.get(weapon).then(scene=>{if(!this.disposed){const model=scene.clone(true);root.add(model);root.userData.detailedAsset=definition.browser_model;Promise.resolve(this.prepareAsset?.(model)).finally(()=>{root.userData.assetReady=true;});}}).catch(error=>{root.userData.assetError=String(error);});return root;}
   create(kind,loadout={}) {
     const key=JSON.stringify([kind,loadout]);if(this.models.has(key))return this.finish(this.models.get(key).clone(true),loadout.weapon);
     const profile=this.profiles[kind]||this.profiles.rifle,root=new THREE.Group(),shape=new THREE.Shape();shape.moveTo(...profile[0]);for(const p of profile.slice(1))shape.lineTo(...p);shape.closePath();
@@ -27,7 +28,7 @@ export class WeaponModels {
 }
 export class WeaponView {
   constructor(renderer,profiles) {
-    this.renderer=renderer;this.factory=new WeaponModels(profiles,renderer.model.content.world.zones[0].training?.attachments,renderer.model.content.hub.weapon_models);this.third=new Map();this.active=null;this.last=null;renderer.root.add(renderer.camera);renderer.weaponView=this;
+    this.renderer=renderer;this.factory=new WeaponModels(profiles,renderer.model.content.world.zones[0].training?.attachments,renderer.model.content.hub.weapon_models,object=>warmAsset(renderer.webgl,object,renderer.camera,renderer.root));this.third=new Map();this.active=null;this.last=null;renderer.root.add(renderer.camera);renderer.weaponView=this;
   }
   update(kind,first,aiming,now,shotAt,loadout={}) {this.last={kind,first,aiming,now,shotAt,loadout};}
   refresh() {

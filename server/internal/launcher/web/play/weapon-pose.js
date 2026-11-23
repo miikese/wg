@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 
 const v=a=>new THREE.Vector3(...a);
-const bone=(object,name)=>object.getObjectByName((name||'').replace(/[.:]/g,''));
+export const bone=(object,name)=>{const key=(name||'').replace(/[.:]/g,''),cache=object._missionBoneCache??=new Map();if(!cache.has(key))cache.set(key,object.getObjectByName(key));return cache.get(key);};
 export function gripPoints(rig) {
   const object=rig.loaded[0],names=rig.library.profile.grip_bones||{right:'hand_right',left:'hand_left'};
   if(!object)return null;rig.root.updateMatrixWorld(true);

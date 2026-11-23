@@ -25,6 +25,8 @@ func _initialize() -> void:
 	for index in 6:
 		surface.sample(60, 2)
 	assert(surface.stretch_shrink == 2, "Stable rendering restores resolution gradually")
+	surface.sample(40, 2)
+	assert(surface.stretch_shrink == 2, "A scene above the gameplay FPS floor must retain clarity")
 	surface.free()
 	var state := State.new()
 	state.zone_id = "hub"

@@ -9,14 +9,10 @@ import {BuildingRooms} from './buildings.js';
 import {groundAt} from './traversal.js';
 import {buildingAt,constrainCamera} from './building-layout.js';
 import {Furnishings} from './furniture.js';
-import {LowQualityBudget} from './quality-budget.js';
+import {LowQualityBudget,FrameCadence,warmAsset,disposeAfterWarmups} from './quality-budget.js';
 import {furnitureView,furnitureCameraYaw} from './furniture-layout.js';
 
 const QUALITY={low:{ratio:1,shadows:false,lamps:0},medium:{ratio:1,shadows:false,lamps:2},high:{ratio:2,shadows:true,lamps:4}};
-// Allow half a millisecond of RAF jitter so a 60 Hz display does not skip the
-// intended every-other frame at Low's 30 FPS cap.
-export const renderDue=(now,last,quality)=>now-last>=1000/(quality==='low'?30:60)-.5;
-
 export class Renderer {
   constructor(canvas,minimap,model,scene) {
     this.canvas=canvas;this.map=minimap;this.model=model;this.scene=scene;
@@ -31,6 +27,7 @@ export class Renderer {
     this.sun=new THREE.DirectionalLight('#ffe4b5',2);this.sun.castShadow=true;this.sun.shadow.mapSize.set(1024,1024);
     Object.assign(this.sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:.5,far:100});this.sun.shadow.bias=-.001;this.root.add(this.sun,this.sun.target);
     this.webgl=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
+    this.frameCadence=new FrameCadence();this.characters.prepareAsset=object=>warmAsset(this.webgl,object,this.camera,this.root);
     this.webgl.outputColorSpace=THREE.SRGBColorSpace;this.webgl.toneMapping=THREE.ACESFilmicToneMapping;this.webgl.shadowMap.type=THREE.PCFShadowMap;
     this.labels=document.createElement('div');this.labels.className='world-labels';canvas.after(this.labels);
     this.events=new AbortController();const options={signal:this.events.signal};this.drag=null;
@@ -50,10 +47,17 @@ export class Renderer {
   }
   setQuality(value) {
     this.quality=QUALITY[value]?value:'medium';const q=QUALITY[this.quality];
-    this.qualityBudget.reset(this.lastAt);this.webgl.setPixelRatio(Math.min(globalThis.devicePixelRatio||1,q.ratio));this.webgl.shadowMap.enabled=q.shadows;this.canvas.dataset.quality=this.quality;this.canvas.dataset.renderScale=String(this.webgl.getPixelRatio());
+    this.frameCadence.reset();
+    this.qualityBudget.reset(this.lastAt,this.quality==='low'?.5:.7);this.webgl.setPixelRatio(Math.min(globalThis.devicePixelRatio||1,q.ratio));this.webgl.shadowMap.enabled=q.shadows;this.canvas.dataset.quality=this.quality;this.canvas.dataset.renderScale=String(this.webgl.getPixelRatio());
     for(const mat of this.materials.values())mat.needsUpdate=true;
   }
   movement(x,z) {return cameraDirection(x,z,this.topDown?0:this.yaw);}
+  get ready(){
+    if(this.bootReady)return true;
+    const rig=this.avatars.get(this.model.selfID)?.rig,weapon=this.weaponView?.third.get(this.model.selfID)?.model;
+    const operatorReady=rig&&(rig.loaded[0]?.userData.shadersReady!==false&&(rig.loaded.length>0||rig.root.userData.assetError||!this.scene.operator));
+    this.bootReady=!!(operatorReady&&(weapon?.userData.assetReady||weapon?.userData.assetError));return this.bootReady;
+  }
   orbit(x,z,seconds) {if(this.topDown)return;const sensitivity=this.shooterSettings?.sensitivity||1;this.yaw-=x*seconds*2.4*sensitivity;this.pitch=THREE.MathUtils.clamp(this.pitch+z*seconds*1.6*sensitivity*(this.shooterSettings?.invert?-1:1),this.shooterSettings?-.6:.2,1.15);}
   zoom(amount) {this.distance=THREE.MathUtils.clamp(this.distance+amount,3,12);}
   setColliderDebug(visible){this.showColliders=visible;if(this.colliderWire)this.colliderWire.visible=visible;}
@@ -126,9 +130,10 @@ export class Renderer {
     const aligned=entry.rig.operatorState.aim||entry.rig.operatorState.fire||entry.rig.operatorState.viewAligned;
     const yaw=['hang','climb','vault','mantle'].includes(entity.pose?.kind)?entity.yaw:aligned?(entity.id===this.model.selfID?this.yaw:entity.aim?.yaw??entity.yaw??0):this.model.renderYaw?.(entity)??0;
     entry.group.position.set(position.x,flight.height,position.z);entry.rig.update(dt,speed,yaw,now,entity.pose?{...entity.pose,seatHeight:seat?.seatHeight,backOffset:seat?.backOffset}:null,flight);
-    entry.group.userData.label.textContent=entity.id===this.model.selfID?'You':/^Guest_[a-f0-9]{16}$/i.test(entity.name)?`Guest ${entity.name.slice(6,10)}`:entity.name;
-    entry.group.userData.label.style.color=entity.id===this.model.selfID?'#afffe3':'#edf3ff';
-    if(entity.health?.active){entry.group.userData.label.textContent+=entity.health.dead?' · DOWN':` · ${entity.health.hp} HP`;entry.group.userData.label.style.color=entity.health.dead?'#ff967d':entity.health.hp/Math.max(1,entity.health.maximum||100)<=.3?'#ffc38b':'#e2eddf';}
+    const name=entity.id===this.model.selfID?'You':/^Guest_[a-f0-9]{16}$/i.test(entity.name)?`Guest ${entity.name.slice(6,10)}`:entity.name;
+    const text=name+(entity.health?.active?(entity.health.dead?' · DOWN':` · ${entity.health.hp} HP`):''),color=entity.health?.active?(entity.health.dead?'#ff967d':entity.health.hp/Math.max(1,entity.health.maximum||100)<=.3?'#ffc38b':'#e2eddf'):entity.id===this.model.selfID?'#afffe3':'#edf3ff';
+    if(entry.group.userData.label.textContent!==text)entry.group.userData.label.textContent=text;
+    if(entry.group.userData.labelColor!==color){entry.group.userData.label.style.color=color;entry.group.userData.labelColor=color;}
     entry.last={...position};entry.seen=true;
   }
   wave(now) {this.avatars.get(this.model.selfID)?.rig.wave(now);}
@@ -140,7 +145,8 @@ export class Renderer {
     }
   }
   draw(house,now) {
-    if(this.canvas.dataset.context==='lost'||!renderDue(now,this.lastAt,this.quality)||(this.shooterSettings&&now-this.lastAt<1000/this.shooterSettings.frameLimit-.5))return;const rect=this.canvas.getBoundingClientRect();if(!rect.width||!rect.height||!this.model.zoneID)return;
+    const cap=this.quality==='low'?Math.min(30,this.shooterSettings?.frameLimit||30):this.shooterSettings?.frameLimit||60;
+    if(this.canvas.dataset.context==='lost'||!this.frameCadence.ready(now,cap))return;const rect=this.canvas.getBoundingClientRect();if(!rect.width||!rect.height||!this.model.zoneID)return;
     if(rect.width!==this.width||rect.height!==this.height){this.width=rect.width;this.height=rect.height;this.webgl.setSize(this.width,this.height,false);this.camera.aspect=this.width/this.height;this.camera.updateProjectionMatrix();}
     this.rebuild(house);const elapsed=Math.max(.001,(now-this.lastAt)/1000),dt=Math.min(.1,elapsed);this.lastAt=now;
     const clock=this.model.clock(),daylight=Math.max(0,Math.sin((clock.fraction-.25)*Math.PI*2)),interior=this.model.zoneID.startsWith('house:'),mission=this.model.mission;
@@ -181,10 +187,10 @@ export class Renderer {
       this.canvas.dataset.magnification=String(this.aiming?(this.scopeMagnification||1):1);this.canvas.dataset.perspective=first?'first':'third';
     }
     camera.updateMatrixWorld();this.canvas.dataset.cameraFOV=String(camera.fov||0);this.canvas.dataset.cameraDirection=JSON.stringify(camera.getWorldDirection(new THREE.Vector3()));this.canvas.dataset.cameraPosition=JSON.stringify(camera.position);this.weaponView?.refresh();this.actorFill.position.copy(this.camera.position);this.actorFill.target.position.set(p.x,1.2+(this.model.flight?.height||0),p.z);this.webgl.render(this.root,camera);this.updateLabels(camera);this.drawMap(house,entities);
-    this.canvas.dataset.drawCalls=String(this.webgl.info.render.calls);this.canvas.dataset.triangles=String(this.webgl.info.render.triangles);this.canvas.dataset.cityInstances=String(this.city?.stats().instances||0);this.canvas.dataset.lampsOn=String(this.city?.root.userData.lampsOn||false);this.canvas.dataset.avatars=String(this.avatars.size);this.canvas.dataset.characterAsset=this.avatars.get(this.model.selfID)?.rig.root.userData.asset||'';this.canvas.dataset.characterTriangles=String(Math.max(0,...[...this.avatars.values()].map(e=>e.rig.root.userData.triangles)));this.canvas.dataset.jumpHeight=String(this.model.renderFlight?.(this.model.entities.get(this.model.selfID)||{id:this.model.selfID})?.height||0);this.canvas.dataset.animation=this.avatars.get(this.model.selfID)?.rig.root.userData.animation||'idle';this.canvas.dataset.renderFrames=String(++this.renderFrames);this.frames++;
+    this.canvas.dataset.graphicsReady=String(this.ready);this.canvas.dataset.drawCalls=String(this.webgl.info.render.calls);this.canvas.dataset.triangles=String(this.webgl.info.render.triangles);this.canvas.dataset.cityInstances=String(this.city?.stats().instances||0);this.canvas.dataset.lampsOn=String(this.city?.root.userData.lampsOn||false);this.canvas.dataset.avatars=String(this.avatars.size);this.canvas.dataset.characterAsset=this.avatars.get(this.model.selfID)?.rig.root.userData.asset||'';this.canvas.dataset.characterTriangles=String(Math.max(0,...[...this.avatars.values()].map(e=>e.rig.root.userData.triangles)));this.canvas.dataset.jumpHeight=String(this.model.renderFlight?.(this.model.entities.get(this.model.selfID)||{id:this.model.selfID})?.height||0);this.canvas.dataset.animation=this.avatars.get(this.model.selfID)?.rig.root.userData.animation||'idle';this.canvas.dataset.renderFrames=String(++this.renderFrames);this.frames++;
     if(now-this.fpsAt>=1000){
       const elapsed=now-this.fpsAt,fps=this.frames*1000/elapsed;this.canvas.dataset.fps=String(Math.round(fps));
-      if(elapsed<2500){const target=Math.min(this.quality==='low'?30:60,this.shooterSettings?.frameLimit||60),base=Math.min(globalThis.devicePixelRatio||1,QUALITY[this.quality].ratio),ratio=base*this.qualityBudget.sample(fps,now,target);if(Math.abs(this.webgl.getPixelRatio()-ratio)>.001)this.webgl.setPixelRatio(ratio);}
+      if(elapsed<2500){const base=Math.min(globalThis.devicePixelRatio||1,QUALITY[this.quality].ratio),ratio=base*this.qualityBudget.sample(fps,now,cap);if(Math.abs(this.webgl.getPixelRatio()-ratio)>.001)this.webgl.setPixelRatio(ratio);}
       else this.qualityBudget.pause(now);
       this.canvas.dataset.renderScale=String(this.webgl.getPixelRatio());this.frames=0;this.fpsAt=now;
     }
@@ -201,6 +207,6 @@ export class Renderer {
   }
   dispose() {
     this.colliderGeometry?.dispose();this.colliderMaterial?.dispose();this.colliderWire?.removeFromParent();
-    this.furnishings?.dispose();this.rooms?.dispose();this.city?.dispose();this.skyCycle.dispose();this.characters.dispose();this.events.abort();this.labels.remove();this.root.traverse(o=>{if(o.isLight)o.dispose();});for(const geometry of this.geometries.values())geometry.dispose();for(const material of this.materials.values())material.dispose();this.webgl.dispose();this.avatars.clear();this.markers.clear();
+    this.furnishings?.dispose();this.rooms?.dispose();this.city?.dispose();this.skyCycle.dispose();this.characters.dispose();this.events.abort();this.labels.remove();this.root.traverse(o=>{if(o.isLight)o.dispose();});for(const geometry of this.geometries.values())geometry.dispose();for(const material of this.materials.values())material.dispose();disposeAfterWarmups(this.webgl);this.avatars.clear();this.markers.clear();
   }
 }

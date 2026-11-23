@@ -581,3 +581,19 @@ Source art and hardware performance remain explicit production gates.
   bounded 1/2–1/3 resolution fallback needs no renderer migration. Only small
   reconciliation errors decay visually; movement/camera intent has no added
   horizontal damping, and large corrections, death and transfers apply immediately.
+
+- 2026-11-23: Hardware graphics access follows the owning Linux desktop session.
+  Use normal session activation and temporary idle inhibition for GPU acceptance;
+  do not change device permissions or keep a permanent inhibitor. Record the
+  actual GL adapter so software rendering cannot be labelled hardware acceptance.
+- 2026-11-23: Warm browser actor/weapon textures and shaders during initial entry.
+  Compile with temporary material copies and defer renderer destruction until
+  warm-ups settle; cancel remaining texture uploads on logout. Initial graphics
+  readiness is latched so later wardrobe/remote streaming cannot stop movement.
+  Refresh ordinary HUD data at 10 Hz while accepted health/shots, aim and stance
+  changes update immediately; prediction, animation and hit effects keep their
+  existing clocks. Cache bone handles per actor, never poses or shared mutable
+  skeleton state. Preserve frame-cap phase through RAF jitter/stalls, and permit
+  Low's 3D resolution to reach 50% when 70% cannot meet its frame target. Native
+  resolution adaptation targets playable 30 FPS rather than blurring a CPU-bound
+  scene already above that floor.

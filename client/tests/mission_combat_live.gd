@@ -116,7 +116,7 @@ func _run() -> void:
 	assert(game.model.mission.lifecycle == "success", "Extract")
 	assert(game.model.mission.rewards.xp == 80 and game.model.mission.rewards.coins == 45)
 	print("PASS native combat mission movement/fire, hostile deaths and durable rewards")
-	root.get_node("NetClient").logout()
+	await root.get_node("NetClient").logout()
 	game.queue_free()
 	await process_frame
 	quit()

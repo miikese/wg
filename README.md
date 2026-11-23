@@ -510,3 +510,18 @@ adapts its resolution under load at every quality level. The native client scale
 its 3D viewport separately from the HUD on slower renderers. Medium uses native pixel
 resolution. Shift/touch sprint, aiming, firing and release are checked together
 by browser `tests/handling-smoke.mjs` and native `tests/handling_live.gd`.
+
+Initial browser entry now prepares the player/weapon textures and shaders before
+enabling controls. Later streaming stays independent of movement. HUD updates
+avoid repeated layout work, and weapon/foot IK reuses each actor's bone handles.
+Low can adapt the 3D image down to half resolution under sustained load; HUD and
+touch coordinates keep their normal resolution. Native adaptation prioritizes
+the 30 FPS gameplay floor and retains full detail above it.
+
+GPU performance acceptance is reproducible with
+`BROWSER_TEST_GPU=1 BROWSER_HEADFUL=1 PERFORMANCE_MIN_FPS=28 node server/internal/launcher/web/play/tests/performance-smoke.mjs`
+and native `tests/performance_live.gd` through `client/tools/check.py`'s graphical
+`run` helper, with `NATIVE_REQUIRE_GPU=1 PERFORMANCE_MIN_FPS=28`. The gateway must
+be running. Reports identify the real GPU and measure run/sprint/fire/aim while
+checking accepted movement, shooting and reloads. `PERFORMANCE_PROFILE=1` adds a
+browser CPU profile for diagnosis; leave it off for normal FPS measurement.

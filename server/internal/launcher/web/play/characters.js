@@ -131,7 +131,7 @@ export class CharacterRig {
     if(this.rarity==='legendary'){this.particles=new THREE.InstancedMesh(this.library.geometry('round'),this.library.material('#ffce3e'),12);this.particles.frustumCulled=false;this.root.add(this.particles);this.matrix=new THREE.Matrix4();}
   }
   async attachAsset(slot,key) {
-    const asset=await this.library.asset(key);if(!asset||this.disposed)return;
+    const asset=await this.library.asset(key);if(!asset||this.disposed){if(!asset)this.root.userData.assetError=key;return;}
     // Each clone keeps immutable geometry/materials; mixers are per character.
     const object=cloneRig(asset.scene);object.updateMatrixWorld(true);object.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.update();});const replacing=slot==='full_skin';
     if(triangleCount(object)+(replacing?0:triangleCount(this.root))>=this.library.maxTriangles)return;
@@ -145,6 +145,7 @@ export class CharacterRig {
     const lowerActions=Object.fromEntries(asset.animations.filter(clip=>['idle','walk','jog','run','sprint','tactical','crouch','crouch_idle','backward','strafe_left','strafe_right','forward_left','forward_right','backward_left','backward_right'].includes(clip.name)).map(clip=>[clip.name,mixer.clipAction(new THREE.AnimationClip('lower_'+clip.name,clip.duration,clip.tracks.filter(track=>(this.library.profile.lower_body||['thigh_','calf_','foot_']).some(name=>track.name.includes(name.replace(/[.:]/g,''))))))]));
     for(const name of ['jump','land','vault','mantle','slide','dodge','reload','switch'])if(actions[name]){actions[name].setLoop(THREE.LoopOnce,1);actions[name].clampWhenFinished=true;}
     actions.idle?.play();this.actions.push({mixer,actions,lowerActions,carryAction,carrying:false,lowerCurrent:'',current:'idle',fullBody:slot==='full_skin',operator:key===this.library.operator,object,bindPosition:object.position.clone(),arm:object.getObjectByName('arm_right'),armBindZ:object.getObjectByName('arm_right')?.rotation.z||0});this.root.userData.asset=key;this.root.userData.triangles=triangleCount(this.root);
+    this.library.prepareAsset?.(object);
   }
   paintOperator(object) {
     const materials=new Map();
@@ -190,7 +191,7 @@ export class CharacterRig {
       if(traversal)name=traversal==='climb'?'mantle':traversal;else if(hanging)name='fall';else if(landing)name='land';
       if(this.operatorState?.dead)name=entry.actions.death?'death':entry.actions.fall?'fall':'idle';
       if(!entry.actions[name])name=basicGait;
-      if(entry.fullBody){const fallback=sitting&&!entry.actions.sit||wave&&!entry.actions.wave&&!entry.arm;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm&&!wave)entry.arm.rotation.z=entry.armBindZ;}
+      if(entry.fullBody){const fallback=sitting&&!entry.actions.sit||wave&&!entry.actions.wave&&!entry.arm||entry.object.userData.shadersReady===false;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm&&!wave)entry.arm.rotation.z=entry.armBindZ;}
       if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.18);entry.actions[name]?.reset().fadeIn(.18).play();entry.current=name;}const layered=entry.fullBody&&this.operatorState&&!sitting&&!jumping&&['aim','fire','reload','wave'].includes(name);
       const lower=layered?(this.operatorState.crouch?(moving?'crouch':'crouch_idle'):gait):'';
       if(entry.lowerCurrent!==lower){entry.lowerActions[entry.lowerCurrent]?.fadeOut(.18);entry.lowerActions[lower]?.reset().fadeIn(.18).play();entry.lowerCurrent=lower;}

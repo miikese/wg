@@ -31,7 +31,8 @@ func _process(delta: float) -> void:
 
 func sample(fps: float, seconds: float) -> void:
 	measured_fps = fps
-	var target: float = minf(60, Engine.max_fps if Engine.max_fps > 0 else 60)
+	# Sustain the 30 FPS gameplay floor; avoid blurring a CPU-bound 40 FPS scene.
+	var target: float = minf(30, Engine.max_fps if Engine.max_fps > 0 else 30)
 	if fps < target * 0.85:
 		stretch_shrink = mini(3, stretch_shrink + 1)
 		stable_seconds = 0

@@ -4,11 +4,11 @@ import {readFile} from 'node:fs/promises';
 import {assembleBuildings,validateBuilding,wallPanels,wallColliders,doorPosition,toWorld,toLocal,constrainCamera,containsBuilding} from '../building-layout.js';
 import {collisionFor,validateCollisionZone} from '../collision.js';
 import {BuildingRooms} from '../buildings.js';
-import {renderDue} from '../render.js';
+import {FrameCadence} from '../quality-budget.js';
 const contentRoot=new URL('../../../../../../content/',import.meta.url),raw=JSON.parse(await readFile(new URL('world.json',contentRoot),'utf8'));
 const definitions=await Promise.all(raw.zones[0].building_ids.map(async id=>JSON.parse(await readFile(new URL(`buildings/${id}.json`,contentRoot),'utf8'))));
 const zone=assembleBuildings(raw.zones[0],definitions);
-test('Low schedules 30 frames per second despite normal RAF rounding',()=>{let last=0,count=0;for(let i=1;i<=120;i++){const now=i*1000/60;if(renderDue(now,last,'low')){last=now;count++;}}assert.equal(count,60);});
+test('Low schedules 30 frames per second despite normal RAF rounding',()=>{const cadence=new FrameCadence();let count=0;for(let i=1;i<=120;i++){const now=i*1000/60;if(cadence.ready(now,30))count++;}assert.equal(count,60);});
 test('six shared ground-floor buildings and generated colliders are valid',()=>{assert.equal(zone.buildings.length,6);assert.equal(validateCollisionZone(zone),true);for(const b of definitions)assert.equal(validateBuilding(b),true);});
 for(const b of definitions)test(`${b.id}: door passes and solid windows/walls block`,()=>{
  const grid=collisionFor({...zone,colliders:wallColliders(b)}),start=toWorld(b,{x:0,z:b.footprint.z/2+1}),move=toWorld({...b,position:{x:0,z:0}},{x:0,z:-1});let p=start;

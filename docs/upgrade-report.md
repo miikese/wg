@@ -9,6 +9,16 @@ dated historical evidence, not the current list of limitations.
 
 ## Movement, sprint and weapon responsiveness — 2026-11-23
 
+The subsequent hardware performance pass restores normal desktop GPU access,
+warms browser textures/shaders before initial control admission, reduces HUD and
+bone-lookup overhead, and improves frame-cap/adaptive-resolution handling.
+Actual GPU acceptance measures **28.2–29.7 browser FPS in Low** and
+**48.3–56.8 native FPS at full resolution**, with sustained authoritative movement,
+fire and reloads. All 192 browser checks and both clients' health/mission live
+checks pass. See [performance acceptance](performance-acceptance.md) for scope,
+raw-report locations, reproduction and remaining platform/device limitations.
+The software-rendering figures below describe the earlier pass.
+
 Both clients now sample controls/weapons at roughly 60 Hz while retaining 20 Hz
 movement messages. Monotonic deadlines prevent missed timers/native physics
 catch-up from sending bursts of predicted steps. Ground rendering fills at most

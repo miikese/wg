@@ -35,7 +35,7 @@ function node(tag,text,cls) {const n=document.createElement(tag);if(text!==undef
 function button(text,fn,cls) {const b=node('button',text,cls);b.type='button';b.addEventListener('click',()=>guard(fn));return b;}
 function notice(message) {$('notice').textContent=message;$('notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').hidden=true,7000);}
 async function guard(fn) {try {await fn();}catch(e){notice(e.message || 'Action unavailable.');}}
-function connection(text) {$('connection').textContent=text;}
+function connection(text) {const output=$('connection');if(output.textContent!==text)output.textContent=text;}
 function screen(id) {for(const s of ['accounts','characters','game'])$(s).hidden=s!==id;$('logout').hidden=!tokens;$('reconnect').hidden=id!=='game';}
 async function request(path,body,bearer) {
   const headers={};if(body!==undefined)headers['Content-Type']='application/json';if(bearer)headers.Authorization=`Bearer ${bearer}`;
@@ -100,7 +100,7 @@ async function enter(c) {
   try{renderer=new Renderer($('world'),$('minimap'),model,content.hub);}catch{model=null;renderer=null;throw new Error('3D play requires WebGL. Enable graphics acceleration and enter town again.');}
   renderer.playerName=c.name;renderer.setQuality($('quality').value);
   renderer.setColliderDebug(colliderToggle.checked);
-  shooter=new Shooter({renderer,model,controls,send,blocked:()=>!model?.zoneID||socket?.readyState!==WebSocket.OPEN||socket.bufferedAmount>16384||transition||document.hidden||!document.hasFocus()||!!panelKind||!$('result').hidden||isTextInput(document.activeElement),openSettings:settingsPanel});
+  shooter=new Shooter({renderer,model,controls,send,blocked:()=>renderer.ready===false||!model?.zoneID||socket?.readyState!==WebSocket.OPEN||socket.bufferedAmount>16384||transition||document.hidden||!document.hasFocus()||!!panelKind||!$('result').hidden||isTextInput(document.activeElement),openSettings:settingsPanel});
   $('player-name').textContent=c.name;$('copy-character').dataset.id=c.id;screen('game');await reconnect();$('world').focus();
 }
 async function reconnect() {
@@ -315,6 +315,7 @@ const inputCadence=new InputCadence();
 setInterval(()=>{
   if(!model||transition||!socket||socket.readyState!==WebSocket.OPEN||socket.bufferedAmount>16384)return;
   const now=performance.now();shooter?.input(now);
+  if(renderer.ready===false)return;
   if(!inputCadence.ready(now))return;
   const {x,z}=keyboardDirection(keys);
   const blocked=document.hidden||!document.hasFocus()||panelKind||!$('result').hidden||isTextInput(document.activeElement);
@@ -328,11 +329,14 @@ setInterval(()=>{
   if(panelKind==='social')guard(()=>socialCommand('list'));
   if(panelKind==='missions')guard(loadBoard);
 },5000);
+let worldHUDAt=0;
 function frame(now) {
   controllerFrame(now);shooter?.update(now);
-  const room=model?.zone?buildingAt(model.zone,model.position):null;
   if(model&&renderer&&!$('game').hidden){
-    renderer.draw(insideHome || home,now);wardrobePreview?.draw(now);const clock=model.clock();$('clock').textContent=`Day ${clock.day} · ${clock.label}`;$('sun').style.left=`${clock.fraction*100}%`;
+    renderer.draw(insideHome || home,now);wardrobePreview?.draw(now);
+    if(socket?.readyState===WebSocket.OPEN&&!transition){if(!renderer.ready)connection('Preparing graphics…');else if($('connection').textContent==='Preparing graphics…')connection('Online');}
+    if(now<worldHUDAt){requestAnimationFrame(frame);return;}worldHUDAt=now+100;
+    const room=buildingAt(model.zone,model.position),clock=model.clock();$('clock').textContent=`Day ${clock.day} · ${clock.label}`;$('sun').style.left=`${clock.fraction*100}%`;
     if(!fpsPanel.hidden)fpsText.textContent=`FPS: ${$('world').dataset.fps||'…'}\n${movementDebug(keys,lastInput,renderer.topDown?0:renderer.yaw,model.position,model.serverPosition)}`;
     $('zone-name').textContent=model.mission?'Private mission':insideHome?insideHome.layout.name:room?.title||'Town';$('population').textContent=`${Math.max(0,model.entities.size-(model.entities.has(model.selfID)?1:0))} nearby · you ${model.position.x.toFixed(1)}, ${model.position.z.toFixed(1)}`;
     const m=model.mission;
