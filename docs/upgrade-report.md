@@ -560,3 +560,25 @@ The **20,480 MiB soft quota is still exceeded with two-day grace**; this is avai
 hard-quota headroom, not a claim that the account's soft-quota problem is eliminated.
 No source, game model, user/database data, previous export, saved loadout or Git
 history was deleted. Full test logs and raw captures remain in gitignored `.devdata`.
+
+### Final health runtime acceptance — 2026-11-23
+
+Health milestone `7f24856` is live at `http://127.0.0.1:8080/play` in the owned
+`.devdata/combat-health-gateway` process, using the original environment and
+persistent PostgreSQL/Redis data. Readiness is HTTP 200 and five live gameplay
+modules/styles match the committed revision. Refresh and log in again after the
+ephemeral development key restart.
+
+All 179 browser unit cases pass. Six connected browser checks verify actual HP
+loss, the trailing bar, death and restored respawn UI without a stale movement
+error. Actual native main-scene acceptance verifies the same behavior with chat
+clear of the health HUD and clean logout; scoped native units, Go mission/realtime
+checks, vet and world lint pass. A real native hit capture is in
+`media/health-native-hit.png`. The current Windows/Android builds and hashes are
+recorded in `docs/client-exports.md`; Android signatures verify.
+
+Only verified Go compiler caches were removed after verification (about 786 MiB).
+Final quota is 29,435/30,720 MiB; the 20,480 MiB soft quota is still exceeded.
+Accounts, content, assets, database files, earlier exports and history remain.
+Subsequent input-cadence/quality workspace edits belong to an ongoing performance
+pass and are preserved; these frozen health builds do not claim that pass. No push.

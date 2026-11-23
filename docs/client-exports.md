@@ -95,3 +95,20 @@ Set the gateway URL on the login screen. The current development host serves
 `http://127.0.0.1:8080/play`; another machine or phone needs a reachable gateway
 address. Windows runtime and Android physical-device acceptance remain open;
 no Android device is connected to this host. These are development packages.
+
+### Health and shooting builds — 2026-11-23
+
+The health milestone `7f24856` is available in these refreshed development builds:
+
+- `.devdata/exports/combat-health-2026-11-23/windows/ProjectMission.exe` —
+  x86_64 Windows PE, 129,914,800 bytes.
+- `.devdata/exports/combat-health-2026-11-23/android/ProjectMission-debug.apk` —
+  arm64 debug, 69,919,196 bytes; Android v1/v2/v3 signatures verified.
+
+Windows SHA-256: `85eb4d806659440ec32c4e4f1355ab6471fca3097d74afbf7c82ac3198fc2646`.
+Android SHA-256: `5de3eeca836d88a1be80301fff529451a75d8b8e7728be159f23f9f86860434d`.
+
+Both builds contain native startup warming, visible recent HP loss, health bars
+clear of chat, full-body shooting direction and death/respawn presentation.
+They were built before the subsequent workspace input-cadence/quality edits.
+Hardware acceptance and production signing remain open; earlier builds remain.
