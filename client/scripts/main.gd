@@ -276,6 +276,7 @@ func _frame(frame: Dictionary) -> void:
 		return
 	if frame.get("type") == "combat":
 		combat_state = frame.combat
+		operator_controls.receive_combat(combat_state)
 		if model != null:
 			model.gunsmith.equipped = combat_state.loadout
 		if is_instance_valid(view):
@@ -343,7 +344,7 @@ func _physics_process(_delta: float) -> void:
 		or Input.is_action_pressed("operator_crouch")
 	)
 	var sprint: bool = (
-		Input.is_physical_key_pressed(KEY_SHIFT)
+		Input.is_key_pressed(KEY_SHIFT)
 		or operator_controls.held("sprint")
 		or Input.is_action_pressed("operator_sprint")
 	)

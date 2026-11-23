@@ -320,6 +320,19 @@ func orbit(event: InputEvent) -> void:
 
 func direction() -> Vector2:
 	var move := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	# Physical movement stays available with Shift, aiming and mouse capture.
+	var keyboard := Vector2(
+		(
+			float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))
+			- float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
+		),
+		(
+			float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN))
+			- float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
+		)
+	)
+	if keyboard.length() > 0:
+		move = keyboard.limit_length()
 	return move.rotated(-yaw)
 
 

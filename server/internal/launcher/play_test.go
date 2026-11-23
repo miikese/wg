@@ -26,11 +26,14 @@ func TestPlayAssets(t *testing.T) {
 			t.Fatalf("missing client control/asset %s", fragment)
 		}
 	}
-	for _, asset := range []string{"app.js", "model.js", "render.js", "collision.js", "city.js", "press-action.js", "quality-budget.js", "shooter.js", "surface.js", "weapon-view.js", "play.css"} {
+	for _, asset := range []string{"app.js", "model.js", "render.js", "collision.js", "city.js", "press-action.js", "quality-budget.js", "shooter.js", "combat-feedback.js", "surface.js", "weapon-view.js", "play.css"} {
 		res := httptest.NewRecorder()
 		PlayAssets().ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/play/assets/"+asset, nil))
 		if res.Code != http.StatusOK || res.Body.Len() == 0 {
 			t.Fatalf("asset %s: %d", asset, res.Code)
+		}
+		if res.Header().Get("Cache-Control") != "no-cache" {
+			t.Fatalf("asset %s does not revalidate after updates", asset)
 		}
 		if strings.Contains(res.Body.String(), "https://") || strings.Contains(res.Body.String(), "http://") {
 			t.Fatalf("asset %s references external resources", asset)

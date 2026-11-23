@@ -24,6 +24,10 @@ func _run() -> void:
 	net = root.get_node("NetClient")
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
+	# This combat fixture sends discrete shots; ignore external desktop buttons.
+	game.set_physics_process(false)
+	game.set_process_input(false)
+	game.operator_controls.enabled = true
 	var suffix := str(Time.get_unix_time_from_system()).replace(".", "").right(10)
 	game.email.text = "combat" + suffix + "@example.com"
 	game.password.text = "native-ballistic-acceptance"
@@ -37,11 +41,11 @@ func _run() -> void:
 	var result: Dictionary = await observer.authenticate(
 		"observer" + suffix + "@example.com", "native-ballistic-acceptance", true
 	)
-	assert(result.ok)
+	assert(result.ok, str(result))
 	result = await observer.request(
 		"/api/v1/characters", {"name": "Observer" + suffix}, HTTPClient.METHOD_POST
 	)
-	assert(result.ok)
+	assert(result.ok, str(result))
 	observer.character = result
 	observer.frame_received.connect(func(frame): remote.apply(frame))
 	net.frame_received.connect(
@@ -68,6 +72,7 @@ func _run() -> void:
 	var yaw := atan2(-direction.x, -direction.y)
 	game.view.yaw = yaw
 	net.send("combat", {"combat": {"action": "fire", "yaw": yaw, "pitch": 0}})
+	await wait_for(func(): return game.combat_state.get("shots", 0) >= 1, "Shot acknowledged")
 	await wait_for(func(): return remote.public_self.health.hp == 75, "Native body damage")
 	await wait_for(
 		func():
@@ -76,9 +81,20 @@ func _run() -> void:
 			),
 		"Native replicated HP"
 	)
-	assert(game.combat_state.ammo == 29)
-	assert(shots.size() > 0)
-	assert(game.view.practice_range.get_node_or_null("BallisticEffects") != null)
+	await wait_for(
+		func(): return game.combat_state.get("ammo", 30) == 29 and shots.size() > 0,
+		"Private damage acknowledgment"
+	)
+	assert(game.combat_state.ammo == 29, "Ammo acknowledgment")
+	assert(
+		game.operator_controls.feedback_text == "25 BODY",
+		"Damage feedback: " + game.operator_controls.feedback_text
+	)
+	assert(shots.size() > 0, "Accepted shot event")
+	assert(
+		game.view.practice_range.get_node_or_null("BallisticEffects") != null,
+		"Native impact effects"
+	)
 	net.send(
 		"gunsmith",
 		{"gunsmith": {"action": "configure", "loadout": {"weapon": "sr7", "optic": "scope8"}}}

@@ -523,3 +523,10 @@ and magazine changes conserve rounds. F8/F9/F10 avoid the existing browser B/V
 wave/view bindings. Looking up requests a jump/grip instead of a window vault.
 Native support uses a 1e-5 metre tolerance for float32 positions; Go stays canonical.
 Source art and hardware performance remain explicit production gates.
+
+- 2026-11-23: Touch sprint/tactical sprint toggle on press, retain movement/fire
+  ownership across releases, and reset on focus/session loss. Desktop Shift
+  remains held. Native physical movement is sampled independently of modifiers.
+  Damage feedback uses new accepted shot sequences and server health; zero-damage
+  protected hits never create a damage number. Embedded play assets revalidate
+  after rebuilds so refreshed sessions receive the current control handlers.

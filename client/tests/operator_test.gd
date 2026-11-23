@@ -46,6 +46,21 @@ func _run() -> void:
 	touch.index = 1
 	controls._input(touch)
 	assert(controls.movement == Vector2.ZERO and controls.held("fire"))
+	touch.index = 5
+	touch.position = controls.buttons.sprint.get_center()
+	touch.pressed = true
+	controls._input(touch)
+	touch.pressed = false
+	controls._input(touch)
+	assert(controls.held("sprint") and controls.held("fire"))
+	touch.pressed = true
+	controls._input(touch)
+	assert(not controls.held("sprint") and controls.held("fire"))
+	controls.receive_combat({"shots": 1, "damage": 25, "hit": "target", "hit_zone": "body"})
+	assert(controls.feedback_text == "25 BODY")
+	var deadline: int = controls.feedback_until
+	controls.receive_combat({"shots": 1, "damage": 25, "hit": "target"})
+	assert(controls.feedback_until == deadline)
 	controls.reset()
 	assert(not controls.held("fire"))
 	controls.queue_free()

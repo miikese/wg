@@ -17,6 +17,21 @@ var combat: Dictionary = {}
 var health: Dictionary = {}
 var locomotion: Dictionary = {}
 var traversal_kind := ""
+var feedback_until := 0
+var hurt_until := 0
+var feedback_text := ""
+var feedback_sequence := 0
+var previous_hp := -1
+
+
+func receive_combat(state: Dictionary) -> void:
+	var sequence := int(state.get("shots", 0))
+	if sequence <= feedback_sequence:
+		return
+	feedback_sequence = sequence
+	if int(state.get("damage", 0)) > 0 and not str(state.get("hit", "")).is_empty():
+		feedback_text = "%d %s" % [int(state.damage), str(state.get("hit_zone", "hit")).to_upper()]
+		feedback_until = Time.get_ticks_msec() + 900
 
 
 func _ready() -> void:
@@ -61,6 +76,10 @@ func _process(_delta: float) -> void:
 	}
 	visible = enabled
 	if visible:
+		var hp := int(health.get("hp", 100)) if health.get("active", false) else -1
+		if hp >= 0 and previous_hp >= 0 and hp < previous_hp:
+			hurt_until = Time.get_ticks_msec() + 450
+		previous_hp = hp
 		queue_redraw()
 
 
@@ -91,6 +110,10 @@ func _input(event: InputEvent) -> void:
 				reloaded.emit()
 			elif role in ["deploy", "leave", "mode"]:
 				combat_action.emit(role)
+			elif role in ["sprint", "tactical"]:
+				actions[role] = 0 if held(role) else 1
+				if held(role):
+					actions["tactical" if role == "sprint" else "sprint"] = 0
 			elif role != "look" and role != "move":
 				actions[role] = actions.get(role, 0) + 1
 		elif fingers.has(event.index):
@@ -100,7 +123,7 @@ func _input(event: InputEvent) -> void:
 			fingers.erase(event.index)
 			if role == "move":
 				movement = Vector2.ZERO
-			else:
+			elif role not in ["sprint", "tactical"]:
 				actions[role] = maxi(0, actions.get(role, 0) - 1)
 	elif event is InputEventScreenDrag and fingers.has(event.index):
 		if fingers[event.index] == "move":
@@ -163,6 +186,20 @@ func _draw() -> void:
 		Color("e8e2c8")
 	)
 	var reticle := size / 2
+	if Time.get_ticks_msec() < feedback_until:
+		draw_string(
+			font,
+			reticle + Vector2(-80, 42),
+			feedback_text,
+			HORIZONTAL_ALIGNMENT_CENTER,
+			160,
+			20,
+			Color("f7d591")
+		)
+		for side in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
+			draw_line(reticle + side * 10, reticle + side * 18, Color("f7d591"), 2, true)
+	if Time.get_ticks_msec() < hurt_until:
+		draw_rect(Rect2(Vector2(2, 2), size - Vector2(4, 4)), Color(0.85, 0.15, 0.1, 0.6), false, 4)
 	if held("aim") and float(combat.get("magnification", 1)) > 1:
 		var radius := minf(size.x, size.y) * 0.75
 		draw_arc(

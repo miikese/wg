@@ -33,7 +33,11 @@ func PlayAssets() http.Handler {
 	if err != nil {
 		panic(err)
 	}
-	return http.StripPrefix("/play/assets/", http.FileServer(http.FS(assets)))
+	handler := http.StripPrefix("/play/assets/", http.FileServer(http.FS(assets)))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		handler.ServeHTTP(w, r)
+	})
 }
 
 // Assets returns the embedded static asset handler.

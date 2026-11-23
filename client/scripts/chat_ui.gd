@@ -15,6 +15,7 @@ func _ready() -> void:
 	var form := UI.column(self)
 	history = TextEdit.new()
 	history.editable = false
+	history.focus_mode = Control.FOCUS_NONE
 	history.custom_minimum_size = Vector2(490, 130)
 	history.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	form.add_child(history)

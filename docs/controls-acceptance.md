@@ -61,3 +61,12 @@ back to Mesa llvmpipe and the final report correctly records
 `hardwareRenderer:false`. All functional checks still pass at the minimum
 render scale. Sustained hardware 30 FPS verification requires desktop GPU access
 to be restored; it is not claimed complete from the software-rendered run.
+
+## Handling continuation, 2026-11-23
+
+Actual browser movement after shader warmup covers run, Shift sprint, mouse
+firing while moving, and aim while moving, with authoritative displacements
+above one metre. The native actual main scene verifies the same sprint/fire
+input path and release. Touch sprint now toggles on tap and preserves held fire.
+Accepted damage appears at the reticle and incoming damage flashes the screen;
+the native two-client live combat check verifies the 25 BODY feedback.

@@ -81,16 +81,19 @@ export class HeldActions {
     if (down) sources.add(source); else sources.delete(source);
   }
   held(action) {return !!this.sources.get(action)?.size;}
+  toggle(action, source = 'toggle') {this.set(action,source,!this.sources.get(action)?.has(source));}
   reset() {this.sources.clear();}
-  bind(element, action) {
+  bind(element, action, {toggle = false} = {}) {
     const options = {signal:this.events.signal};
     element.addEventListener('pointerdown', event => {
       if (event.button !== 0) return;
-      event.preventDefault();this.set(action,event.pointerId,true);
+      event.preventDefault();
+      if(toggle){this.toggle(action,'touch-toggle');element.setAttribute('aria-pressed',String(this.held(action)));}
+      else this.set(action,event.pointerId,true);
       element.setPointerCapture(event.pointerId);
     }, options);
     for (const type of ['pointerup','pointercancel','lostpointercapture']) element.addEventListener(type,event => {
-      this.set(action,event.pointerId,false);
+      if(!toggle)this.set(action,event.pointerId,false);
     }, options);
     element.addEventListener('contextmenu',event=>event.preventDefault(),options);
   }

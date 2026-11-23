@@ -445,3 +445,14 @@ touch buttons perform the same server commands. Look up, hold Space while jumpin
 at a reachable ledge, release and press again to climb; crouch drops. Looking toward
 a suitable broken window keeps contextual vaulting. See the dated acceptance and
 unfinished production gates in [`docs/upgrade-report.md`](docs/upgrade-report.md).
+
+### Handling and damage feedback (2026-11-23)
+
+Hold Shift with WASD to sprint. On touch, tap Sprint or Tactical once, then use
+the thumbstick; tap again to cancel. Firing lowers sprint to a moving run; aiming
+keeps movement at the authored aim speed. Both clients show accepted damage at
+the crosshair and incoming damage on screen. Enter the combat range with F8 or
+the visible button to damage other active combatants; town players stay protected.
+
+Focused live checks: `node server/internal/launcher/web/play/tests/handling-smoke.mjs`
+and native `handling_live.gd` / `combat_live.gd` through `client/tools/check.py`.

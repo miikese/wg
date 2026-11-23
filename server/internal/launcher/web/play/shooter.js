@@ -6,6 +6,7 @@ import {HeldActions} from './controls.js';
 import {bindPressAction} from './press-action.js';
 import {isTextInput,cameraDirection} from './model.js';
 import {movementRequest,presentation} from './tactical.js';
+import {CombatFeedback} from './combat-feedback.js';
 
 const $=id=>document.getElementById(id);
 export function movementScale(actions,config) {
@@ -25,16 +26,19 @@ export class Shooter {
     renderer.pitch=0;renderer.distance=4.2;renderer.shoulderOffset=.4;
     this.settings=safeSettings(saved,matchMedia('(pointer:coarse)').matches);this.applySettings(this.settings);
     this.actions.bind($('touch-jump'),'grab');
-    for(const action of ['fire','aim','sprint','crouch'])this.actions.bind($('touch-'+action),action);
+    for(const action of ['fire','aim','crouch'])this.actions.bind($('touch-'+action),action);
+    this.actions.bind($('touch-sprint'),'sprint',{toggle:true});
+    this.feedback=new CombatFeedback();
     $('touch-fire').addEventListener('pointerdown',()=>this.input(performance.now()),{signal:this.events.signal});
     bindPressAction($('touch-reload'),()=>this.command('reload'));
     for(const [id,x] of [['touch-dodge-left',-1],['touch-dodge-right',1]])bindPressAction($(id),()=>this.queueDodge({x,z:0}));
-    this.actions.bind($('touch-tactical'),'tactical');
+    this.actions.bind($('touch-tactical'),'tactical',{toggle:true});
+    for(const action of ['sprint','tactical'])$('touch-'+action).addEventListener('pointerdown',()=>{if(this.actions.held(action))this.actions.set(action==='sprint'?'tactical':'sprint','touch-toggle',false);},{signal:this.events.signal});
     $('settings-button').onclick=openSettings;
     $('capture-mouse').onclick=()=>renderer.canvas.requestPointerLock?.();
     $('combat-deploy').onclick=()=>this.command('deploy');$('combat-leave').onclick=()=>this.command('leave');$('combat-mode').onclick=()=>this.changeMode();
     const options={signal:this.events.signal};
-    renderer.canvas.addEventListener('pointerdown',event=>{if(event.pointerType==='touch')return;this.actions.set(event.button===2?'aim':'fire','mouse',true);if(event.button===0)this.input(performance.now());},options);
+    renderer.canvas.addEventListener('pointerdown',event=>{if(event.pointerType==='touch'||![0,2].includes(event.button))return;event.preventDefault();renderer.canvas.focus({preventScroll:true});this.actions.set(event.button===2?'aim':'fire','mouse',true);if(event.button===0)this.input(performance.now());},options);
     window.addEventListener('pointerup',event=>{if(event.pointerType==='touch')return;this.actions.set(event.button===2?'aim':'fire','mouse',false);},options);
     const bindings={Space:'grab',ShiftLeft:'sprint',ShiftRight:'sprint',ControlLeft:'crouch',ControlRight:'crouch',AltLeft:'walk',AltRight:'walk',KeyZ:'tactical'};
     document.addEventListener('keydown',event=>{
@@ -66,6 +70,7 @@ export class Shooter {
   command(action,weapon){if(this.blocked()||this.model.mission||this.model.zoneID.startsWith('house:'))return;const combat={action};if(action==='switch'){if(!weapon)return;combat.weapon=weapon;}this.send('combat',{combat});}
   receive(state,now=performance.now()) {
     const previous=this.state;this.state=state;
+    this.feedback.receive(state,now);
     this.reloadUntil=now+state.reload_ms;this.readyUntil=now+(state.ready_ms||0);
     if(state.shots>(previous?.shots||0)){this.shotAt=now;this.renderer.recoilKick=(this.renderer.recoilKick||0)+(state.recoil??this.weapon.recoil)*.008;this.flash(now);this.sound();}
     if(state.hit){this.hitUntil=now+180;const target=this.rangeTargets.get(state.hit);if(target)target.userData.hitUntil=now+180;}
@@ -96,6 +101,15 @@ export class Shooter {
     $('ammo-count').textContent=String(this.state?.ammo??this.weapon?.magazine??0).padStart(2,'0');$('ammo-max').textContent='/ '+(this.state?.capacity??this.weapon?.magazine??0)+' · '+(this.state?.reserve??this.weapon?.reserve??0);
     $('movement-status').textContent=`${(this.model.movement?.mode||'idle').toUpperCase()} / STAMINA ${Math.round(this.model.movement?.stamina||0)} / DODGE ${(this.model.movement?.dodge_cooldown||0).toFixed(1)}s`;
     const health=this.model.entities.get(this.model.selfID)?.health;
+    this.feedback.health(health,now);
+    $('damage-feedback').hidden=blocked||now>=this.feedback.hitUntil;
+    $('damage-feedback').textContent=this.feedback.text;
+    $('damage-feedback').classList.toggle('eliminated',this.feedback.killed);
+    $('crosshair').classList.toggle('damaging',now<this.feedback.hitUntil);
+    $('damage-vignette').hidden=blocked||now>=this.feedback.hurtUntil;
+    for(const action of ['sprint','tactical'])$('touch-'+action).setAttribute('aria-pressed',String(this.actions.held(action)));
+    $('combat-deploy').hidden=!!health?.active;$('combat-leave').hidden=!health?.active;
+    $('combat-deploy').textContent='Enter combat range (F8)';
     $('health-value').textContent=String(health?.active?health.hp:100);$('health-fill').style.width=(health?.active?health.hp/health.maximum*100:100)+'%';
     $('combat-status').textContent=health?.dead?'RESPAWNING':now<(this.readyUntil||0)?'LOWERING FROM SPRINT':now<this.reloadUntil?'RELOADING · '+((this.reloadUntil-now)/1000).toFixed(1)+'s':`${(this.model.movement?.mode||'idle').toUpperCase()} · ${this.state?.fire_mode||'AUTO'} · ${health?.active?'LIVE FIRE':'PRACTICE'}`;
     $('range-score').textContent=String(this.state?.score||0).padStart(4,'0');
