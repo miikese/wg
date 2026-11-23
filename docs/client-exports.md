@@ -85,7 +85,7 @@ Built from the updated Godot project into a new directory; earlier exports are
 preserved:
 
 - `.devdata/exports/realism-2026-11-23/windows/ProjectMission.exe` — x86_64 release,
-  embedded PCK, 129,914,432 bytes.
+  embedded PCK, 129,914,848 bytes.
 - `.devdata/exports/realism-2026-11-23/android/ProjectMission-debug.apk` — arm64
   debug, 69,919,196 bytes; Android signature schemes v1/v2/v3 verified.
 

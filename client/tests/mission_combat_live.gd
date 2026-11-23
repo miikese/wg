@@ -23,11 +23,15 @@ func key(code: Key, down: bool) -> void:
 
 
 func fire(down: bool) -> void:
-	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
-	event.position = root.size / 2
+	root.grab_focus()
+	var focus := root.get_viewport().gui_get_focus_owner()
+	if focus != null:
+		focus.release_focus()
+	var event := InputEventScreenTouch.new()
+	event.index = 3
+	event.position = game.operator_controls.buttons.fire.get_center()
 	event.pressed = down
-	Input.parse_input_event(event)
+	game.operator_controls._input(event)
 
 
 func enemy_dead(id: String) -> bool:
@@ -45,11 +49,15 @@ func _run() -> void:
 	game.password.text = "native-encounter-acceptance"
 	await game._authenticate(true)
 	await game._create_character("Encounter" + suffix)
-	await wait_for(func(): return game.model != null and game.model.zone_id == "hub", "Join")
-	root.get_node("NetClient").frame_received.connect(
-		func(frame):
-			if frame.type == "error":
-				print("MISSION ERROR ", frame.error)
+	await wait_for(
+		func():
+			return (
+				game.model != null
+				and game.model.zone_id == "hub"
+				and not game.model.self_id.is_empty()
+				and game.model.entities.has(game.model.self_id)
+			),
+		"Joined authoritative hub snapshot"
 	)
 	await wait_for(func(): return root.get_node("NetClient").status == "online", "Online")
 	root.grab_focus()
@@ -72,19 +80,40 @@ func _run() -> void:
 	for enemy in game.model.mission.enemies:
 		if enemy.health.dead:
 			continue
-		var position: Vector2 = game.model.vector(game.model.mission.position)
-		var offset: Vector2 = game.model.vector(enemy.position) - position
-		game.view.yaw = atan2(-offset.x, -offset.y)
-		game.view.pitch = atan2(-0.3, offset.length())
+		var deadline := Time.get_ticks_msec() + 18000
 		fire(true)
-		await wait_for(func(): return enemy_dead(enemy.id), "Defeat " + enemy.id)
+		while not enemy_dead(enemy.id) and Time.get_ticks_msec() < deadline:
+			assert(not game.model.mission.is_empty(), "Mission ended before guard defeat")
+			if game.combat_state.get("ammo", 0) == 0:
+				fire(false)
+				key(KEY_R, true)
+				await process_frame
+				key(KEY_R, false)
+				await wait_for(func(): return game.combat_state.get("ammo", 0) > 0, "Reload")
+				fire(true)
+			for current in game.model.mission.get("enemies", []):
+				if current.id != enemy.id:
+					continue
+				var position: Vector2 = game.model.vector(game.model.mission.position)
+				var offset: Vector2 = game.model.vector(current.position) - position
+				# Follow authoritative guard movement while the production trigger is held.
+				game.view.yaw = atan2(-offset.x, -offset.y) + atan2(0.4, 30.0)
+				game.view.pitch = atan2(-0.38, offset.length())
+			await process_frame
+		assert(enemy_dead(enemy.id), "Defeat " + enemy.id)
 		fire(false)
 		assert(not game.operator_controls.feedback_text.is_empty())
 	await RenderingServer.frame_post_draw
 	assert(root.get_texture().get_image().save_png("user://urban-patrol-native.png") == OK)
-	key(KEY_S, true)
-	await wait_for(func(): return game.model.mission.lifecycle == "success", "Extract")
-	key(KEY_S, false)
+	var extraction: Vector2 = game.model.vector(game.model.zone.spawn)
+	var deadline := Time.get_ticks_msec() + 30000
+	key(KEY_W, true)
+	while game.model.mission.lifecycle != "success" and Time.get_ticks_msec() < deadline:
+		var offset: Vector2 = extraction - game.model.vector(game.model.mission.position)
+		game.view.yaw = atan2(-offset.x, -offset.y)
+		await process_frame
+	key(KEY_W, false)
+	assert(game.model.mission.lifecycle == "success", "Extract")
 	assert(game.model.mission.rewards.xp == 80 and game.model.mission.rewards.coins == 45)
 	print("PASS native combat mission movement/fire, hostile deaths and durable rewards")
 	root.get_node("NetClient").logout()

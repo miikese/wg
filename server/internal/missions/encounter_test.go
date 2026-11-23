@@ -81,6 +81,33 @@ func TestMissionGuardCannotShootThroughCover(t *testing.T) {
 	}
 }
 
+func TestEncounterFeedbackReportsActualHealthLostOnLethalHits(t *testing.T) {
+	d := patrol(t)
+	e := newEncounter(d)
+	e.guards[0].entity.Health.HP = 13
+	g := e.guards[0]
+	now := time.Now()
+	movement := locomotion.NewState(d.Zone.Movement)
+	intent := combat.Intent{Action: "fire", Yaw: math.Atan2(-g.entity.Position.X, -g.entity.Position.Z), Pitch: math.Atan2(-.3, math.Hypot(g.entity.Position.X, g.entity.Position.Z))}
+	if err := e.fire("owned", intent, protocol.Vector{}, locomotion.Flight{}, &movement, now); err != nil {
+		t.Fatal(err)
+	}
+	state, _, enemies, events := e.snapshot(now)
+	if state.Damage != 13 || !enemies[0].Health.Dead || events[0].Impacts[0].Damage != 13 {
+		t.Fatalf("lethal feedback exceeded remaining enemy health: %+v", state)
+	}
+	d.Guards = d.Guards[:1]
+	d.Guards[0].Position = protocol.Vector{}
+	d.Guards[0].EngageDistance = 24
+	d.Zone.Colliders = nil
+	e = newEncounter(d)
+	e.health.HP = 3
+	e.advance("owned", protocol.Vector{Z: 12}, locomotion.Flight{}, now)
+	if e.health.HP != 0 || !e.health.Dead || e.events[0].Impacts[0].Damage != 3 {
+		t.Fatal("incoming lethal feedback exceeded remaining player health")
+	}
+}
+
 func TestCombatMissionRejectsForgedOwnershipAndObjectiveCompletion(t *testing.T) {
 	d := patrol(t)
 	m := &Manager{ctx: context.Background(), clock: fixedClock{"day"}, logger: slog.New(slog.NewTextHandler(io.Discard, nil))}

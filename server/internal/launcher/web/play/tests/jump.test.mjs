@@ -9,7 +9,7 @@ import {zone} from './room-fixture.mjs';
 const config={speed:6,gravity:20};
 function modelAt() {
   let now=1000;
-  const model=new WorldModel({world:{zones:[zone],clock:{}}},()=>now);
+  const model=new WorldModel({world:{zones:[{...zone,jump:config}],clock:{}}},()=>now);
   model.snapshot({zone_id:'hub',self_id:'self',last_seq:0,tick:0,entities:[{id:'self',position:{x:0,z:0},flight:groundedFlight()}]});
   return {model,time:value=>now=value};
 }
@@ -60,8 +60,8 @@ test('renderer lifts the whole rig and its label without affecting horizontal sp
   const library={create(){return {root:{},update(){},dispose(){}};}};
   const rig={update(...args){this.args=args;}};
   const position={set(x,y,z){Object.assign(this,{x,y,z});}};
-  const entry={key:'[{},null]',group:{position,userData:{label:{}}},rig,last:{x:1,z:2}};
-  const renderer={model:{selfID:'self',renderFlight:()=>({height:.8,velocity:2}),renderYaw:()=>0},itemMetadata:null,avatars:new Map([['self',entry]]),characters:library};
+  const entry={key:'[{},null]',group:{position,userData:{label:{style:{}}}},rig,last:{x:1,z:2}};
+  const renderer={model:{selfID:'self',content:{world:{zones:[zone]}},renderFlight:()=>({height:.8,velocity:2}),renderYaw:()=>0},itemMetadata:null,avatars:new Map([['self',entry]]),characters:library};
   Renderer.prototype.avatar.call(renderer,{id:'self',name:'Jumper'}, {x:1,z:2},.05,1000);
   assert.equal(position.y,.8);assert.equal(rig.args[1],0);assert.equal(entry.group.userData.label.textContent,'You');
 });

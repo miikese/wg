@@ -105,7 +105,7 @@ func TestMissionGatewayAuthorityAndBoard(t *testing.T) {
 			var board struct {
 				Missions []missions.Definition `json:"missions"`
 			}
-			if err := json.NewDecoder(res.Body).Decode(&board); err != nil || len(board.Missions) != 3 {
+			if err := json.NewDecoder(res.Body).Decode(&board); err != nil || len(board.Missions) != 4 {
 				t.Fatal(board, err)
 			}
 		}

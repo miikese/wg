@@ -308,6 +308,11 @@ func _frame(frame: Dictionary) -> void:
 				operator_controls.reset_feedback()
 				combat_next = 0
 				mission_shots_seen.clear()
+			if (
+				notice == "invalid mission state"
+				and int(frame.mission.combat.get("shots", 0)) > int(combat_state.get("shots", 0))
+			):
+				notice = ""
 			combat_state = frame.mission.combat
 			operator_controls.receive_combat(combat_state)
 			view.receive_combat(combat_state)

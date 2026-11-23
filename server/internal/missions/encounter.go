@@ -197,7 +197,11 @@ func (e *encounter) fire(player string, intent combat.Intent, position protocol.
 	for n := range impacts {
 		impact := &impacts[n]
 		for _, g := range e.guards {
-			if impact.Victim != g.entity.ID || g.entity.Health.Dead {
+			if impact.Victim != g.entity.ID {
+				continue
+			}
+			if g.entity.Health.Dead {
+				impact.Damage = 0
 				continue
 			}
 			amount := impact.Damage
@@ -206,6 +210,7 @@ func (e *encounter) fire(player string, intent combat.Intent, position protocol.
 			} else if impact.Zone == "limb" {
 				amount = int(math.Round(float64(amount) * e.zone.Training.Rules.LimbMultiplier))
 			}
+			amount = min(g.entity.Health.HP, amount)
 			impact.Damage = amount
 			damage += amount
 			hit, zone = impact.ID, impact.Zone
@@ -228,6 +233,9 @@ func (e *encounter) advance(player string, position protocol.Vector, flight loco
 		return
 	}
 	for _, g := range e.guards {
+		if e.health.Dead {
+			break
+		}
 		if g.entity.Health.Dead {
 			continue
 		}
@@ -256,9 +264,11 @@ func (e *encounter) advance(player string, position protocol.Vector, flight loco
 		pitch := math.Atan2(flight.Height-.35, distance)
 		origin := combat.Point{X: g.entity.Position.X, Y: 1.5, Z: g.entity.Position.Z}
 		rays, impacts := combat.TracePattern(origin, g.entity.Yaw, pitch, g.shot, w, e.surfaces(position, flight.Height, player, true), e.zone.Training.Rules.Materials)
-		for _, impact := range impacts {
+		for n := range impacts {
+			impact := &impacts[n]
 			if impact.Victim == player {
-				e.health.HP = max(0, e.health.HP-impact.Damage)
+				impact.Damage = min(e.health.HP, impact.Damage)
+				e.health.HP -= impact.Damage
 				e.health.Dead = e.health.HP == 0
 			}
 		}

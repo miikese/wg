@@ -157,7 +157,8 @@ func _sign(parent: Node, text: String, position: Vector3) -> Label3D:
 	label.text = text
 	label.position = position
 	label.font_size = 32
-	label.pixel_size = 0.008
+	label.pixel_size = 0.003
+	label.visibility_range_begin = 1.5
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	parent.add_child(label)
 	return label

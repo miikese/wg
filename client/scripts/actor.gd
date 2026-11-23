@@ -20,7 +20,8 @@ func _ready() -> void:
 	label = Label3D.new()
 	label.position.y = 2.1
 	label.font_size = 32
-	label.pixel_size = 0.008
+	label.pixel_size = 0.0025
+	label.visibility_range_begin = 1.5
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(label)
 
@@ -50,6 +51,7 @@ func receive(entity: Dictionary) -> void:
 		authoritative_yaw
 	)
 	label.text = entity.get("name", "Partner")
+	label.visible = not local_player
 	label.modulate = Color("e2eddf")
 	var health: Dictionary = entity.get("health", {})
 	if health.get("active", false):
