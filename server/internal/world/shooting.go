@@ -120,7 +120,7 @@ func (w *World) traceShot(z *zone, p *player, intent combat.Intent, state combat
 	confirmedHit, confirmedZone := "", ""
 	for index := range event.Impacts {
 		impact := &event.Impacts[index]
-		hit, zone, damage = impact.ID, impact.Zone, impact.Damage
+		hit, zone = impact.ID, impact.Zone
 		if impact.Material == "target" {
 			score += impact.Damage
 			totalDamage += impact.Damage
@@ -129,7 +129,7 @@ func (w *World) traceShot(z *zone, p *player, intent combat.Intent, state combat
 		if impact.Victim != "" {
 			victim := z.players[impact.Victim]
 			if victim != nil && (victim.entity.Health.Dead || victim.entity.Health.ProtectedUntil > now.UnixMilli()) {
-				impact.Damage, damage = 0, 0
+				impact.Damage = 0
 			}
 			if victim != nil && victim.entity.Health.ProtectedUntil <= now.UnixMilli() {
 				amount := float64(impact.Damage)

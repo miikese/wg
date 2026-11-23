@@ -169,7 +169,7 @@ export class CharacterRig {
     const sitting=!jumping&&pose?.kind==='sit';if(sitting)this.speed=0;
     const moving=this.speed>.3;if(moving!==this.moving){this.hopAge=0;this.moving=moving;}this.hopAge+=dt;
     this.stride+=this.speed*dt*(this.speed>4?3:2.3);const swing=Math.sin(this.stride)*(this.speed>4?.7:.45)*Math.min(1,this.speed);
-    this.root.rotation.y=lerpYaw(this.root.rotation.y,yaw,1-Math.exp(-dt*12));
+    this.root.rotation.y=this.operatorState?.fire||hanging||traversal?yaw:lerpYaw(this.root.rotation.y,yaw,1-Math.exp(-dt*16));
     this.body.position.y=Math.sin(now*.0025+this.seed%9)*.025+(this.hopAge<.22?Math.sin(this.hopAge/.22*Math.PI)*.13:0);
     this.parts.head.rotation.z=Math.sin(now*.0014+this.seed%5)*.035;this.parts.torso.scale.y=1+Math.sin(now*.0025)*.02;
     for(let i=0;i<2;i++){this.parts.legs[i].rotation.x=swing*(i?1:-1);this.parts.arms[i].rotation.x=swing*(i?-1:1);this.parts.arms[i].rotation.z=(i?-1:1)*.08;}

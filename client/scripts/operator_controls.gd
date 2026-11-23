@@ -22,7 +22,9 @@ var feedback_until := 0
 var hurt_until := 0
 var feedback_text := ""
 var feedback_sequence := 0
+var feedback_kills := 0
 var previous_hp := -1
+var health_feedback = preload("res://scripts/health_feedback.gd").new()
 
 
 func receive_combat(state: Dictionary) -> void:
@@ -31,8 +33,26 @@ func receive_combat(state: Dictionary) -> void:
 		return
 	feedback_sequence = sequence
 	if int(state.get("damage", 0)) > 0 and not str(state.get("hit", "")).is_empty():
-		feedback_text = "%d %s" % [int(state.damage), str(state.get("hit_zone", "hit")).to_upper()]
+		var killed := int(state.get("kills", 0)) > feedback_kills
+		feedback_kills = int(state.get("kills", 0))
+		feedback_text = (
+			"%d %s"
+			% [
+				int(state.damage),
+				"ELIMINATED" if killed else str(state.get("hit_zone", "hit")).to_upper()
+			]
+		)
 		feedback_until = Time.get_ticks_msec() + 900
+
+
+func reset_feedback() -> void:
+	feedback_sequence = 0
+	feedback_kills = 0
+	feedback_until = 0
+	feedback_text = ""
+	health_feedback.receive({}, Time.get_ticks_msec())
+	hurt_until = 0
+	previous_hp = -1
 
 
 func _ready() -> void:
@@ -59,7 +79,7 @@ func held(action: String) -> bool:
 	return actions.get(action, 0) > 0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var screen := get_viewport_rect().size
 	buttons = {
 		"fire": Rect2(screen - Vector2(190, 220), Vector2(68, 68)),
@@ -80,10 +100,11 @@ func _process(_delta: float) -> void:
 		buttons.erase("deploy")
 		buttons.erase("leave")
 	if visible:
-		var hp := int(health.get("hp", 100)) if health.get("active", false) else -1
-		if hp >= 0 and previous_hp >= 0 and hp < previous_hp:
-			hurt_until = Time.get_ticks_msec() + 450
-		previous_hp = hp
+		var now := Time.get_ticks_msec()
+		health_feedback.receive(health, now)
+		health_feedback.advance(now, delta)
+		hurt_until = health_feedback.hurt_until
+		previous_hp = health_feedback.hp
 		queue_redraw()
 
 
@@ -150,17 +171,40 @@ func _draw() -> void:
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		14,
-		Color("e8e2c8")
+		Color("ff8975") if health_feedback.low() else Color("e8e2c8")
+	)
+	draw_rect(Rect2(22, size.y - 35, 145, 7), Color("364340"))
+	draw_rect(
+		Rect2(22, size.y - 35, 145 * health_feedback.trail / health_feedback.maximum, 7),
+		Color("f3ac66")
 	)
 	draw_rect(
-		Rect2(
-			22,
-			size.y - 35,
-			145 * (float(health.get("hp", 100)) / 100 if health.get("active", false) else 1),
-			4
-		),
-		Color("d6c997")
+		Rect2(22, size.y - 35, 145 * health_feedback.fraction(), 7),
+		Color("ef6b5e") if health_feedback.low() else Color("d6c997")
 	)
+	if Time.get_ticks_msec() < health_feedback.damage_until:
+		draw_string(
+			font,
+			Vector2(175, size.y - 31),
+			"-%d HP" % health_feedback.damage,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			17,
+			Color("ff8975")
+		)
+	if health.get("dead", false):
+		var remaining := maxf(
+			0, (float(health.get("respawn_at", 0)) - Time.get_unix_time_from_system() * 1000) / 1000
+		)
+		draw_string(
+			font,
+			size / 2 + Vector2(-160, -65),
+			"RESPAWNING %.1fs" % remaining if remaining > 0 else "MISSION FAILED",
+			HORIZONTAL_ALIGNMENT_CENTER,
+			320,
+			24,
+			Color("ff8975")
+		)
 	draw_rect(
 		Rect2(22, size.y - 24, 145 * float(locomotion.get("stamina", 0)) / 100.0, 3),
 		Color("79a9a2")
@@ -204,6 +248,8 @@ func _draw() -> void:
 			draw_line(reticle + side * 10, reticle + side * 18, Color("f7d591"), 2, true)
 	if Time.get_ticks_msec() < hurt_until:
 		draw_rect(Rect2(Vector2(2, 2), size - Vector2(4, 4)), Color(0.85, 0.15, 0.1, 0.6), false, 4)
+	elif health_feedback.low():
+		draw_rect(Rect2(Vector2(2, 2), size - Vector2(4, 4)), Color(0.85, 0.15, 0.1, 0.2), false, 3)
 	if held("aim") and float(combat.get("magnification", 1)) > 1:
 		var radius := minf(size.x, size.y) * 0.75
 		draw_arc(

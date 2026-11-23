@@ -428,7 +428,7 @@ func (w *World) step(now time.Time) {
 				if velocity.X != 0 || velocity.Z != 0 {
 					p.entity.Yaw = math.Atan2(-velocity.X, -velocity.Z)
 				}
-				if p.movement != nil && (p.movement.Aim || p.movement.Fire) {
+				if lease && p.movement != nil && (p.movement.Aim || p.movement.Fire) || p.entity.Handling.FireUntil > now.UnixMilli() {
 					p.entity.Yaw = p.entity.Aim.Yaw
 				}
 				oldPosition := p.entity.Position

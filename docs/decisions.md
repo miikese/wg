@@ -535,3 +535,12 @@ Source art and hardware performance remain explicit production gates.
   server-derived rays. Seed and spread come from accepted server sequences and
   authored content. Health and private damage feedback use the combined accepted
   contacts; clients never report hits or choose the pattern.
+
+- 2026-11-23: Incoming hit feedback derives only from decreases in authoritative
+  HP, accumulates rapid hits, scales to the published maximum, and clears on
+  session changes or respawn. A trailing bar and low-health warning preserve the
+  visible consequence of a hit without predicting health. Choose one whole-body
+  yaw per frame: traversal contact direction takes priority, firing aligns with
+  the shot, and aiming/first-person viewing smoothly follows the camera. Movement
+  cannot apply a second competing turn while strafing. Accepted fire timing also
+  preserves server-facing direction when a discrete shot arrives between inputs.

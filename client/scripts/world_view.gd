@@ -224,6 +224,7 @@ func _process(delta: float) -> void:
 	)
 	for id in actors:
 		if id == model.self_id:
+			actors[id].local_player = true
 			var target := Vector3(model.predicted.x, model.flight.x, model.predicted.y)
 			actors[id].position = actors[id].position.lerp(target, 1 - exp(-18 * delta))
 			actors[id].operator_state = operator_state.duplicate()

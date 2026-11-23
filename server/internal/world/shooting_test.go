@@ -3,6 +3,7 @@ package world
 import (
 	"context"
 	"github.com/project-mission/project-mission/server/internal/combat"
+	"github.com/project-mission/project-mission/server/internal/locomotion"
 	"github.com/project-mission/project-mission/server/internal/protocol"
 	"math"
 	"testing"
@@ -202,5 +203,27 @@ func TestProtectionReportsZeroDamageAndAttackEndsImmunity(t *testing.T) {
 	}
 	if pb.entity.Health.ProtectedUntil != 0 || pa.entity.Health.HP != 75 {
 		t.Fatal("attacking retained immunity", pa.entity.Health, pb.entity.Health)
+	}
+}
+
+func TestAcceptedShotKeepsFullFacingWhileStrafing(t *testing.T) {
+	for _, yaw := range []float64{-math.Pi, -math.Pi / 2, 0, math.Pi / 2, math.Pi - .01} {
+		w, now := testWorld(t)
+		sub := joinTest(t, w, "angle", now)
+		p := w.zones[sub.zone].players[sub.character]
+		p.move = protocol.Vector{X: 1}
+		p.movement = &locomotion.Intent{Stance: "run"}
+		p.inputAt = now
+		if err := w.apply(command{ctx: context.Background(), kind: "combat", sub: sub, combat: combat.Intent{Action: "fire", Yaw: yaw}}, now).err; err != nil {
+			t.Fatal(err)
+		}
+		w.step(now.Add(TickInterval))
+		if math.Abs(p.entity.Yaw-yaw) > 1e-9 {
+			t.Fatalf("shot angle changed under strafe: got %f want %f", p.entity.Yaw, yaw)
+		}
+		w.step(now.Add(200 * time.Millisecond))
+		if math.Abs(p.entity.Yaw+math.Pi/2) > 1e-9 {
+			t.Fatal("walking facing did not resume after accepted fire expired", p.entity.Yaw)
+		}
 	}
 }

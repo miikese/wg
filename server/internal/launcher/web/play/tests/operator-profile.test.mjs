@@ -41,3 +41,14 @@ test('Ranger anatomical and equipment surfaces face outward and retain PBR textu
   assert.ok(outward/total>.98,mesh.name+' outward normals');assert.ok(mesh.material.map,mesh.name+' diffuse map');assert.ok(mesh.material.isMeshStandardMaterial,mesh.name+' PBR material');
  });
 });
+
+test('moving operator turns its entire rig to every shooting angle and preserves traversal facing',async()=>{
+ const library=new CharacterLibrary({operator:hub.operator,profile:hub.operator_profile,gaitSpeeds:hub.animation_speeds});library.asset=async()=>asset;
+ const rig=library.create({},[],'shooter');await new Promise(resolve=>setTimeout(resolve,0));
+ for(const yaw of [-Math.PI,-Math.PI/2,0,Math.PI/2,Math.PI-.01]){
+  rig.root.rotation.y=.5;rig.operatorState={fire:true,move:{x:1,z:0}};rig.update(1/60,4,yaw,1000);
+  assert.ok(Math.abs(Math.atan2(Math.sin(rig.root.rotation.y-yaw),Math.cos(rig.root.rotation.y-yaw)))<1e-6,'full-body firing angle');
+ }
+ rig.operatorState={mode:'vault',traversal:{elapsed:.1}};rig.update(1/60,0,.2,2000,{kind:'vault'});assert.equal(rig.root.rotation.y,.2);
+ library.dispose();
+});

@@ -143,6 +143,8 @@ func _button(text: String, callback: Callable) -> Button:
 func _login_screen() -> void:
 	operator_controls.enabled = false
 	operator_controls.reset()
+	operator_controls.reset_feedback()
+	combat_scope = ""
 	combat_state.clear()
 	combat_reload = 0
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -279,6 +281,9 @@ func _frame(frame: Dictionary) -> void:
 			model.gunsmith.presets = frame.gunsmith.presets
 		return
 	if frame.get("type") == "combat":
+		if model != null and combat_scope != model.zone_id:
+			combat_scope = model.zone_id
+			operator_controls.reset_feedback()
 		combat_state = frame.combat
 		operator_controls.receive_combat(combat_state)
 		if model != null:
@@ -300,7 +305,7 @@ func _frame(frame: Dictionary) -> void:
 		if frame.type == "mission" and frame.mission.has("combat"):
 			if combat_scope != str(frame.mission.run_id):
 				combat_scope = str(frame.mission.run_id)
-				operator_controls.feedback_sequence = 0
+				operator_controls.reset_feedback()
 				combat_next = 0
 				mission_shots_seen.clear()
 			combat_state = frame.mission.combat
@@ -411,9 +416,17 @@ func _physics_process(_delta: float) -> void:
 	view.operator_state = {
 		"dead": model.public_self.get("health", {}).get("dead", false),
 		"yaw": view.yaw,
+		"view_aligned": view.first_person,
 		"pitch": view.pitch,
 		"move": move.rotated(view.yaw),
-		"fire": firing,
+		"fire":
+		(
+			firing
+			or (
+				is_instance_valid(view.practice_range)
+				and Time.get_ticks_msec() < int(view.practice_range.shot_at) + 140
+			)
+		),
 		"crouch": crouch,
 		"aim": aim,
 		"sprint": sprint,

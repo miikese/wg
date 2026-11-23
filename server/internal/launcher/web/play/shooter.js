@@ -62,7 +62,7 @@ export class Shooter {
     this.weaponView=new WeaponView(renderer,model.content.hub.weapon_profiles);this.ballistics=new BallisticEffects(renderer.root);this.buildRange();this.command('switch',this.weapons[0]?.id);
   }
   get combatMission(){return !!this.model.mission?.combat;}
-  get weapons(){return this.model.zone.training?.weapons||this.model.content.world.zones[0].training?.weapons||[];}
+  get weapons(){return this.model.zone?.training?.weapons||this.model.content.world.zones[0].training?.weapons||[];}
   get weapon(){return this.weapons.find(w=>w.id===this.state?.weapon)||this.weapons[0];}
   queueDodge(move=null){if(this.blocked())return;this.dodgeQueued=move||this.renderer.operatorState?.move||{x:0,z:-1};if(Math.hypot(this.dodgeQueued.x,this.dodgeQueued.z)<.1)this.dodgeQueued={x:0,z:-1};}
   movementIntent(){return this.model.zone.movement?movementRequest(this.actions,this.dodgeQueued?cameraDirection(this.dodgeQueued.x,this.dodgeQueued.z,this.renderer.yaw):null):null;}
@@ -98,23 +98,30 @@ export class Shooter {
     this.renderer.aiming=aiming;
     const intent=this.model.intent||{x:0,z:0};
     const move={x:intent.x*Math.cos(this.renderer.yaw)-intent.z*Math.sin(this.renderer.yaw),z:intent.x*Math.sin(this.renderer.yaw)+intent.z*Math.cos(this.renderer.yaw)};
-    this.renderer.operatorState={pitch:-this.renderer.pitch,move,aim:aiming,fire:this.actions.held('fire'),reload:now<this.reloadUntil,...presentation(this.model.movement)};
+    this.renderer.operatorState={pitch:-this.renderer.pitch,move,aim:aiming,fire:this.actions.held('fire')||now<this.shotAt+140,viewAligned:this.settings.perspective==='first',reload:now<this.reloadUntil,...presentation(this.model.movement)};
     $('combat-hud').hidden=blocked||(!!this.model.mission&&!this.combatMission)||this.model.zoneID.startsWith('house:');$('crosshair').hidden=blocked;$('crosshair').classList.toggle('aiming',aiming);$('crosshair').classList.toggle('scoped',aiming&&(this.state?.magnification||1)>1);$('crosshair').classList.toggle('hit',now<this.hitUntil);
     $('weapon-name').textContent=this.weapon?.name||'OUTRIDER';$('weapon-class').textContent=this.weapon?.class?.toUpperCase()||'RIFLE';
     $('ammo-count').textContent=String(this.state?.ammo??this.weapon?.magazine??0).padStart(2,'0');$('ammo-max').textContent='/ '+(this.state?.capacity??this.weapon?.magazine??0)+' · '+(this.state?.reserve??this.weapon?.reserve??0);
     $('movement-status').textContent=`${(this.model.movement?.mode||'idle').toUpperCase()} / STAMINA ${Math.round(this.model.movement?.stamina||0)} / DODGE ${(this.model.movement?.dodge_cooldown||0).toFixed(1)}s`;
     const health=this.model.entities.get(this.model.selfID)?.health;
     this.feedback.health(health,now);
+    const healthFrame=this.feedback.healthFrame(now,dt);
     $('damage-feedback').hidden=blocked||now>=this.feedback.hitUntil;
     $('damage-feedback').textContent=this.feedback.text;
     $('damage-feedback').classList.toggle('eliminated',this.feedback.killed);
     $('crosshair').classList.toggle('damaging',now<this.feedback.hitUntil);
-    $('damage-vignette').hidden=blocked||now>=this.feedback.hurtUntil;
+    $('damage-vignette').hidden=blocked||now>=this.feedback.hurtUntil&&!healthFrame.low;
+    $('damage-vignette').classList.toggle('low-health',healthFrame.low&&now>=this.feedback.hurtUntil);
+    $('health-loss').hidden=blocked||!healthFrame.damage;
+    $('health-loss').textContent=`-${healthFrame.damage} HP`;
     for(const action of ['sprint','tactical'])$('touch-'+action).setAttribute('aria-pressed',String(this.actions.held(action)));
     $('combat-deploy').hidden=this.combatMission||!!health?.active;$('combat-leave').hidden=this.combatMission||!health?.active;
     $('combat-deploy').textContent='Enter combat range (F8)';
-    $('health-value').textContent=String(health?.active?health.hp:100);$('health-fill').style.width=(health?.active?health.hp/health.maximum*100:100)+'%';
-    $('combat-status').textContent=health?.dead?'RESPAWNING':now<(this.readyUntil||0)?(this.model.movement?.fire_recovery>0?'LOWERING FROM SPRINT':'WEAPON RECOVERY'):now<this.reloadUntil?'RELOADING · '+((this.reloadUntil-now)/1000).toFixed(1)+'s':`${(this.model.movement?.mode||'idle').toUpperCase()} · ${this.state?.fire_mode||'AUTO'} · ${health?.active?'LIVE FIRE':'PRACTICE'}`;
+    $('health-value').textContent=String(healthFrame.hp);$('health-fill').style.width=(healthFrame.hp/healthFrame.maximum*100)+'%';
+    $('health-trail').style.width=(healthFrame.trail/healthFrame.maximum*100)+'%';
+    const healthTrack=$('health-fill').parentElement;healthTrack.setAttribute('aria-valuenow',String(healthFrame.hp));healthTrack.setAttribute('aria-valuemax',String(healthFrame.maximum));healthTrack.classList.toggle('low-health',healthFrame.low);
+    const respawn=Math.max(0,((health?.respawn_at||0)-Date.now())/1000);
+    $('combat-status').textContent=health?.dead?(this.combatMission?'MISSION FAILED':`RESPAWNING · ${respawn.toFixed(1)}s`):now<(this.readyUntil||0)?(this.model.movement?.fire_recovery>0?'LOWERING FROM SPRINT':'WEAPON RECOVERY'):now<this.reloadUntil?'RELOADING · '+((this.reloadUntil-now)/1000).toFixed(1)+'s':`${(this.model.movement?.mode||'idle').toUpperCase()} · ${this.state?.fire_mode||'AUTO'} · ${health?.active?'LIVE FIRE':'PRACTICE'}`;
     $('range-score').textContent=String(this.state?.score||0).padStart(4,'0');
     this.range.visible=!this.model.mission&&!this.model.zoneID.startsWith('house:');
     const camera=this.renderer.topDown?this.renderer.overhead:this.renderer.camera;

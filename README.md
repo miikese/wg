@@ -461,3 +461,18 @@ Shotguns now emit eight authoritative pellet rays per cartridge. The authored
 cartridge damage is divided among the rays; one trigger consumes one round.
 Damage readouts sum actual target/player contacts and solid cover still blocks
 the shot. Rifle behavior retains its existing single-ray contract.
+
+### Health and shooting direction
+
+Both clients show authoritative HP, recent `-HP` loss, a trailing damage bar and a
+low-health warning. Live-fire deaths show the server respawn countdown; combat
+mission deaths show mission failure. Respawn and leaving combat clear old damage
+feedback. The bar uses the server's maximum health.
+
+Hold Aim or Fire to turn the entire player toward the camera's shooting angle.
+Strafing keeps that direction through a full 360-degree turn, and accepted shots
+replicate the same facing to other players. First-person turning follows the view;
+climbing and hanging keep their server-defined contact direction.
+
+Focused checks: `node --test server/internal/launcher/web/play/tests/combat-feedback.test.mjs`
+and native `health_feedback_test.gd` / graphical `shooting_angle_render.gd`.

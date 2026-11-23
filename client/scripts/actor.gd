@@ -9,6 +9,7 @@ var geometry
 var operator_state: Dictionary = {}
 var ground_height := 0.0
 var authoritative_yaw := 0.0
+var local_player := false
 var _last_position := Vector3.ZERO
 var _walk_time := 0.0
 
@@ -49,10 +50,19 @@ func receive(entity: Dictionary) -> void:
 		authoritative_yaw
 	)
 	label.text = entity.get("name", "Partner")
+	label.modulate = Color("e2eddf")
 	var health: Dictionary = entity.get("health", {})
 	if health.get("active", false):
 		label.text += " / DOWN" if health.get("dead", false) else " / %d HP" % int(health.hp)
-		label.modulate = Color("ff967d") if health.get("dead", false) else Color("e2eddf")
+		label.modulate = (
+			Color("ff967d")
+			if health.get("dead", false)
+			else (
+				Color("ffc38b")
+				if float(health.hp) / maxf(1, health.get("maximum", 100)) <= 0.3
+				else Color("e2eddf")
+			)
+		)
 	if entity.has("appearance") and int(entity.get("appearance_version", 0)) != appearance_version:
 		appearance_version = int(entity.get("appearance_version", 0))
 		geometry.apply(entity.appearance)
@@ -64,6 +74,8 @@ func receive(entity: Dictionary) -> void:
 	var now := Time.get_ticks_msec()
 	if samples.is_empty():
 		position = point
+		rotation.y = authoritative_yaw
+		_last_position = point
 	samples.append({"time": now, "position": point})
 	while samples.size() > 8:
 		samples.pop_front()
@@ -99,16 +111,26 @@ func _process(delta: float) -> void:
 	var displacement := position - _last_position
 	displacement.y = 0
 	var visual_height := 0.0
+	var target_yaw := rotation.y if local_player else authoritative_yaw
 	if displacement.length() > 0.001:
-		rotation.y = lerp_angle(
-			rotation.y, atan2(-displacement.x, -displacement.z), minf(1, delta * 12)
-		)
+		target_yaw = atan2(-displacement.x, -displacement.z)
 		_walk_time += delta * 9
 		visual_height = absf(sin(_walk_time)) * 0.05
-	if operator_state.get("aim", false) or operator_state.get("fire", false):
-		rotation.y = lerp_angle(
-			rotation.y, float(operator_state.get("yaw", rotation.y)), minf(1, delta * 12)
-		)
+	if (
+		operator_state.get("aim", false)
+		or operator_state.get("fire", false)
+		or operator_state.get("view_aligned", false)
+	):
+		target_yaw = float(operator_state.get("yaw", target_yaw))
+	var traversal: bool = operator_state.get("mode", "") in ["vault", "mantle", "climb", "hang"]
+	if traversal:
+		target_yaw = authoritative_yaw
+	# One whole-body turn per frame; strafing never pulls a shot away from its aim.
+	rotation.y = (
+		target_yaw
+		if traversal or operator_state.get("fire", false)
+		else lerp_angle(rotation.y, target_yaw, 1 - exp(-delta * 16))
+	)
 	if not geometry.operator_profile.get("procedural_offsets", true):
 		visual_height = 0.0
 	if (
@@ -118,8 +140,6 @@ func _process(delta: float) -> void:
 	):
 		visual_height -= 0.2 if operator_state.get("slide", false) else 0.22
 	geometry.position.y = lerpf(geometry.position.y, visual_height, minf(1, delta * 12))
-	if operator_state.get("mode", "") in ["vault", "mantle", "climb", "hang"]:
-		rotation.y = authoritative_yaw
 	geometry.animate(
 		displacement.length() / maxf(delta, 0.001),
 		position.y > ground_height + 0.01,

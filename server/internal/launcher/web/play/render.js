@@ -122,9 +122,13 @@ export class Renderer {
     const flight=this.model.renderFlight?.(entity)||{height:0,velocity:0};
     entry.rig.operatorState=entity.id===this.model.selfID?this.operatorState:{...presentation(entity.movement),aim:entity.handling?.aim,fire:(entity.handling?.fire_until||0)>Date.now(),reload:(entity.handling?.reload_until||0)>Date.now()};
     if(entity.id!==this.model.selfID){const velocity=entity.movement?.velocity||{x:0,z:0},yaw=entity.yaw||0;entry.rig.operatorState.move={x:velocity.x*Math.cos(yaw)-velocity.z*Math.sin(yaw),z:velocity.x*Math.sin(yaw)+velocity.z*Math.cos(yaw)};}
-    entry.rig.operatorState={...entry.rig.operatorState,dead:!!entity.health?.dead,ground:entity.flight?.ground||flight.ground||0,pitch:entity.id===this.model.selfID?-this.pitch:(entity.aim?.pitch||0),weaponClass:this.model.content.world.zones[0].training?.weapons.find(w=>w.id===(entity.equipment?.weapon||'ar4'))?.class||'rifle'};entry.group.position.set(position.x,flight.height,position.z);entry.rig.update(dt,speed,['hang','climb','vault','mantle'].includes(entity.pose?.kind)?entity.yaw:entity.id===this.model.selfID&&(this.operatorState?.aim||this.operatorState?.fire)?this.yaw:this.model.renderYaw?.(entity)??0,now,entity.pose?{...entity.pose,seatHeight:seat?.seatHeight,backOffset:seat?.backOffset}:null,flight);
+    entry.rig.operatorState={...entry.rig.operatorState,dead:!!entity.health?.dead,ground:entity.flight?.ground||flight.ground||0,pitch:entity.id===this.model.selfID?-this.pitch:(entity.aim?.pitch||0),weaponClass:this.model.content.world.zones[0].training?.weapons.find(w=>w.id===(entity.equipment?.weapon||'ar4'))?.class||'rifle'};
+    const aligned=entry.rig.operatorState.aim||entry.rig.operatorState.fire||entry.rig.operatorState.viewAligned;
+    const yaw=['hang','climb','vault','mantle'].includes(entity.pose?.kind)?entity.yaw:aligned?(entity.id===this.model.selfID?this.yaw:entity.aim?.yaw??entity.yaw??0):this.model.renderYaw?.(entity)??0;
+    entry.group.position.set(position.x,flight.height,position.z);entry.rig.update(dt,speed,yaw,now,entity.pose?{...entity.pose,seatHeight:seat?.seatHeight,backOffset:seat?.backOffset}:null,flight);
     entry.group.userData.label.textContent=entity.id===this.model.selfID?'You':/^Guest_[a-f0-9]{16}$/i.test(entity.name)?`Guest ${entity.name.slice(6,10)}`:entity.name;
-    if(entity.health?.active){entry.group.userData.label.textContent+=entity.health.dead?' · DOWN':` · ${entity.health.hp} HP`;entry.group.userData.label.style.color=entity.health.dead?'#ff967d':entity.health.hp<35?'#ffc38b':'#e2eddf';}
+    entry.group.userData.label.style.color=entity.id===this.model.selfID?'#afffe3':'#edf3ff';
+    if(entity.health?.active){entry.group.userData.label.textContent+=entity.health.dead?' · DOWN':` · ${entity.health.hp} HP`;entry.group.userData.label.style.color=entity.health.dead?'#ff967d':entity.health.hp/Math.max(1,entity.health.maximum||100)<=.3?'#ffc38b':'#e2eddf';}
     entry.last={...position};entry.seen=true;
   }
   wave(now) {this.avatars.get(this.model.selfID)?.rig.wave(now);}
