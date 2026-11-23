@@ -1,13 +1,77 @@
-# Verified upgrade report — updated 2026-11-22
+# Verified upgrade report — updated 2026-11-23
 
-The current continuation uses licensed Warden in both clients and adds a real
-practice gunsmith. See the continuation sections below for this session’s
-verification; earlier stage results remain dated historical evidence.
+The latest continuation replaces the block-built firearms with thirteen licensed
+artist models and uses the Ranger derivative of the licensed Warden human rig in
+both clients. The original operators remain available. Sprint, independent
+movement/fire, accepted damage feedback, shotgun pellets, foot support and the
+solo Urban Patrol combat mission are implemented. Earlier sections below are
+dated historical evidence, not the current list of limitations.
 
-Project Mission retains **Godot 4.3/GDScript** as its primary native engine,
-**Three.js r160/WebGL** for browser playtesting, and the existing **Go**
-authoritative gateway with PostgreSQL and Redis. This report describes completed
-stages; the entire premium-game specification is still open.
+## Artwork and combat continuation — 2026-11-23
+
+Firearms now have recognisable receivers, barrels, magazines, sights and stocks,
+real metre scale, textured metal/polymer/wood finishes and PBR materials. The M4
+uses detailed artist textures; all thirteen native/browser GLBs are identical.
+Source attribution and licence details live in `content/weapon_art.json` and the
+asset licence files. `tools/assets/import_firearms.py` rebuilds the converted
+models from licensed source archives. Textures are bounded at 1024 pixels and
+static parts are merged to limit draw calls.
+
+Ranger retains the licensed human face, fingers, skin weights and animation rig,
+with a fitted cap, glasses, communications, cloth face covering, plate carrier,
+pouches and olive fabric. Wardrobe tints preserve texture detail and the pants
+have a separate material. `tools/assets/build_ranger.py` reproduces the derivative;
+Warden remains intact. This is a more detailed mobile-budget operator, with
+stylized anatomy and procedural equipment; it does not meet a photorealistic
+production-character standard.
+
+![Ranger native inspection](media/ranger-inspection.png)
+
+Touch sprint/tactical toggles survive releasing their buttons. Native physical
+movement keys and held Shift work independently of fire/aim and UI focus.
+Accepted hit damage is shown by the crosshair, and authoritative health drives
+incoming-hit feedback. Shotguns generate eight authoritative pellet rays per
+cartridge, consume one round and combine actual contacts. Foot IK in both clients
+plants/supports feet against shared collision surfaces and releases airborne;
+it only changes visual bone positions.
+
+Urban Patrol has three authoritative guards, cover, ammunition, hit zones,
+damage and enemy death. Defeat the guards and return to extraction to earn the
+existing transactional receipt of 80 XP and 45 coins. Client interactions cannot
+claim guard defeats or heal/redeploy during the mission. Lethal feedback is capped
+at actual remaining health. Static mission geometry is sent initially, while
+compact subsequent updates retain it in both clients to avoid native packet
+buffer overflow. Solo, partner and group delivery/operation missions are retained;
+enemy combat is currently supported in the solo encounter only.
+
+![Urban Patrol native gameplay](media/urban-patrol-native.png)
+![Urban Patrol browser gameplay](media/urban-patrol-browser.png)
+
+Actual native main-scene acceptance passes movement while holding fire, all three
+hostile deaths, reload, extraction and durable rewards. Actual browser encounter
+acceptance also passes. Focused server tests cover authority, cover, HP/ammunition,
+immutable snapshots, elimination and reward replay. Asset checks verify licence
+notices, native/browser identity, outward faces, weights and sockets. Native foot
+support and airborne release pass against raised collision geometry.
+
+Final verification ran 177 browser checks, the complete Go suite and focused
+native units/graphical/live checks. The full Go run caught a board fixture still
+expecting three missions and a 20-player load timing failure under host load.
+The board fixture now includes Urban Patrol; both failing cases pass isolated
+follow-up runs. Focused mission race checks, Go vet and GDScript lint pass. Twenty-two follow-up
+browser checks also pass after the final art/feedback updates. The native socket allows a
+bounded 4 MiB / 512-packet startup burst during shader/rig loading.
+
+Current native packages are recorded in `docs/client-exports.md`. The gateway
+keeps the existing environment and persistent data at `http://127.0.0.1:8080/play`.
+Refresh the browser after a rebuild; play assets revalidate instead of keeping
+obsolete controls. Actual captures and acceptance logs are retained in `.devdata`.
+
+The larger production roadmap still includes photorealistic sculpt/texture work,
+bespoke per-weapon handling and first-person arms, richer spatial audio/VFX,
+projectile travel/drop, lag compensation and partner/group enemy encounters.
+Windows execution and physical Android acceptance require devices unavailable
+on this host. Software-rendered checks establish correctness, not hardware FPS.
 
 ## Movement and multiplayer
 

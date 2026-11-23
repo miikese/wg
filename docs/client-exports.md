@@ -77,3 +77,21 @@ Windows release export is unsigned. No private release key or credentials are tr
 
 Godot remains the primary native engine. Browser playtesting continues to use the
 existing Three.js `/play` client and the same authoritative Go backend.
+
+
+## Current Ranger/firearm packages — 2026-11-23
+
+Built from the updated Godot project into a new directory; earlier exports are
+preserved:
+
+- `.devdata/exports/realism-2026-11-23/windows/ProjectMission.exe` — x86_64 release,
+  embedded PCK, 129,914,432 bytes.
+- `.devdata/exports/realism-2026-11-23/android/ProjectMission-debug.apk` — arm64
+  debug, 69,919,196 bytes; Android signature schemes v1/v2/v3 verified.
+
+Includes the thirteen licensed firearm models, fitted Ranger, sprint/fire
+controls, health/damage feedback, foot support and Urban Patrol combat mission.
+Set the gateway URL on the login screen. The current development host serves
+`http://127.0.0.1:8080/play`; another machine or phone needs a reachable gateway
+address. Windows runtime and Android physical-device acceptance remain open;
+no Android device is connected to this host. These are development packages.

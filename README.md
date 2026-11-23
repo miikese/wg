@@ -476,3 +476,22 @@ climbing and hanging keep their server-defined contact direction.
 
 Focused checks: `node --test server/internal/launcher/web/play/tests/combat-feedback.test.mjs`
 and native `health_feedback_test.gd` / graphical `shooting_angle_render.gd`.
+
+
+### Current artwork and combat
+
+Both clients now use thirteen licensed artist firearm models and the Ranger human
+operator with fitted tactical equipment and textured fabric. Original operators
+remain available; source/credits are in `content/weapon_art.json` and asset licence
+files. Foot support follows collision surfaces without changing server movement.
+
+Choose **Urban Patrol** from Missions, ready up, defeat three guards, then return
+to extraction for 80 XP / 45 coins. Damage, ammo, enemy movement, deaths and rewards
+are server-owned. Hold Shift to sprint, or tap the touch Sprint button; movement
+continues while firing. R reloads in combat missions. Shotguns fire eight pellets
+per cartridge and accepted damage is displayed by the crosshair.
+
+Open `http://127.0.0.1:8080/play` and refresh for current assets, or run the Godot
+client. Native package locations and device limitations are in
+[docs/client-exports.md](docs/client-exports.md); current evidence and remaining
+production work are in [docs/upgrade-report.md](docs/upgrade-report.md).

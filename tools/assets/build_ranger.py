@@ -61,7 +61,7 @@ def main():
     view = writer.views[source['bufferView']]
     offset = view.get('byteOffset', 0)
     original = Image.open(io.BytesIO(writer.data[offset:offset + view['byteLength']])).convert('RGB')
-    luminance = ImageOps.autocontrast(ImageOps.grayscale(original).filter(ImageFilter.GaussianBlur(5)), cutoff=1)
+    luminance = ImageOps.autocontrast(ImageOps.grayscale(original).filter(ImageFilter.GaussianBlur(4)), cutoff=1)
     fabric = ImageOps.colorize(luminance, '#344336', '#78836d')
     # Preserve baked seams and anatomy while adding restrained woven field cloth.
     pixels = fabric.load()
@@ -69,7 +69,7 @@ def main():
         for x in range(fabric.width):
             factor = .94 if (x + y) % 4 == 0 else 1.0
             pixels[x, y] = tuple(round(c * factor) for c in pixels[x, y])
-    base['pbrMetallicRoughness'].update(baseColorTexture={'index': texture(fabric, 'ranger_field_fabric')}, baseColorFactor=[.45,.49,.42,1], metallicFactor=.01, roughnessFactor=.95)
+    base['pbrMetallicRoughness'].update(baseColorTexture={'index': texture(fabric, 'ranger_field_fabric')}, baseColorFactor=[.62,.66,.58,1], metallicFactor=.01, roughnessFactor=.95)
     base['normalTexture']['scale'] = .055
     # Keep pants independently paintable by the existing wardrobe slot system.
     pants = copy.deepcopy(base)
@@ -116,7 +116,7 @@ def main():
         draw.line((n, 0, n, 127), fill='#d9dbc8')
     cloth_index = texture(cloth, 'ranger_original_ripstop')
     materials = {}
-    for name, color in [('cap', '526746'), ('vest', '4a5039'), ('webbing', 'a69b70'), ('hardware', '242a27')]:
+    for name, color in [('cap', '526746'), ('vest', '4a5039'), ('webbing', '6c7055'), ('facecloth', '4b5149'), ('hardware', '242a27')]:
         materials[name] = len(asset['materials'])
         asset['materials'].append({'name': 'ranger_' + name, 'pbrMetallicRoughness': {
             'baseColorFactor': [(int(color[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)] + [1],
@@ -168,17 +168,17 @@ def main():
     for side in [-1, 1]:
         attach('ballistic_glasses_' + str(side), 'tag_head', [head_position[0] + side * .043, head_y + .11, head_position[2] + .14], box([.074, .034, .023]), 'hardware')
     vertices, normals, uv, indices = [], [], [], []
-    for ring, (height, radius) in enumerate([(-.10, .85), (0, 1), (.09, .96)]):
+    for ring, (height, radius) in enumerate([(-.07, .70), (-.03, .90), (.025, 1), (.075, .97)]):
         for segment in range(17):
             angle = segment / 16 * math.pi
-            vertices.append([math.cos(angle) * .106 * radius, height, math.sin(angle) * .14 * radius])
+            vertices.append([math.cos(angle) * .106 * radius, height, math.sin(angle) * .145 * radius])
             normals.append([math.cos(angle), 0, math.sin(angle)])
-            uv.append([segment / 16, ring / 2])
-    for ring in range(2):
+            uv.append([segment / 16, ring / 3])
+    for ring in range(3):
         for segment in range(16):
             a = ring * 17 + segment
             indices.extend([a, a + 17, a + 1, a + 1, a + 17, a + 18])
-    attach('field_face_covering', 'tag_head', [head_position[0], head_y + .01, head_position[2] + .03], (vertices, normals, uv, indices), 'hardware')
+    attach('field_face_covering', 'tag_head', [head_position[0], head_y + .01, head_position[2] + .03], (vertices, normals, uv, indices), 'facecloth')
     attach('field_vest_front', 'spine', [0, 1.29, .143], box([.36, .36, .085]), 'vest')
     attach('field_vest_back', 'spine', [0, 1.29, -.145], box([.34, .35, .08]), 'vest')
     for side in [-1, 1]:

@@ -544,3 +544,19 @@ Source art and hardware performance remain explicit production gates.
   the shot, and aiming/first-person viewing smoothly follows the camera. Movement
   cannot apply a second competing turn while strafing. Accepted fire timing also
   preserves server-facing direction when a discrete shot arrives between inputs.
+
+
+- 2026-11-23: Replace block-built firearms with licensed, attributable artist GLBs
+  while preserving metre scale, compatible grip/muzzle sockets and native/browser
+  identity. Bound texture sizes and batch static geometry for mobile budgets.
+  Ranger derives from the retained Warden human rig; derivative media keeps its
+  CC BY-SA 2.5 licence, with original fitted equipment and independent wardrobe
+  materials. These assets improve detail without claiming photorealism.
+- 2026-11-23: Foot support uses local two-bone visual IK against authoritative
+  collision content. It never modifies accepted positions or grants movement.
+- 2026-11-23: Start enemy mission combat with a data-authored solo encounter using
+  existing mission ownership, fixed ticks and transactional reward settlement.
+  Clients send view/action inputs; the server owns guard AI, cover, health,
+  elimination and extraction. Cap lethal damage feedback at actual HP loss.
+  Subsequent mission frames omit unchanged geometry after the initial lobby;
+  clients retain content for reconnects and native sockets have bounded buffers.
