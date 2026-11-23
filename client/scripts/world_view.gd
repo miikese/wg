@@ -24,6 +24,7 @@ var environment: Environment
 var sky_material: ProceduralSkyMaterial
 var windows: Array[StandardMaterial3D] = []
 var markers: Dictionary = {}
+var lighting_elapsed := 0.25
 var _generation := -1
 var _zone_id := ""
 
@@ -227,7 +228,11 @@ func sync_entities() -> void:
 func _process(delta: float) -> void:
 	if model == null:
 		return
-	update_lighting(model.day_fraction())
+	# Changing procedural sky colours rebuilds radiance; daylight needs only 4 Hz.
+	lighting_elapsed += delta
+	if lighting_elapsed >= 0.25:
+		lighting_elapsed = fmod(lighting_elapsed, 0.25)
+		update_lighting(model.day_fraction())
 	var pads := Input.get_connected_joypads()
 	if not pads.is_empty():
 		var stick := Vector2(
@@ -240,11 +245,12 @@ func _process(delta: float) -> void:
 		not model.movement.get("traversal", {}).get("route_id", "").is_empty()
 		or not model.movement.get("ledge", {}).get("id", "").is_empty()
 	)
+	var visual_position: Vector2 = model.render_position()
 	for id in actors:
 		if id == model.self_id:
 			actors[id].local_player = true
-			var target := Vector3(model.predicted.x, model.flight.x, model.predicted.y)
-			actors[id].position = actors[id].position.lerp(target, 1 - exp(-18 * delta))
+			var target := Vector3(visual_position.x, model.flight.x, visual_position.y)
+			actors[id].position = target
 			actors[id].operator_state = operator_state.duplicate()
 			actors[id].operator_state.vertical_velocity = model.flight.y
 			actors[id].ground_height = model.flight_ground
@@ -260,7 +266,7 @@ func _process(delta: float) -> void:
 			if weapon.id == equipped:
 				actors[id].operator_state.weapon_class = weapon.class
 	var focus := Vector3(
-		model.predicted.x,
+		visual_position.x,
 		(
 			(0.8 if traversing else 1.5)
 			+ model.flight.x
@@ -270,7 +276,7 @@ func _process(delta: float) -> void:
 				else 0.28 if operator_state.get("crouch", false) else 0.0
 			)
 		),
-		model.predicted.y
+		visual_position.y
 	)
 	if not traversing:
 		focus += Vector3(cos(yaw) * 0.4, 0, -sin(yaw) * 0.4)
@@ -278,7 +284,9 @@ func _process(delta: float) -> void:
 		camera_focus = focus
 		camera_focus_ready = true
 	else:
-		camera_focus = camera_focus.lerp(focus, 1 - exp(-delta * 12))
+		camera_focus.x = focus.x
+		camera_focus.z = focus.z
+		camera_focus.y = lerpf(camera_focus.y, focus.y, 1 - exp(-delta * 24))
 	focus = camera_focus
 	if is_instance_valid(city):
 		city.update_player(model.predicted, first_person, model.flight.x)
@@ -333,7 +341,7 @@ func _process(delta: float) -> void:
 	)
 	if first_person and not traversing:
 		camera.position = Vector3(
-			model.predicted.x,
+			visual_position.x,
 			(
 				1.65
 				+ model.flight.x
@@ -343,7 +351,7 @@ func _process(delta: float) -> void:
 					else 0.28 if operator_state.get("crouch", false) else 0.0
 				)
 			),
-			model.predicted.y
+			visual_position.y
 		)
 		camera.look_at(
 			camera.position + Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))

@@ -21,6 +21,9 @@ var seq := 0
 var last_seq := 0
 var pending: Array = []
 var predicted := Vector2.ZERO
+var predicted_at := 0
+var correction := Vector2.ZERO
+var correction_at := 0
 var flight := Vector2.ZERO
 var flight_ground := 0.0
 var zone: Dictionary = {}
@@ -84,6 +87,8 @@ func apply(frame: Dictionary) -> bool:
 			pending.clear()
 			if transferring:
 				generation += 1
+				predicted = vector(entities.get(self_id, {}).get("position", {}))
+				correction = Vector2.ZERO
 			if joining:
 				seq = int(frame.last_seq)
 			_reconcile(int(frame.last_seq), Vector2.INF, {}, frame.get("self_movement", {}))
@@ -213,6 +218,7 @@ func _reconcile(
 	observed_flight: Dictionary = {},
 	observed_movement: Dictionary = {}
 ) -> void:
+	var previous_visual := render_position() if not zone.is_empty() else predicted
 	last_seq = ack
 	seq = maxi(seq, ack)
 	pending = pending.filter(func(entry: Dictionary): return int(entry.seq) > ack)
@@ -231,6 +237,11 @@ func _reconcile(
 	predicted = authoritative
 	for entry in pending:
 		_predict_step(entry)
+	predicted_at = Time.get_ticks_msec()
+	correction = previous_visual - predicted
+	if correction.length() > 0.5 or not can_move() or flight.x > 0.00001:
+		correction = Vector2.ZERO
+	correction_at = predicted_at
 
 
 func advance(position: Vector2, direction: Vector2) -> Vector2:
@@ -327,12 +338,30 @@ func predict(direction: Vector2, jump: bool = false, request: Dictionary = {}) -
 	var entry := {"seq": seq, "move": move, "jump": jump, "movement": request.duplicate(true)}
 	pending.append(entry)
 	_predict_step(entry)
+	predicted_at = Time.get_ticks_msec()
 	var intent := {"move": {"x": move.x, "z": move.y}, "seq": seq}
 	if not request.is_empty():
 		intent.movement = request
 	if jump:
 		intent.jump = true
 	return intent
+
+
+func render_position(now_ms: int = Time.get_ticks_msec()) -> Vector2:
+	# Fill sub-tick gaps cosmetically, with collision and a one-tick horizon.
+	if (
+		not can_move()
+		or not movement.get("traversal", {}).get("route_id", "").is_empty()
+		or not movement.get("ledge", {}).get("id", "").is_empty()
+		or flight.x > 0.00001
+	):
+		return predicted
+	var elapsed := clampf(float(now_ms - predicted_at) / 1000, 0, STEP)
+	var target := collision.move(
+		predicted, vector(movement.get("velocity", {})), elapsed, zone.bounds
+	)
+	var decay := exp(-maxf(0, float(now_ms - correction_at) / 1000) * 24)
+	return collision.move(target, correction * decay, 1.0, zone.bounds)
 
 
 func stop_prediction() -> void:

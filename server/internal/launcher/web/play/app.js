@@ -4,6 +4,7 @@ import {Shooter} from './shooter.js';
 import {WorldModel, inCircle, colorFor, distance, movementKey, keyboardDirection, isTextInput, movementDebug} from './model.js';
 import {CharacterPreview} from './characters.js';
 import {Renderer} from './render.js';
+import {InputCadence} from './input-cadence.js';
 import {createGuest} from './guest.js';
 import {BrowserControls} from './controls.js';
 import {bindPressAction} from './press-action.js';
@@ -310,15 +311,17 @@ document.addEventListener('focusin',e=>{if(isTextInput(e.target))stopMovement();
 function sendInput(input){if(input){socket.send(JSON.stringify(input));lastInput={...input.move};}}
 function stopMovement(){clearInputs();if(model?.canMove()&&socket?.readyState===WebSocket.OPEN)sendInput(model.input({x:0,z:0}));}
 window.addEventListener('blur',stopMovement);document.addEventListener('visibilitychange',stopMovement);$('world').addEventListener('pointerdown',()=>{$('world').focus();});
+const inputCadence=new InputCadence();
 setInterval(()=>{
   if(!model||transition||!socket||socket.readyState!==WebSocket.OPEN||socket.bufferedAmount>16384)return;
-  shooter?.input(performance.now());
+  const now=performance.now();shooter?.input(now);
+  if(!inputCadence.ready(now))return;
   const {x,z}=keyboardDirection(keys);
   const blocked=document.hidden||!document.hasFocus()||panelKind||!$('result').hidden||isTextInput(document.activeElement);
   const move=blocked?{x:0,z:0}:controls.movement(x,z);
   const input=model.input(renderer.movement(move.x,move.z),!blocked&&jumpQueued,blocked?null:shooter?.movementIntent());
   if(input){input.view={yaw:Math.atan2(Math.sin(renderer.yaw),Math.cos(renderer.yaw)),pitch:-renderer.pitch};jumpQueued=false;if(shooter)shooter.dodgeQueued=null;sendInput(input);}
-},50);
+},16);
 setInterval(()=>{
   if(!model||!tokens||socket?.readyState!==WebSocket.OPEN)return;
   if(['INPUT','SELECT'].includes(document.activeElement?.tagName)&&document.activeElement.closest('#panel'))return;

@@ -23,6 +23,7 @@ var jump_queued := false
 var dodge_queued := Vector2.ZERO
 var model
 var view
+var world_surface
 var hud: Label
 var wardrobe_ui
 var notice := ""
@@ -38,6 +39,7 @@ var combat_ready := 0
 var combat_scope := ""
 var mission_shots_seen: Dictionary = {}
 var trigger_held := false
+var input_cadence = preload("res://scripts/input_cadence.gd").new()
 var toolbar: HBoxContainer
 var chat_ui
 var mission_hud
@@ -157,8 +159,9 @@ func _login_screen() -> void:
 	chat_ui = null
 	mission_hud = null
 	if is_instance_valid(view):
-		view.queue_free()
+		world_surface.queue_free()
 		view = null
+		world_surface = null
 	model = null
 	if is_instance_valid(hud):
 		hud.queue_free()
@@ -235,7 +238,9 @@ func _enter_world(connect: bool = true) -> void:
 	model.self_name = str(NetClient.character.name)
 	view = WorldView.new()
 	view.model = model
-	add_child(view)
+	world_surface = preload("res://scripts/world_surface.gd").new()
+	add_child(world_surface)
+	world_surface.world_viewport.add_child(view)
 	hud = Label.new()
 	hud.position = Vector2(20, 16)
 	hud.text = "Joining town…"
@@ -444,8 +449,7 @@ func _physics_process(_delta: float) -> void:
 		"sprint": sprint,
 		"reload": Time.get_ticks_msec() < combat_reload
 	}
-	for key in model.TacticalMovement.presentation(model.movement):
-		view.operator_state[key] = model.TacticalMovement.presentation(model.movement)[key]
+	view.operator_state.merge(model.TacticalMovement.presentation(model.movement), true)
 	if (
 		get_viewport().gui_get_focus_owner() is LineEdit
 		or get_viewport().gui_get_focus_owner() is TextEdit
@@ -523,6 +527,9 @@ func _physics_process(_delta: float) -> void:
 			}
 		)
 		view.operator_state.fire = true
+	# Weapon/stance sampling stays responsive even between network movement ticks.
+	if not input_cadence.ready(now):
+		return
 	var traversal_target: Dictionary = model.nearby_traversal() if view.pitch <= 0.2 else {}
 	if jump_queued and not traversal_target.is_empty():
 		NetClient.send("traverse", {"target_id": traversal_target.id})

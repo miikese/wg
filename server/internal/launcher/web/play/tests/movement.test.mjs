@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {WorldModel, facing} from '../model.js';
 import {Renderer} from '../render.js';
+import {InputCadence} from '../input-cadence.js';
 import * as modelExports from '../model.js';
 
 // Exercise the production keyboard handlers and input timer, through the actual
@@ -11,7 +12,7 @@ import * as modelExports from '../model.js';
 const source=await readFile(new URL('../app.js',import.meta.url),'utf8');
 const keyboard=source.slice(source.indexOf('const movement=new Set('),source.indexOf('setInterval(()=>{\n  if(!model||!tokens'));
 function harness(yaw=0,topDown=false) {
-  const handlers={},windowHandlers={},sent=[],keys=new Set();let poll;
+  const handlers={},windowHandlers={},sent=[],keys=new Set();let poll,now=1000;
   const elements={result:{hidden:true},world:{id:'world',tagName:'CANVAS',focus(){document.activeElement=this;},addEventListener(){}}};
   const document={activeElement:elements.world,hidden:false,hasFocus:()=>true,addEventListener:(name,fn)=>handlers[name]=fn};
   const model=new WorldModel({world:{zones:[{id:'hub',speed:6,bounds:{min:{x:-100,z:-100},max:{x:100,z:100}}}]}},()=>1000);
@@ -19,12 +20,12 @@ function harness(yaw=0,topDown=false) {
   const renderer={yaw,topDown,movement:Renderer.prototype.movement};
   const socket={readyState:1,bufferedAmount:0,send:raw=>sent.push(JSON.parse(raw))};
   const controls={reset(){},movement:(x,z)=>({x,z})};
-  const context={...modelExports,shooter:null,performance:{now:()=>1000},document,window:{addEventListener:(name,fn)=>windowHandlers[name]=fn},keys,model,renderer,socket,controls,lastInput:{x:0,z:0},WebSocket:{OPEN:1},panelKind:'',transition:false,$:id=>elements[id],setInterval:fn=>poll=fn,clearInputs:()=>keys.clear(),toggleView:()=>renderer.topDown=!renderer.topDown,closePanel(){},guard:fn=>fn(),jumpQueued:false};
+  const context={...modelExports,InputCadence,shooter:null,performance:{now:()=>now},document,window:{addEventListener:(name,fn)=>windowHandlers[name]=fn},keys,model,renderer,socket,controls,lastInput:{x:0,z:0},WebSocket:{OPEN:1},panelKind:'',transition:false,$:id=>elements[id],setInterval:fn=>poll=fn,clearInputs:()=>keys.clear(),toggleView:()=>renderer.topDown=!renderer.topDown,closePanel(){},guard:fn=>fn(),jumpQueued:false};
   context.queueJump=()=>{if(model.canMove()&&!context.panelKind&&!modelExports.isTextInput(document.activeElement))context.jumpQueued=true;};
   context.clearInputs=()=>{keys.clear();context.jumpQueued=false;};
   vm.runInNewContext(keyboard,context);
   const event=(code,key)=>({code,key,preventDefault(){}});
-  return {model,renderer,keys,press:(code,key,repeat=false)=>handlers.keydown({...event(code,key),repeat}),release:(code,key)=>handlers.keyup(event(code,key)),focus(tagName){document.activeElement={tagName,isContentEditable:tagName==='DIV'};handlers.focusin?.({target:document.activeElement});},blur:()=>windowHandlers.blur(),hide(){document.hidden=true;handlers.visibilitychange();},poll(){poll();return sent.at(-1);}};
+  return {model,renderer,keys,press:(code,key,repeat=false)=>handlers.keydown({...event(code,key),repeat}),release:(code,key)=>handlers.keyup(event(code,key)),focus(tagName){document.activeElement={tagName,isContentEditable:tagName==='DIV'};handlers.focusin?.({target:document.activeElement});},blur:()=>windowHandlers.blur(),hide(){document.hidden=true;handlers.visibilitychange();},poll(){now+=50;poll();return sent.at(-1);}};
 }
 function vector(actual,expected,label) {
   assert.ok(Math.abs(actual.x-expected[0])<1e-10&&Math.abs(actual.z-expected[1])<1e-10,`${label}: got (${actual.x}, ${actual.z}), expected (${expected})`);

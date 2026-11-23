@@ -96,6 +96,23 @@ Set the gateway URL on the login screen. The current development host serves
 address. Windows runtime and Android physical-device acceptance remain open;
 no Android device is connected to this host. These are development packages.
 
+## Current responsiveness packages — 2026-11-23
+
+Includes the 60 Hz control/weapon sampling, bounded 20 Hz movement cadence,
+collision-safe visual motion, immediate horizontal camera follow, native sky
+update budget and independent 3D/HUD resolution scaling, alongside Ranger,
+firearms, health feedback and Urban Patrol. Earlier packages are preserved.
+
+- `.devdata/exports/responsiveness-2026-11-23/windows/ProjectMission.exe` — x86_64
+  release with embedded PCK, 129,918,080 bytes; unsigned.
+- `.devdata/exports/responsiveness-2026-11-23/android/ProjectMission-debug.apk` —
+  arm64 debug, 69,923,614 bytes; signature schemes v1/v2/v3 verified.
+
+Use the login screen to set a reachable gateway address. Native Linux and browser
+connected gameplay checks pass; this host cannot access its GPU render device,
+and software-rendering FPS remains low. These builds have not been executed on
+Windows or a physical Android device.
+
 ### Health and shooting builds — 2026-11-23
 
 The health milestone `7f24856` is available in these refreshed development builds:

@@ -18,7 +18,7 @@ window/stretch/aspect="expand"
 window/handheld/orientation=4
 
 [physics]
-common/physics_ticks_per_second=20
+common/physics_ticks_per_second=60
 
 [rendering]
 renderer/rendering_method="gl_compatibility"

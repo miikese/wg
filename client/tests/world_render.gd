@@ -35,15 +35,15 @@ func _run() -> void:
 	for index in range(10):
 		await process_frame
 	view.update_lighting(0.5)
-	assert(view.sun.light_energy > 1 and view.windows.size() > 0)
-	assert(view.windows[0].emission_energy_multiplier == 0)
+	assert(view.sun.light_energy > 1)
+	assert(view.sky_material.sky_top_color.is_equal_approx(Color("4388b5")))
 	await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("user://phase9-hub.png")
 	state.set_clock({"fraction": 0.0, "day_length_ms": 1440000})
 	view.update_lighting(0)
 	assert(view.sun.light_energy == 0)
-	assert(view.windows[0].emission_energy_multiplier > 2)
+	assert(view.sky_material.sky_top_color.is_equal_approx(Color("081329")))
 	await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("user://phase9-night.png")

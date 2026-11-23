@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import * as modelExports from '../model.js';
+import {InputCadence} from '../input-cadence.js';
 const source=await readFile(new URL('../app.js',import.meta.url),'utf8');
 const production=source.slice(source.indexOf('const movement=new Set('),source.indexOf('setInterval(()=>{\n  if(!model||!tokens'));
 function harness(){
@@ -12,7 +13,7 @@ function harness(){
   const document={activeElement:world,hidden:false,hasFocus:()=>true,addEventListener:(name,fn)=>handlers[name]=fn};
   const model=new modelExports.WorldModel({world:{zones:[{id:'hub',speed:6,jump:{speed:6,gravity:20},bounds:{min:{x:-500,z:-500},max:{x:500,z:500}}}]}},()=>now);
   model.snapshot({zone_id:'hub',self_id:'self',tick:0,last_seq:0,entities:[{id:'self',position:{x:0,z:0}}]});
-  const context={...modelExports,shooter:null,performance:{now:()=>now},model,document,window:{addEventListener(){}},keys,renderer:{movement:(x,z)=>({x,z})},socket:{readyState:1,bufferedAmount:0,send:raw=>sent.push(JSON.parse(raw))},controls:{movement:(x,z)=>({x,z})},WebSocket:{OPEN:1},transition:false,panelKind:'',lastInput:{x:0,z:0},jumpQueued:false,$:id=>id==='world'?world:result,setInterval:fn=>timer=fn,clearInputs(){keys.clear();context.jumpQueued=false;},queueJump(){context.jumpQueued=true;}};
+  const context={...modelExports,InputCadence,shooter:null,performance:{now:()=>now},model,document,window:{addEventListener(){}},keys,renderer:{movement:(x,z)=>({x,z})},socket:{readyState:1,bufferedAmount:0,send:raw=>sent.push(JSON.parse(raw))},controls:{movement:(x,z)=>({x,z})},WebSocket:{OPEN:1},transition:false,panelKind:'',lastInput:{x:0,z:0},jumpQueued:false,$:id=>id==='world'?world:result,setInterval:fn=>timer=fn,clearInputs(){keys.clear();context.jumpQueued=false;},queueJump(){context.jumpQueued=true;}};
   vm.runInNewContext(production,context);
   return {model,keys,sent,press:(code,key,repeat=false)=>handlers.keydown({code,key,repeat,preventDefault(){}}),release:(code,key)=>handlers.keyup({code,key}),tick(ack=true){now+=50;timer();if(ack){const input=sent.at(-1);if(input)model.reconcile({...model.position},input.seq,model.flight);}},context};
 }

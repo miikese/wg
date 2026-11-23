@@ -90,7 +90,7 @@ try {
   if(mode==='fire'||mode==='aim')await page.call('Input.dispatchMouseEvent',{type:'mousePressed',x:550,y:350,button:mode==='aim'?'right':'left',buttons:mode==='aim'?2:1,clickCount:1});
   await until(()=>page.sent.slice(sendStart).filter(m=>m.type==='input'&&Math.hypot(m.move.x,m.move.z)>.1).length>=16,'held '+mode,45000);
   const after=entity(page).position;
-  samples.push({mode,distance:Math.hypot(after.x-before.x,after.z-before.z),modes:[...new Set(page.messages.slice(start).filter(m=>m.self_movement).map(m=>m.self_movement.mode))],shots:page.messages.findLast(m=>m.type==='combat')?.combat.shots});
+  samples.push({mode,distance:Math.hypot(after.x-before.x,after.z-before.z),modes:[...new Set(page.messages.slice(start).filter(m=>m.self_movement).map(m=>m.self_movement.mode))],shots:page.messages.findLast(m=>m.type==='combat')?.combat.shots,render:await page.eval(`({fps:Number(document.getElementById('world').dataset.fps),scale:Number(document.getElementById('world').dataset.renderScale),drawCalls:Number(document.getElementById('world').dataset.drawCalls)})`)});
   if(mode==='sprint')await key(page,'ShiftLeft','Shift',false);
   if(mode==='fire'||mode==='aim')await page.call('Input.dispatchMouseEvent',{type:'mouseReleased',x:550,y:350,button:mode==='aim'?'right':'left',buttons:0,clickCount:1});
   await key(page,'KeyD','d',false);await until(()=>page.messages.findLast(m=>m.self_movement)?.self_movement.mode==='idle','release');

@@ -37,6 +37,16 @@ test('held fire runs on the input clock without render frames and respects clien
  shooter.actions.set('fire','finger',false);shooter.input(2200);assert.equal(sent.length,8);assert.equal(sent.at(-1).combat.action,'release');assert.equal(sent.filter(m=>m.combat.action==='fire').length,7);
 });
 
+test('fast weapon polling follows a 110 ms rifle cadence without 50 ms quantization',async()=>{
+ const {Shooter}=await import('../shooter.js'),shooter=Object.create(Shooter.prototype),times=[];
+ shooter.model={zoneID:'hub',content:{world:{zones:[{training:{weapons:[{id:'ar4',interval_ms:110,magazine:30}]}}]}}};
+ shooter.actions=new HeldActions();shooter.actions.set('fire','mouse',true);shooter.controls={pad:{armed:false}};shooter.renderer={yaw:0,pitch:0};shooter.blocked=()=>false;shooter.nextRequest=0;shooter.reloadUntil=0;
+ let now=0;shooter.send=(type,body)=>{assert.equal(body.combat.action,'fire');times.push(now);};
+ for(now=0;now<1000;now+=16)shooter.input(now);
+ assert.equal(times.length,9);
+ for(let i=1;i<times.length;i++){assert.ok(times[i]-times[i-1]>=110);assert.ok(times[i]-times[i-1]<=126);}
+});
+
 test('imported operator paints owned slots without mutating other actors and retains the wave action',async()=>{
  const THREE=await import('../vendor/three.module.js'),{GLTFLoader}=await import('../vendor/GLTFLoader.js'),{CharacterLibrary}=await import('../characters.js');
  const bytes=await readFile(new URL('../assets/characters/operators/outrider.glb',import.meta.url));

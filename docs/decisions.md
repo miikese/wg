@@ -567,3 +567,17 @@ Source art and hardware performance remain explicit production gates.
   rewinding sequence counters, and suppress only the corresponding in-flight
   movement error in the HUD. Server rejection and movement authority remain in
   place. Native acceptance awaits logout completion to close requests cleanly.
+
+- 2026-11-23: Separate 60 Hz control/weapon sampling from 20 Hz movement messages.
+  Use a monotonic input deadline so native physics catch-up and delayed browser
+  timers cannot emit bursts of predicted steps. Local ground rendering may fill
+  at most one tick using accepted/predicted velocity and swept collision; it
+  never changes the simulation, packets, rewards or traversal. Remove horizontal
+  camera damping instead of adding another movement delay. Update native
+  procedural sky colours at 4 Hz to avoid per-frame radiance invalidation.
+  Browser Medium uses one render pixel per CSS pixel and all quality settings
+  adapt their 3D resolution to their selected frame cap, preserving HUD clarity.
+  Native Compatibility rendering uses a separate SubViewport under the root HUD;
+  bounded 1/2–1/3 resolution fallback needs no renderer migration. Only small
+  reconciliation errors decay visually; movement/camera intent has no added
+  horizontal damping, and large corrections, death and transfers apply immediately.

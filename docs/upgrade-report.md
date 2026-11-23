@@ -7,6 +7,43 @@ movement/fire, accepted damage feedback, shotgun pellets, foot support and the
 solo Urban Patrol combat mission are implemented. Earlier sections below are
 dated historical evidence, not the current list of limitations.
 
+## Movement, sprint and weapon responsiveness — 2026-11-23
+
+Both clients now sample controls/weapons at roughly 60 Hz while retaining 20 Hz
+movement messages. Monotonic deadlines prevent missed timers/native physics
+catch-up from sending bursts of predicted steps. Ground rendering fills at most
+one tick with swept collision and does not change simulation state. Small
+snapshot corrections decay visually; large corrections, death and transfers
+apply immediately. Horizontal camera following has no additional damping.
+Rifle requests follow the 110 ms weapon cadence within the 16 ms polling interval,
+rather than rounding each request up to a 50 ms boundary.
+
+Native procedural sky updates are bounded at 4 Hz. A separate Compatibility
+SubViewport scales only 3D under load, leaving root HUD/touch coordinates sharp.
+Browser Medium uses native pixel resolution, requests the performance GPU and
+adapts resolution at all quality settings, with the selected frame cap as target.
+
+Verification: 29 focused Node cases, launcher tests/vet, scoped GDScript lint and
+native cadence/world units pass. Actual main-scene native sprint/fire/release,
+health/death/respawn and graphical hub/jump checks pass. The old lighting fixture
+now checks the current sky instead of the removed legacy window-material list.
+Final browser run/sprint/moving fire/aim and two-client health/death/respawn checks
+pass. All nineteen checked live scripts, Ranger and firearm hashes match source;
+gateway PID 3230794 is ready on localhost:8080 with existing environment/data.
+
+Native run/sprint measured 4.8/6.0 m/s. Software-rendering samples measured
+6–9 native FPS at one-third 3D resolution, and 1–4 browser FPS at 70% resolution.
+This session cannot open `/dev/dri/renderD128` (permission denied); the actual
+checks use llvmpipe/SwiftShader. These results validate input and authority, and
+do **not** establish smooth 30/60 FPS rendering. GPU-enabled browser/native and
+physical Windows/Android acceptance remain required. The new development
+packages and verified Android signature are recorded in `docs/client-exports.md`.
+
+Logs/reports remain in `.devdata/responsiveness-*` and
+`.devdata/handling-browser-report.json`. Earlier exports, assets, accounts,
+databases and Git history remain intact; only the verified Go compiler cache was
+cleared after focused checks. No push.
+
 ## Artwork and combat continuation — 2026-11-23
 
 Firearms now have recognisable receivers, barrels, magazines, sights and stocks,

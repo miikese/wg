@@ -85,6 +85,8 @@ export class WorldModel {
     this.movement={...(m.self_movement||self?.movement||movementState(this.zone.movement))};
     this.flight={...(m.self_flight||self?.flight||groundedFlight())};this.flightAt=this.now();
     this.updatedAt = this.now();
+    this.positionAt = this.now();
+    this.correction={x:0,z:0};this.correctionAt=this.positionAt;
   }
   predictStep(input) {
     if(this.movement.ledge?.id){this.movement={...this.movement,mode:'hang',velocity:{x:0,z:0}};this.flightAt=this.now();return;}
@@ -102,11 +104,16 @@ export class WorldModel {
     this.movement.velocity={x:(this.position.x-old.x)/STEP,z:(this.position.z-old.z)/STEP};
   }
   reconcile(position, ack, flight=groundedFlight(), movement=movementState(this.zone.movement)) {
+    const previous=this.renderPosition({id:this.selfID});
     this.serverPosition = {...position};this.pending = this.pending.filter(p => p.seq > ack);this.seq = Math.max(this.seq, ack);
     if(this.entities.get(this.selfID)?.health?.dead)this.pending=[];
     this.flight={...flight};this.movement={...movement};this.position={...position};
     for(const input of this.pending)this.predictStep(input);
     this.updatedAt = this.now();
+    this.positionAt = this.now();
+    this.correction={x:previous.x-this.position.x,z:previous.z-this.position.z};
+    if(Math.hypot(this.correction.x,this.correction.z)>.5||!this.canMove()||this.flight.height>1e-5)this.correction={x:0,z:0};
+    this.correctionAt=this.positionAt;
   }
 
   delta(m) {
@@ -142,7 +149,7 @@ export class WorldModel {
       return null;
     }
     const input = {version:1,type:'input',move:direction(move.x,move.z),seq:++this.seq,...(jump?{jump:true}:{}),...(movement?{movement}:{})};
-    this.pending.push(input);this.predictStep(input);return input;
+    this.pending.push(input);this.predictStep(input);this.positionAt=this.now();return input;
   }
   renderFlight(e,delay=100) {
     if(e.id===this.selfID&&(this.movement.traversal?.route_id||this.movement.ledge?.id))return this.flight;
@@ -155,7 +162,12 @@ export class WorldModel {
     return samples.at(-1).flight;
   }
   renderPosition(e, delay = 100) {
-    if (e.id === this.selfID) return this.position;
+    if (e.id === this.selfID) {
+      if(!this.canMove()||this.movement.traversal?.route_id||this.movement.ledge?.id||this.flight.height>1e-5)return this.position;
+      const elapsed=Math.min(STEP,Math.max(0,(this.now()-(this.positionAt??this.now()))/1000)),velocity=this.movement.velocity||{x:0,z:0},speed=Math.hypot(velocity.x,velocity.z);
+      const target=this.collision.move(this.position,speed?{x:velocity.x/speed,z:velocity.z/speed}:{x:0,z:0},speed*elapsed,this.zone.bounds),offset=this.correction||{x:0,z:0},size=Math.hypot(offset.x,offset.z),decay=Math.exp(-Math.max(0,(this.now()-(this.correctionAt??this.now()))/1000)*24);
+      return this.collision.move(target,size?{x:offset.x/size,z:offset.z/size}:{x:0,z:0},size*decay,this.zone.bounds);
+    }
     const samples = e.samples || []; if (!samples.length) return e.position;
     const target = this.now() - delay;
     if (target <= samples[0].at) return samples[0].position;

@@ -43,13 +43,17 @@ func _run() -> void:
 		func(): return game.model.vector(game.model.public_self.position).distance_to(start) > 1.0,
 		"Run moves"
 	)
-	assert(game.model.movement.mode == "run")
+	assert(game.model.movement.mode == "run", "Expected run: " + str(game.model.movement))
 	var run_speed: float = game.model.TacticalMovement.vector(game.model.movement.velocity).length()
 	key(KEY_SHIFT, true)
 	await wait_for(func(): return game.model.movement.mode == "sprint", "Shift enters sprint")
 	await create_timer(0.4).timeout
+	var sprint_speed: float = (
+		game.model.TacticalMovement.vector(game.model.movement.velocity).length()
+	)
 	assert(
-		game.model.TacticalMovement.vector(game.model.movement.velocity).length() > run_speed * 1.15
+		sprint_speed > run_speed * 1.15,
+		"Run %f sprint %f: %s" % [run_speed, sprint_speed, game.model.movement]
 	)
 	key(KEY_SHIFT, false)
 	var mouse := InputEventMouseButton.new()
@@ -78,6 +82,18 @@ func _run() -> void:
 	await RenderingServer.frame_post_draw
 	assert(root.get_texture().get_image().save_png("user://handling-native-gameplay.png") == OK)
 	print("PASS actual native Shift sprint, server displacement while mouse firing, and release")
-	root.get_node("NetClient").logout()
+	print(
+		(
+			"MEASURE native run %.2f m/s sprint %.2f m/s FPS %d draw calls %d scale 1/%d"
+			% [
+				run_speed,
+				sprint_speed,
+				Engine.get_frames_per_second(),
+				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+				game.world_surface.stretch_shrink
+			]
+		)
+	)
+	await root.get_node("NetClient").logout()
 	await process_frame
 	quit()

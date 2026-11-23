@@ -501,3 +501,12 @@ leaves the health HUD clear. Death discards unacknowledged movement while keepin
 input sequences monotonic. In-flight movement rejected after death does not leave
 a gameplay error banner. Connected acceptance: browser `tests/health-smoke.mjs`
 and native `tests/health_combat_live.gd`; both use the existing gateway.
+
+Movement and weapon controls now sample at roughly 60 Hz in both clients;
+movement messages retain the server's 20 Hz cadence. Local rendering fills the
+gaps with collision-checked visual motion and the camera follows horizontal
+movement immediately. Native sky lighting updates at 4 Hz, and browser rendering
+adapts its resolution under load at every quality level. The native client scales
+its 3D viewport separately from the HUD on slower renderers. Medium uses native pixel
+resolution. Shift/touch sprint, aiming, firing and release are checked together
+by browser `tests/handling-smoke.mjs` and native `tests/handling_live.gd`.

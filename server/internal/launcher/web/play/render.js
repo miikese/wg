@@ -12,7 +12,7 @@ import {Furnishings} from './furniture.js';
 import {LowQualityBudget} from './quality-budget.js';
 import {furnitureView,furnitureCameraYaw} from './furniture-layout.js';
 
-const QUALITY={low:{ratio:1,shadows:false,lamps:0},medium:{ratio:1.5,shadows:false,lamps:2},high:{ratio:2,shadows:true,lamps:4}};
+const QUALITY={low:{ratio:1,shadows:false,lamps:0},medium:{ratio:1,shadows:false,lamps:2},high:{ratio:2,shadows:true,lamps:4}};
 // Allow half a millisecond of RAF jitter so a 60 Hz display does not skip the
 // intended every-other frame at Low's 30 FPS cap.
 export const renderDue=(now,last,quality)=>now-last>=1000/(quality==='low'?30:60)-.5;
@@ -30,7 +30,7 @@ export class Renderer {
     this.actorFill=new THREE.DirectionalLight('#d5e1df',scene.art.player_fill||.55);this.root.add(this.actorFill,this.actorFill.target);
     this.sun=new THREE.DirectionalLight('#ffe4b5',2);this.sun.castShadow=true;this.sun.shadow.mapSize.set(1024,1024);
     Object.assign(this.sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:.5,far:100});this.sun.shadow.bias=-.001;this.root.add(this.sun,this.sun.target);
-    this.webgl=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'low-power'});
+    this.webgl=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
     this.webgl.outputColorSpace=THREE.SRGBColorSpace;this.webgl.toneMapping=THREE.ACESFilmicToneMapping;this.webgl.shadowMap.type=THREE.PCFShadowMap;
     this.labels=document.createElement('div');this.labels.className='world-labels';canvas.after(this.labels);
     this.events=new AbortController();const options={signal:this.events.signal};this.drag=null;
@@ -145,13 +145,13 @@ export class Renderer {
     this.rebuild(house);const elapsed=Math.max(.001,(now-this.lastAt)/1000),dt=Math.min(.1,elapsed);this.lastAt=now;
     const clock=this.model.clock(),daylight=Math.max(0,Math.sin((clock.fraction-.25)*Math.PI*2)),interior=this.model.zoneID.startsWith('house:'),mission=this.model.mission;
     const lighting=this.skyCycle.update(clock,this.model.position);this.root.fog.color.copy(lighting.fog);this.canvas.dataset.sky=lighting.fog.getHexString();this.ambient.intensity=interior?1.7:lighting.ambient;this.sun.intensity=interior?.5:lighting.directional;this.city?.update(clock);this.skyCycle.root.visible=!interior;
-    const p=this.model.position,angle=(clock.fraction-.25)*Math.PI*2;this.sun.position.set(p.x+Math.cos(angle)*30,8+daylight*35,p.z+Math.sin(angle)*30);this.sun.target.position.set(p.x,0,p.z);this.sun.target.updateMatrixWorld();
+    const p=this.model.renderPosition({id:this.model.selfID}),angle=(clock.fraction-.25)*Math.PI*2;this.sun.position.set(p.x+Math.cos(angle)*30,8+daylight*35,p.z+Math.sin(angle)*30);this.sun.target.position.set(p.x,0,p.z);this.sun.target.updateMatrixWorld();
     this.lamps.forEach((light,i)=>{light.visible=i<QUALITY[this.quality].lamps&&daylight<.3;light.intensity=6*(1-daylight);});
     for(const material of this.materials.values())if(material.emissive.getHex())material.emissiveIntensity=.08+(1-daylight)*.9;
     const self=this.model.entities.get(this.model.selfID),seat=self?.pose&&this.furnishings?.targets.find(t=>t.id===self.pose.target_id),focus=furnitureView(p,self?.yaw||0,seat);
     if(this.shooterSettings&&!seat&&!this.topDown){focus.y=(this.model.movement.traversal?.route_id ? .8 : 1.5)+(this.model.flight?.height||0)-(this.operatorState?.slide ? .7 : this.operatorState?.crouch ? .28 : 0);const shoulder=this.model.movement.traversal?.route_id?0:(this.shoulderOffset||0);focus.x+=Math.cos(this.yaw)*shoulder;focus.z-=Math.sin(this.yaw)*shoulder;}
     if((seat?.id||'')!==this.seatViewID){this.seatViewID=seat?.id||'';if(seat)this.yaw=furnitureCameraYaw(this.model.zone,p,seat,this.yaw,this.distance,this.pitch);}
-    this.target.lerp(this.follow.set(focus.x,focus.y,focus.z),1-Math.exp(-dt*10));const aspect=this.width/this.height,reach=this.distance*1.2;
+    this.target.x=focus.x;this.target.z=focus.z;this.target.y=THREE.MathUtils.lerp(this.target.y,focus.y,1-Math.exp(-dt*24));const aspect=this.width/this.height,reach=this.distance*1.2;
     Object.assign(this.overhead,{left:-reach*aspect,right:reach*aspect,top:reach,bottom:-reach});this.overhead.updateProjectionMatrix();this.overhead.position.set(this.target.x,60,this.target.z);this.overhead.up.set(0,0,-1);this.overhead.lookAt(this.target);
     this.camera.position.set(this.target.x+Math.sin(this.yaw)*this.distance,this.target.y+Math.tan(this.pitch)*this.distance,this.target.z+Math.cos(this.yaw)*this.distance);this.camera.lookAt(this.target);
     const room=buildingAt(this.model.zone,p);
@@ -184,10 +184,8 @@ export class Renderer {
     this.canvas.dataset.drawCalls=String(this.webgl.info.render.calls);this.canvas.dataset.triangles=String(this.webgl.info.render.triangles);this.canvas.dataset.cityInstances=String(this.city?.stats().instances||0);this.canvas.dataset.lampsOn=String(this.city?.root.userData.lampsOn||false);this.canvas.dataset.avatars=String(this.avatars.size);this.canvas.dataset.characterAsset=this.avatars.get(this.model.selfID)?.rig.root.userData.asset||'';this.canvas.dataset.characterTriangles=String(Math.max(0,...[...this.avatars.values()].map(e=>e.rig.root.userData.triangles)));this.canvas.dataset.jumpHeight=String(this.model.renderFlight?.(this.model.entities.get(this.model.selfID)||{id:this.model.selfID})?.height||0);this.canvas.dataset.animation=this.avatars.get(this.model.selfID)?.rig.root.userData.animation||'idle';this.canvas.dataset.renderFrames=String(++this.renderFrames);this.frames++;
     if(now-this.fpsAt>=1000){
       const elapsed=now-this.fpsAt,fps=this.frames*1000/elapsed;this.canvas.dataset.fps=String(Math.round(fps));
-      if(this.quality==='low'){
-        if(elapsed<2500){const ratio=Math.min(globalThis.devicePixelRatio||1,this.qualityBudget.sample(fps,now));if(Math.abs(this.webgl.getPixelRatio()-ratio)>.001)this.webgl.setPixelRatio(ratio);}
-        else this.qualityBudget.pause(now);
-      }
+      if(elapsed<2500){const target=Math.min(this.quality==='low'?30:60,this.shooterSettings?.frameLimit||60),base=Math.min(globalThis.devicePixelRatio||1,QUALITY[this.quality].ratio),ratio=base*this.qualityBudget.sample(fps,now,target);if(Math.abs(this.webgl.getPixelRatio()-ratio)>.001)this.webgl.setPixelRatio(ratio);}
+      else this.qualityBudget.pause(now);
       this.canvas.dataset.renderScale=String(this.webgl.getPixelRatio());this.frames=0;this.fpsAt=now;
     }
   }
