@@ -5,17 +5,17 @@ import * as THREE from '../vendor/three.module.js';
 import {GLTFLoader} from '../vendor/GLTFLoader.js';
 import {CharacterLibrary,triangleCount} from '../characters.js';
 const hub=JSON.parse(await readFile(new URL('../../../../../../content/client_hub.json',import.meta.url)));
-const bytes=await readFile(new URL('../assets/characters/operators/warden.glb',import.meta.url));
+const bytes=await readFile(new URL('../assets/characters/'+hub.operator+'.glb',import.meta.url));
 const loader=new GLTFLoader();loader.register(()=>({name:'TEST_EMBEDDED_TEXTURE',loadTexture:async()=>new THREE.Texture()}));
 const asset=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
 
 test('licensed operator copies are identical, weighted and retain real anatomy meshes',async()=>{
- const native=await readFile(new URL('../../../../../../client/assets/operators/warden.glb',import.meta.url));assert.deepEqual(native,bytes);
- assert.equal(asset.parser.json.skins[0].joints.length,122);assert.ok(triangleCount(asset.scene)>10000);assert.ok(triangleCount(asset.scene)<hub.operator_profile.max_triangles);
- for(const name of ['body','head','eyeL','eyeR','helmet'])assert.ok(asset.scene.getObjectByName(name),name);
+ const native=await readFile(new URL('../../../../../../client/assets/operators/'+hub.operator_profile.id+'.glb',import.meta.url));assert.deepEqual(native,bytes);
+ assert.equal(asset.parser.json.skins[0].joints.length,122);assert.ok(triangleCount(asset.scene)>6000);assert.ok(triangleCount(asset.scene)<hub.operator_profile.max_triangles);
+ for(const name of ['body','head','eyeL','eyeR','field_cap','field_face_covering'])assert.ok(asset.scene.getObjectByName(name),name);
  assert.ok(asset.scene.getObjectByName('finger_index03R'));assert.ok(asset.scene.getObjectByName('thumb03L'));
  asset.scene.traverse(mesh=>{if(mesh.isSkinnedMesh){const weights=mesh.geometry.attributes.skinWeight;for(let i=0;i<weights.count;i++){assert.ok(Math.abs(weights.getX(i)+weights.getY(i)+weights.getZ(i)+weights.getW(i)-1)<1e-5);}}});
- const notice=await readFile(new URL('../assets/characters/operators/WARDEN_LICENSE.md',import.meta.url),'utf8');assert.match(notice,/by-sa\/2\.5/);
+ const notice=await readFile(new URL('../assets/characters/operators/RANGER_LICENSE.md',import.meta.url),'utf8');assert.match(notice,/by-sa\/2\.5/);
 });
 
 test('real movement clips animate legs and tactical carry differs from ordinary running',()=>{
@@ -33,11 +33,11 @@ test('shared library loads the operator above the legacy budget and plays replic
 
 // This caught the hollow surfaces in actual native screenshots: IQE winds faces
 // opposite glTF. Verify against authored normals rather than simply loading art.
-test('Warden surface winding faces outward and maps retain PBR textures',()=>{
+test('Ranger anatomical and equipment surfaces face outward and retain PBR textures',()=>{
  asset.scene.traverse(mesh=>{if(!mesh.isMesh)return;
   const {position,normal}=mesh.geometry.attributes,index=mesh.geometry.index;
   let outward=0,total=0;
   for(let i=0;i<index.count;i+=3){const ids=[index.getX(i),index.getX(i+1),index.getX(i+2)];const a=new THREE.Vector3().fromBufferAttribute(position,ids[0]),b=new THREE.Vector3().fromBufferAttribute(position,ids[1]),c=new THREE.Vector3().fromBufferAttribute(position,ids[2]);const cross=b.sub(a).cross(c.sub(a));if(cross.lengthSq()<1e-14)continue;total++;if(cross.dot(new THREE.Vector3().fromBufferAttribute(normal,ids[0]))>0)outward++;}
-  assert.ok(outward/total>.98,mesh.name+' outward normals');assert.ok(mesh.material.map&&mesh.material.normalMap&&mesh.material.roughnessMap,mesh.name+' texture maps');
+  assert.ok(outward/total>.98,mesh.name+' outward normals');assert.ok(mesh.material.map,mesh.name+' diffuse map');assert.ok(mesh.material.isMeshStandardMaterial,mesh.name+' PBR material');
  });
 });

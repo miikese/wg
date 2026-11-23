@@ -36,6 +36,14 @@ func _ready() -> void:
 	camera.far = 180
 	Engine.max_fps = 30 if OS.has_feature("mobile") else 60
 	add_child(camera)
+	var actor_fill := DirectionalLight3D.new()
+	actor_fill.light_energy = float(
+		JSON.parse_string(FileAccess.get_file_as_string("res://data/client_hub.json")).art.get(
+			"player_fill", 0.55
+		)
+	)
+	actor_fill.light_color = Color("d5e1df")
+	camera.add_child(actor_fill)
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-45, -30, 0)
 	sun.light_energy = 1.2
@@ -89,7 +97,7 @@ func _build_stage() -> void:
 		Vector3(high.x - low.x, 0.4, high.y - low.y),
 		Color("354e51")
 	)
-	if model.zone_id == "hub":
+	if model.zone_id == "hub" or model.zone.has("training"):
 		practice_range = ShooterRange.new()
 		stage.add_child(practice_range)
 		var profiles: Dictionary = (
@@ -98,6 +106,25 @@ func _build_stage() -> void:
 			. weapon_profiles
 		)
 		practice_range.configure(model.zone, profiles, camera)
+	if model.zone_id.begins_with("mission:"):
+		for collider in model.zone.get("colliders", []):
+			var size := Vector3(collider.size.x, collider.height, collider.size.z)
+			var mesh := box(
+				stage,
+				Vector3(collider.position.x, collider.height / 2.0, collider.position.z),
+				size,
+				Color(collider.color)
+			)
+			mesh.rotation.y = -float(collider.get("yaw", 0))
+			var body := StaticBody3D.new()
+			body.transform = mesh.transform
+			var shape := BoxShape3D.new()
+			shape.size = size
+			var collision_shape := CollisionShape3D.new()
+			collision_shape.shape = shape
+			body.add_child(collision_shape)
+			stage.add_child(body)
+	if model.zone_id == "hub":
 		city = TacticalCity.new()
 		stage.add_child(city)
 		city.configure(model.zone)
@@ -163,6 +190,8 @@ func sync_entities() -> void:
 					"flight": person.get("flight", {}),
 					"movement": person.get("movement", {})
 				}
+		for enemy in model.mission.get("enemies", []):
+			visible[enemy.id] = enemy
 	for id in actors.keys():
 		if not visible.has(id) or _generation != model.generation:
 			actors[id].queue_free()

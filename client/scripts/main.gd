@@ -35,6 +35,8 @@ var combat_state: Dictionary = {}
 var combat_next := 0
 var combat_reload := 0
 var combat_ready := 0
+var combat_scope := ""
+var mission_shots_seen: Dictionary = {}
 var trigger_held := false
 var toolbar: HBoxContainer
 var chat_ui
@@ -264,6 +266,8 @@ func _enter_world(connect: bool = true) -> void:
 			)
 			return
 		model.world = content.world
+		if content.has("missions"):
+			model.remember_board({"missions": content.missions})
 		NetClient.connect_world()
 
 
@@ -293,6 +297,21 @@ func _frame(frame: Dictionary) -> void:
 		return
 	if model.apply(frame):
 		view.sync_entities()
+		if frame.type == "mission" and frame.mission.has("combat"):
+			if combat_scope != str(frame.mission.run_id):
+				combat_scope = str(frame.mission.run_id)
+				operator_controls.feedback_sequence = 0
+				combat_next = 0
+				mission_shots_seen.clear()
+			combat_state = frame.mission.combat
+			operator_controls.receive_combat(combat_state)
+			view.receive_combat(combat_state)
+			combat_reload = Time.get_ticks_msec() + int(combat_state.reload_ms)
+			combat_ready = Time.get_ticks_msec() + int(combat_state.get("ready_ms", 0))
+			for event in frame.mission.get("shots", []):
+				if int(event.sequence) > int(mission_shots_seen.get(event.shooter, 0)):
+					mission_shots_seen[event.shooter] = int(event.sequence)
+					view.practice_range.receive_shot(event)
 		if frame.type == "chat":
 			chat_ui.receive(frame.chat)
 		if (
@@ -390,6 +409,7 @@ func _physics_process(_delta: float) -> void:
 	}
 	direction = move if model.zone.has("movement") else move * float(movement_config[mode])
 	view.operator_state = {
+		"dead": model.public_self.get("health", {}).get("dead", false),
 		"yaw": view.yaw,
 		"pitch": view.pitch,
 		"move": move.rotated(view.yaw),
@@ -428,6 +448,7 @@ func _physics_process(_delta: float) -> void:
 	if dodge_queued != Vector2.ZERO and model.zone.has("movement"):
 		request.dodge = model.TacticalMovement.packed(dodge_queued.rotated(-view.yaw))
 	operator_controls.locomotion = model.movement
+	operator_controls.arena_controls = model.mission.is_empty()
 	operator_controls.combat = combat_state
 	operator_controls.health = model.public_self.get("health", {})
 	var now := Time.get_ticks_msec()
@@ -436,12 +457,12 @@ func _physics_process(_delta: float) -> void:
 	trigger_held = firing and operator_controls.enabled
 	if (
 		operator_controls.enabled
-		and model.zone_id == "hub"
+		and (model.zone_id == "hub" or model.mission.has("combat"))
 		and (
 			model.entities.get(model.self_id, {}).get("pose", {}).get("kind", "")
 			not in ["sit", "hang", "climb", "vault", "mantle"]
 		)
-		and model.mission.is_empty()
+		and (model.mission.is_empty() or model.mission.get("lifecycle", "") == "running")
 		and now >= combat_next
 		and now >= combat_reload
 		and now >= combat_ready
@@ -552,7 +573,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		)
 	if event.keycode == KEY_C:
 		view.first_person = not view.first_person
-	if event.keycode == KEY_R and model.mission.is_empty():
+	if event.keycode == KEY_R and (model.mission.is_empty() or model.mission.has("combat")):
 		NetClient.send("combat", {"combat": {"action": "reload"}})
 	if event.keycode == KEY_F8:
 		_combat_action("deploy")
@@ -661,7 +682,10 @@ func _show_message(text: String) -> void:
 
 
 func _combat_action(action: String) -> void:
-	if model == null or model.zone_id != "hub" or not model.mission.is_empty():
+	if (
+		model == null
+		or (model.zone_id != "hub" and not (model.mission.has("combat") and action == "mode"))
+	):
 		return
 	var intent := {"action": action}
 	if action == "mode":

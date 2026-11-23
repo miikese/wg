@@ -122,6 +122,8 @@ func connect_world() -> void:
 	_opened_at = 0
 	_reconnect_at = 0
 	socket = WebSocketPeer.new()
+	socket.inbound_buffer_size = 1048576
+	socket.max_queued_packets = 128
 	socket.handshake_headers = PackedStringArray(["Authorization: Bearer " + access_token])
 	var url := base_url.replace("https://", "wss://").replace("http://", "ws://") + "/api/v1/ws"
 	var error := socket.connect_to_url(url)

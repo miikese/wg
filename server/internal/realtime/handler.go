@@ -517,6 +517,13 @@ func (h *Handler) session(ctx context.Context, conn *websocket.Conn, playerID st
 				m := h.gunsmithRequest(ctx, playerID, sub, in.message.Gunsmith)
 				response = &m
 			case "combat":
+				if mission != nil {
+					if err := mission.Combat(ctx, *in.message.Combat); err != nil {
+						m := missionError(err)
+						response = &m
+					}
+					break
+				}
 				if sub == nil || mission != nil {
 					m := errorMessage("range_unavailable", "Practice weapons are available in town only.")
 					response = &m

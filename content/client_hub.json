@@ -3,13 +3,14 @@
     "x": 24,
     "z": 12
   },
-  "operator": "operators/warden",
+  "operator": "operators/ranger",
   "art": {
     "name": "OUTRIDER / DISTRICT 07",
     "ground": "#747b67",
     "fog": "#abb8b2",
     "accent": "#d7bc81",
-    "weather": "clear"
+    "weather": "clear",
+    "player_fill": 0.55
   },
   "movement": {
     "walk": 0.45,
@@ -418,9 +419,9 @@
     "jog": 2.47
   },
   "operator_profile": {
-    "id": "warden",
-    "name": "Warden",
-    "native_model": "res://assets/operators/warden.glb",
+    "id": "ranger",
+    "name": "Ranger",
+    "native_model": "res://assets/operators/ranger.glb",
     "height": 1.9,
     "max_triangles": 18000,
     "license": "CC-BY-SA-2.5",
@@ -459,17 +460,24 @@
     "material_slots": {
       "warden_base": "top",
       "warden_armor": "accessory",
-      "warden_helmet": "head"
+      "warden_helmet": "head",
+      "ranger_pants": "bottom",
+      "ranger_cap": "head",
+      "ranger_vest": "accessory",
+      "ranger_webbing": "accessory"
     },
     "mesh_slots": {
       "head": [
-        "helmet"
+        "field_cap",
+        "cap_brim",
+        "cap_badge",
+        "ballistic_glasses_-1",
+        "ballistic_glasses_1",
+        "field_face_covering"
       ],
       "accessory": [
-        "armor_chest",
-        "armor_shoulder.R",
-        "armor_shoulder.L",
-        "armor_neck"
+        "field_vest_front",
+        "field_vest_back"
       ],
       "bottom": [
         "armor_thigh.R",
@@ -499,7 +507,8 @@
       "finger_",
       "thumb.",
       "tag_weapon"
-    ]
+    ],
+    "preserve_finish": true
   },
   "weapon_grips": {
     "rifle": {
@@ -829,95 +838,127 @@
   },
   "weapon_models": {
     "ar4": {
-      "length": 0.85,
+      "length": 0.815,
       "browser_model": "weapons/ar4.glb",
       "native_model": "res://assets/weapons/ar4.glb",
       "reload_kind": "modular",
-      "triangles": 2176
+      "triangles": 13526,
+      "source_license": "CC0-1.0"
     },
     "p9": {
-      "length": 0.27,
+      "length": 0.23500000000000001,
       "browser_model": "weapons/p9.glb",
       "native_model": "res://assets/weapons/p9.glb",
       "reload_kind": "compact",
-      "triangles": 1040
+      "triangles": 1174,
+      "source_license": "CC0-1.0"
     },
     "sg8": {
-      "length": 1.0,
+      "length": 0.965,
       "browser_model": "weapons/sg8.glb",
       "native_model": "res://assets/weapons/sg8.glb",
       "reload_kind": "pump",
-      "triangles": 2288
+      "triangles": 1957,
+      "source_license": "CC0-1.0"
     },
     "sr7": {
-      "length": 1.2,
+      "length": 1.165,
       "browser_model": "weapons/sr7.glb",
       "native_model": "res://assets/weapons/sr7.glb",
       "reload_kind": "bolt",
-      "triangles": 2304
+      "triangles": 2032,
+      "source_license": "CC0-1.0"
     },
     "sm9": {
-      "length": 0.72,
+      "length": 0.645,
       "browser_model": "weapons/sm9.glb",
       "native_model": "res://assets/weapons/sm9.glb",
       "reload_kind": "compact",
-      "triangles": 2176
+      "triangles": 1988,
+      "source_license": "CC-BY-3.0"
     },
     "mr6": {
-      "length": 1.08,
+      "length": 1.0450000000000002,
       "browser_model": "weapons/mr6.glb",
       "native_model": "res://assets/weapons/mr6.glb",
       "reload_kind": "precision",
-      "triangles": 2224
+      "triangles": 4142,
+      "source_license": "CC0-1.0"
     },
     "lm60": {
-      "length": 1.14,
+      "length": 1.105,
       "browser_model": "weapons/lm60.glb",
       "native_model": "res://assets/weapons/lm60.glb",
       "reload_kind": "belt",
-      "triangles": 2880
+      "triangles": 1936,
+      "source_license": "CC-BY-3.0"
     },
     "kr31": {
-      "length": 0.92,
+      "length": 0.885,
       "browser_model": "weapons/kr31.glb",
       "native_model": "res://assets/weapons/kr31.glb",
       "reload_kind": "classic",
-      "triangles": 2320
+      "triangles": 5769,
+      "source_license": "CC0-1.0"
     },
     "bu30": {
-      "length": 0.79,
+      "length": 0.755,
       "browser_model": "weapons/bu30.glb",
       "native_model": "res://assets/weapons/bu30.glb",
       "reload_kind": "bullpup",
-      "triangles": 2224
+      "triangles": 1308,
+      "source_license": "CC0-1.0"
     },
     "smx": {
-      "length": 0.8,
+      "length": 0.605,
       "browser_model": "weapons/smx.glb",
       "native_model": "res://assets/weapons/smx.glb",
       "reload_kind": "tactical",
-      "triangles": 2176
+      "triangles": 4800,
+      "source_license": "CC0-1.0"
     },
     "sr12": {
-      "length": 1.12,
+      "length": 1.0850000000000002,
       "browser_model": "weapons/sr12.glb",
       "native_model": "res://assets/weapons/sr12.glb",
       "reload_kind": "semi",
-      "triangles": 2224
+      "triangles": 2063,
+      "source_license": "CC0-1.0"
     },
     "sa12": {
-      "length": 0.98,
+      "length": 0.945,
       "browser_model": "weapons/sa12.glb",
       "native_model": "res://assets/weapons/sa12.glb",
       "reload_kind": "semi",
-      "triangles": 2240
+      "triangles": 1928,
+      "source_license": "CC-BY-3.0"
     },
     "hp8": {
-      "length": 0.32,
+      "length": 0.28500000000000003,
       "browser_model": "weapons/hp8.glb",
       "native_model": "res://assets/weapons/hp8.glb",
       "reload_kind": "heavy",
-      "triangles": 1040
+      "triangles": 1174,
+      "source_license": "CC-BY-3.0"
     }
+  },
+  "foot_ik": {
+    "legs": {
+      "left": [
+        "thigh.L",
+        "shin.L",
+        "foot.L"
+      ],
+      "right": [
+        "thigh.R",
+        "shin.R",
+        "foot.R"
+      ]
+    },
+    "sole_height": 0.08,
+    "plant_height": 0.08,
+    "lift_height": 0.22,
+    "max_adjust": 0.3,
+    "max_step": 0.4
   }
 }

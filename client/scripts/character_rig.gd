@@ -2,6 +2,7 @@ extends Node3D
 ## Bone attachments give imported modular meshes stable slot anchors.
 const WeaponPose = preload("res://scripts/weapon_pose.gd")
 const UpperBody = preload("res://scripts/operator_upper_body.gd")
+const FootIK = preload("res://scripts/foot_ik.gd")
 const SLOTS := ["head", "top", "bottom", "shoes", "accessory", "full_skin"]
 var config: Dictionary = JSON.parse_string(
 	FileAccess.get_file_as_string("res://data/client_rig.json")
@@ -29,6 +30,7 @@ var was_airborne := false
 var landing_remaining := 0.0
 var operator_skeleton: Skeleton3D
 var upper_body
+var foot_ik
 
 
 func _ready() -> void:
@@ -81,6 +83,10 @@ func _ready() -> void:
 			upper_body.grips = hub.get("weapon_grips", {})
 			upper_body.holds = hub.get("weapon_holds", {})
 			rigs[0].add_child(upper_body)
+			foot_ik = FootIK.new()
+			foot_ik.character = self
+			foot_ik.config = hub.get("foot_ik", {})
+			rigs[0].add_child(foot_ik)
 		animate(0, false)
 	else:
 		_make_parts(base, config.base, Color(config.skin_color))
@@ -172,6 +178,26 @@ func _process(delta: float) -> void:
 
 func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 	if not is_instance_valid(animator):
+		return
+	if is_instance_valid(foot_ik):
+		foot_ik.enabled_pose = (
+			not airborne
+			and not state.get("dead", false)
+			and (
+				state.get("mode", "")
+				not in ["slide", "dodge", "hang", "climb", "vault", "mantle", "sit"]
+			)
+		)
+		foot_ik.ground = float(state.get("ground", global_position.y))
+	if state.get("dead", false):
+		if locomotion != "death":
+			animator.play("fall")
+			animator.seek(0.2, true)
+			animator.pause()
+			locomotion = "death"
+		if is_instance_valid(upper_body):
+			upper_body.select("")
+		animation = "death"
 		return
 	var traversal_active: bool = state.get("mode", "") in ["vault", "mantle"]
 	if was_airborne and not airborne and not traversal_active:
@@ -314,7 +340,10 @@ func _paint_operator(outfit: Dictionary) -> void:
 			)
 			material.albedo_color = (
 				source.albedo_color.lerp(tint, 0.16)
-				if operator_profile.get("id", "") == "warden"
+				if (
+					operator_profile.get("preserve_finish", false)
+					or operator_profile.get("id", "") == "warden"
+				)
 				else tint
 			)
 			mesh_node.set_surface_override_material(surface, material)

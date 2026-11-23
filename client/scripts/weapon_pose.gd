@@ -46,7 +46,11 @@ static func solve_weapon(
 
 
 static func _solve_arm(
-	rig: Skeleton3D, profile: Dictionary, side: String, desired: Vector3
+	rig: Skeleton3D,
+	profile: Dictionary,
+	side: String,
+	desired: Vector3,
+	align_positions: bool = false
 ) -> void:
 	var mapping: Dictionary = profile.get("bones", {})
 	var upper := rig.find_bone(mapping.get("arm_" + side, ""))
@@ -77,12 +81,20 @@ static func _solve_arm(
 		a + direction * first * cosine + bend.normalized() * first * sqrt(1 - cosine * cosine)
 	)
 	_rotate_world(rig, upper, Quaternion((b - a).normalized(), (elbow - a).normalized()))
+	if align_positions:
+		var lower_parent := rig.get_bone_parent(lower)
+		rig.set_bone_pose_position(
+			lower, rig.get_bone_global_pose(lower_parent).affine_inverse() * elbow
+		)
+		rig.force_update_all_bone_transforms()
 	b = rig.get_bone_global_pose(lower).origin
 	c = rig.get_bone_global_pose(hand).origin
 	_rotate_world(rig, lower, Quaternion((c - b).normalized(), (target - b).normalized()))
 	var parent := rig.get_bone_parent(hand)
 	var local := rig.get_bone_global_pose(parent).basis.inverse() * wrist_basis
 	rig.set_bone_pose_rotation(hand, local.get_rotation_quaternion())
+	if align_positions:
+		rig.set_bone_pose_position(hand, rig.get_bone_global_pose(parent).affine_inverse() * target)
 	rig.force_update_all_bone_transforms()
 
 

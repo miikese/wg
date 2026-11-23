@@ -4,6 +4,7 @@ import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {ITEM_STYLES} from './catalog.js';
 import {solveWeapon,weaponSocket,solveLedge} from './weapon-pose.js';
 import {lerpYaw} from './model.js';
+import {plantFeet} from './foot-ik.js';
 
 const RANK={common:0,uncommon:0,rare:1,epic:2,legendary:3,mythic:4};
 const RIM={rare:'#38a5ff',epic:'#c354ff',legendary:'#ffc83d',mythic:'#ff334e'};
@@ -150,9 +151,9 @@ export class CharacterRig {
     object.traverse(mesh=>{if(!mesh.isMesh)return;
       const paint=source=>{
         const meshSlot=Object.entries(this.library.profile.mesh_slots||{}).find(([,names])=>names.some(name=>name.replace(/[.:]/g,'')===mesh.name))?.[0];
-        const slot=meshSlot||this.library.profile.material_slots?.[source.name]||(source.name?.startsWith('operator_')?source.name.slice(9):'');
+        const slot=this.library.profile.material_slots?.[source.name]||meshSlot||(source.name?.startsWith('operator_')?source.name.slice(9):'');
         if(!this.appearance[slot]||!this.styles[slot])return source;
-        const cacheKey=source.uuid+slot;if(!materials.has(cacheKey)){const material=source.clone();this.library.profile.id==='warden'?material.color.lerp(new THREE.Color(this.styles[slot].color),.16):material.color.set(this.styles[slot].color).lerp(new THREE.Color('#9a9f83'),.4);materials.set(cacheKey,material);this.ownedMaterials.add(material);}
+        const cacheKey=source.uuid+slot;if(!materials.has(cacheKey)){const material=source.clone();(this.library.profile.preserve_finish||this.library.profile.id==='warden')?material.color.lerp(new THREE.Color(this.styles[slot].color),.16):material.color.set(this.styles[slot].color).lerp(new THREE.Color('#9a9f83'),.4);materials.set(cacheKey,material);this.ownedMaterials.add(material);}
         return materials.get(cacheKey);
       };
       mesh.material=Array.isArray(mesh.material)?mesh.material.map(paint):paint(mesh.material);
@@ -160,6 +161,7 @@ export class CharacterRig {
   }
   wave(now=performance.now()) {this.waveUntil=now+1800;}
   update(dt,speed,yaw,now,pose=null,flight=null) {
+    this.root.rotation.z=THREE.MathUtils.lerp(this.root.rotation.z,this.operatorState?.dead?-Math.PI/2:0,1-Math.exp(-dt*9));
     dt=Math.min(.1,Math.max(0,dt));this.speed+= (Math.min(12,speed)-this.speed)*(1-Math.exp(-dt*12));
     const hanging=this.operatorState?.ledge?.id;const traversal=['vault','mantle','climb'].includes(pose?.kind)?pose.kind:'';
     const jumping=!traversal&&((flight?.height||0)>(flight?.ground||0)||(flight?.velocity||0)>0);
@@ -186,6 +188,7 @@ export class CharacterRig {
     for(const entry of this.actions){let name=sitting?(entry.actions.sit?'sit':'idle'):wave&&entry.actions.wave?'wave':jumping&&!entry.actions.jump?'idle':gait;
       if(!sitting&&!jumping&&this.operatorState){const state=this.operatorState;name=state.slide?'slide':state.dodge?'dodge':state.reload?'reload':state.fire?'fire':state.aim?'aim':state.crouch?(moving?'crouch':'crouch_idle'):moving&&state.mode==='tactical'?'tactical':moving&&state.sprint?'sprint':wave&&entry.actions.wave?'wave':gait;}
       if(traversal)name=traversal==='climb'?'mantle':traversal;else if(hanging)name='fall';else if(landing)name='land';
+      if(this.operatorState?.dead)name=entry.actions.death?'death':entry.actions.fall?'fall':'idle';
       if(!entry.actions[name])name=basicGait;
       if(entry.fullBody){const fallback=sitting&&!entry.actions.sit||wave&&!entry.actions.wave&&!entry.arm;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm&&!wave)entry.arm.rotation.z=entry.armBindZ;}
       if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.18);entry.actions[name]?.reset().fadeIn(.18).play();entry.current=name;}const layered=entry.fullBody&&this.operatorState&&!sitting&&!jumping&&['aim','fire','reload','wave'].includes(name);
@@ -195,7 +198,8 @@ export class CharacterRig {
       if(hanging){entry.actions[name]?.setEffectiveTimeScale(0);entry.actions[name].time=.08;}else if(traversal){const progress=this.operatorState?.traversal?.elapsed;const routeDuration=traversal==='vault'||traversal==='climb'?.9:.7;entry.actions[name]?.setEffectiveTimeScale(0);if(Number.isFinite(progress))entry.actions[name].time=Math.min(entry.actions[name].getClip().duration-.001,progress/routeDuration*entry.actions[name].getClip().duration);}else if(!nominal)active?.setEffectiveTimeScale(1);
       const carrying=!!entry.carryAction&&['slide','dodge'].includes(name);if(carrying!==entry.carrying){carrying?entry.carryAction.reset().fadeIn(.18).play():entry.carryAction.fadeOut(.18);entry.carrying=carrying;}
       entry.mixer.update(dt);if(hanging)solveLedge(this,this.operatorState.ledge);else if(!traversal&&this.library.weaponGrips?.[this.operatorState?.weaponClass])solveWeapon(this,this.library.weaponGrips[this.operatorState.weaponClass],this.operatorState.weaponClass);if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y-(entry.operator ? .29 : 0):0)-(this.library.profile.procedural_offsets===false?0:this.operatorState?.slide ? .2 : this.operatorState?.crouch ? .22 : 0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
-    this.root.userData.animation=hanging?'hang':traversal==='climb'?'climb':this.operatorState&&this.actions.length?this.actions[0].current:sitting?'sit':jumping?'jump':wave?'wave':gait;
+    plantFeet(this,this.library.footIK,this.library.groundSampler,jumping||sitting);
+    this.root.userData.animation=this.operatorState?.dead?'death':hanging?'hang':traversal==='climb'?'climb':this.operatorState&&this.actions.length?this.actions[0].current:sitting?'sit':jumping?'jump':wave?'wave':gait;
   }
   weaponSocket(grips,kind) {return weaponSocket(this,grips,kind);}
   dispose() {if(this.disposed)return;this.disposed=true;for(const entry of this.actions){entry.mixer.stopAllAction();entry.mixer.uncacheRoot(entry.mixer.getRoot());}for(const material of this.ownedMaterials)material.dispose();const skeletons=new Set();for(const object of this.loaded)object.traverse(mesh=>{if(mesh.isSkinnedMesh&&!skeletons.has(mesh.skeleton)){skeletons.add(mesh.skeleton);mesh.skeleton.dispose();}});this.effectMaterial?.dispose();this.root.removeFromParent();this.library.rigs.delete(this);}

@@ -6,6 +6,7 @@ import {CharacterLibrary} from './characters.js';
 import {colorFor, cameraDirection} from './model.js';
 import {colliderParts} from './collision.js';
 import {BuildingRooms} from './buildings.js';
+import {groundAt} from './traversal.js';
 import {buildingAt,constrainCamera} from './building-layout.js';
 import {Furnishings} from './furniture.js';
 import {LowQualityBudget} from './quality-budget.js';
@@ -20,12 +21,13 @@ export class Renderer {
   constructor(canvas,minimap,model,scene) {
     this.canvas=canvas;this.map=minimap;this.model=model;this.scene=scene;
     this.topDown=false;this.yaw=0;this.pitch=Math.atan2(1.2,5);this.distance=5;this.width=0;this.height=0;this.zoneKey='';this.lastAt=0;this.frames=0;this.fpsAt=0;this.renderFrames=0;
-    this.characters=new CharacterLibrary({operator:scene.operator,gaitSpeeds:scene.animation_speeds,profile:scene.operator_profile});this.characters.weaponGrips=scene.weapon_grips;this.characters.weaponHolds=scene.weapon_holds;this.geometries=new Map();this.materials=new Map();this.avatars=new Map();this.markers=new Map();this.lamps=[];this.qualityBudget=new LowQualityBudget();
+    this.characters=new CharacterLibrary({operator:scene.operator,gaitSpeeds:scene.animation_speeds,profile:scene.operator_profile});this.characters.footIK=scene.foot_ik;this.characters.groundSampler=point=>groundAt(this.model.zone,{x:point.x,z:point.z},point.y+.3);this.characters.weaponGrips=scene.weapon_grips;this.characters.weaponHolds=scene.weapon_holds;this.geometries=new Map();this.materials=new Map();this.avatars=new Map();this.markers=new Map();this.lamps=[];this.qualityBudget=new LowQualityBudget();
     this.root=new THREE.Scene();this.root.background=null;this.root.fog=new THREE.Fog('#b8dfe8',45,115);this.skyCycle=new SkyCycle(model.content.world.clock);this.root.add(this.skyCycle.root);this.city=null;
     this.world=new THREE.Group();this.root.add(this.world);
     this.camera=new THREE.PerspectiveCamera(55,1,.1,180);this.overhead=new THREE.OrthographicCamera(-20,20,20,-20,.1,180);
     this.target=new THREE.Vector3();this.projected=new THREE.Vector3();this.follow=new THREE.Vector3();this.sky=new THREE.Color();
     this.ambient=new THREE.HemisphereLight('#d3efff','#384f41',2);this.root.add(this.ambient);
+    this.actorFill=new THREE.DirectionalLight('#d5e1df',scene.art.player_fill||.55);this.root.add(this.actorFill,this.actorFill.target);
     this.sun=new THREE.DirectionalLight('#ffe4b5',2);this.sun.castShadow=true;this.sun.shadow.mapSize.set(1024,1024);
     Object.assign(this.sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:.5,far:100});this.sun.shadow.bias=-.001;this.root.add(this.sun,this.sun.target);
     this.webgl=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'low-power'});
@@ -95,6 +97,7 @@ export class Renderer {
     if(interior||mission)this.box(this.world,cx,-.15,cz,w,.3,d,interior?'#494a61':'#426a5b');
     if(interior){this.box(this.world,cx,1.8,b.min.z,w,3.6,.22,'#686279');this.box(this.world,b.min.x,1.8,cz,.22,3.6,d,'#686279');this.box(this.world,b.max.x,1.8,cz,.22,3.6,d,'#686279');}
     else if(!mission){this.city=new City(this.scene,this.model.zone,house);this.world.add(this.city.root);this.rooms=new BuildingRooms(this.model.zone);this.world.add(this.rooms.root);this.furnishings=new Furnishings(this.model.zone);this.world.add(this.furnishings.root);}
+    if(mission)for(const c of this.model.zone.colliders||[]){const wall=this.box(this.world,c.position.x,c.height/2,c.position.z,c.size.x,c.height,c.size.z,'#'+c.color);if(wall)wall.rotation.y=-(c.yaw||0);}
     this.target.set(this.model.position.x,1,this.model.position.z);
   }
   marker(key,point,title,color,shape='board') {
@@ -119,8 +122,9 @@ export class Renderer {
     const flight=this.model.renderFlight?.(entity)||{height:0,velocity:0};
     entry.rig.operatorState=entity.id===this.model.selfID?this.operatorState:{...presentation(entity.movement),aim:entity.handling?.aim,fire:(entity.handling?.fire_until||0)>Date.now(),reload:(entity.handling?.reload_until||0)>Date.now()};
     if(entity.id!==this.model.selfID){const velocity=entity.movement?.velocity||{x:0,z:0},yaw=entity.yaw||0;entry.rig.operatorState.move={x:velocity.x*Math.cos(yaw)-velocity.z*Math.sin(yaw),z:velocity.x*Math.sin(yaw)+velocity.z*Math.cos(yaw)};}
-    entry.rig.operatorState={...entry.rig.operatorState,pitch:entity.id===this.model.selfID?-this.pitch:(entity.aim?.pitch||0),weaponClass:this.model.content.world.zones[0].training?.weapons.find(w=>w.id===(entity.equipment?.weapon||'ar4'))?.class||'rifle'};entry.group.position.set(position.x,flight.height,position.z);entry.rig.update(dt,speed,['hang','climb','vault','mantle'].includes(entity.pose?.kind)?entity.yaw:entity.id===this.model.selfID&&(this.operatorState?.aim||this.operatorState?.fire)?this.yaw:this.model.renderYaw?.(entity)??0,now,entity.pose?{...entity.pose,seatHeight:seat?.seatHeight,backOffset:seat?.backOffset}:null,flight);
+    entry.rig.operatorState={...entry.rig.operatorState,dead:!!entity.health?.dead,ground:entity.flight?.ground||flight.ground||0,pitch:entity.id===this.model.selfID?-this.pitch:(entity.aim?.pitch||0),weaponClass:this.model.content.world.zones[0].training?.weapons.find(w=>w.id===(entity.equipment?.weapon||'ar4'))?.class||'rifle'};entry.group.position.set(position.x,flight.height,position.z);entry.rig.update(dt,speed,['hang','climb','vault','mantle'].includes(entity.pose?.kind)?entity.yaw:entity.id===this.model.selfID&&(this.operatorState?.aim||this.operatorState?.fire)?this.yaw:this.model.renderYaw?.(entity)??0,now,entity.pose?{...entity.pose,seatHeight:seat?.seatHeight,backOffset:seat?.backOffset}:null,flight);
     entry.group.userData.label.textContent=entity.id===this.model.selfID?'You':/^Guest_[a-f0-9]{16}$/i.test(entity.name)?`Guest ${entity.name.slice(6,10)}`:entity.name;
+    if(entity.health?.active){entry.group.userData.label.textContent+=entity.health.dead?' · DOWN':` · ${entity.health.hp} HP`;entry.group.userData.label.style.color=entity.health.dead?'#ff967d':entity.health.hp<35?'#ffc38b':'#e2eddf';}
     entry.last={...position};entry.seen=true;
   }
   wave(now) {this.avatars.get(this.model.selfID)?.rig.wave(now);}
@@ -172,7 +176,7 @@ export class Renderer {
       else if(this.recoilKick)this.camera.rotateX(this.recoilKick);
       this.canvas.dataset.magnification=String(this.aiming?(this.scopeMagnification||1):1);this.canvas.dataset.perspective=first?'first':'third';
     }
-    camera.updateMatrixWorld();this.canvas.dataset.cameraFOV=String(camera.fov||0);this.canvas.dataset.cameraDirection=JSON.stringify(camera.getWorldDirection(new THREE.Vector3()));this.canvas.dataset.cameraPosition=JSON.stringify(camera.position);this.weaponView?.refresh();this.webgl.render(this.root,camera);this.updateLabels(camera);this.drawMap(house,entities);
+    camera.updateMatrixWorld();this.canvas.dataset.cameraFOV=String(camera.fov||0);this.canvas.dataset.cameraDirection=JSON.stringify(camera.getWorldDirection(new THREE.Vector3()));this.canvas.dataset.cameraPosition=JSON.stringify(camera.position);this.weaponView?.refresh();this.actorFill.position.copy(this.camera.position);this.actorFill.target.position.set(p.x,1.2+(this.model.flight?.height||0),p.z);this.webgl.render(this.root,camera);this.updateLabels(camera);this.drawMap(house,entities);
     this.canvas.dataset.drawCalls=String(this.webgl.info.render.calls);this.canvas.dataset.triangles=String(this.webgl.info.render.triangles);this.canvas.dataset.cityInstances=String(this.city?.stats().instances||0);this.canvas.dataset.lampsOn=String(this.city?.root.userData.lampsOn||false);this.canvas.dataset.avatars=String(this.avatars.size);this.canvas.dataset.characterAsset=this.avatars.get(this.model.selfID)?.rig.root.userData.asset||'';this.canvas.dataset.characterTriangles=String(Math.max(0,...[...this.avatars.values()].map(e=>e.rig.root.userData.triangles)));this.canvas.dataset.jumpHeight=String(this.model.renderFlight?.(this.model.entities.get(this.model.selfID)||{id:this.model.selfID})?.height||0);this.canvas.dataset.animation=this.avatars.get(this.model.selfID)?.rig.root.userData.animation||'idle';this.canvas.dataset.renderFrames=String(++this.renderFrames);this.frames++;
     if(now-this.fpsAt>=1000){
       const elapsed=now-this.fpsAt,fps=this.frames*1000/elapsed;this.canvas.dataset.fps=String(Math.round(fps));

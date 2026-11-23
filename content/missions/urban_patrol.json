@@ -1,0 +1,928 @@
+{
+  "id": "urban_patrol",
+  "title": "Urban Patrol: clear the hostile patrol",
+  "type": "solo",
+  "min_players": 1,
+  "max_players": 1,
+  "min_level": 1,
+  "time_of_day": [
+    "day",
+    "night"
+  ],
+  "roles": [
+    "operator"
+  ],
+  "briefing_ms": 1000,
+  "cleanup_ms": 15000,
+  "zone": {
+    "bounds": {
+      "min": {
+        "x": -20,
+        "z": -20
+      },
+      "max": {
+        "x": 20,
+        "z": 20
+      }
+    },
+    "spawn": {
+      "x": 0,
+      "z": 12
+    },
+    "speed": 6,
+    "movement": {
+      "run": 0.8,
+      "walk": 0.45,
+      "sprint": 1,
+      "tactical": 1.2,
+      "crouch": 0.32,
+      "aim": 0.48,
+      "acceleration": 32,
+      "braking": 40,
+      "air_control": 0.3,
+      "dodge_speed": 1.7,
+      "dodge_duration": 0.35,
+      "dodge_cooldown": 1.2,
+      "dodge_cost": 24,
+      "slide_speed": 1.35,
+      "slide_duration": 0.75,
+      "slide_friction": 7,
+      "slide_cooldown": 1.5,
+      "slide_cost": 15,
+      "stamina": 100,
+      "recovery": 20,
+      "sprint_drain": 14,
+      "tactical_drain": 24,
+      "sprint_to_fire": 0.2
+    },
+    "jump": {
+      "speed": 8,
+      "gravity": 18
+    },
+    "training": {
+      "weapons": [
+        {
+          "id": "ar4",
+          "name": "AR-4 OUTRIDER",
+          "class": "rifle",
+          "magazine": 30,
+          "interval_ms": 110,
+          "reload_ms": 1800,
+          "damage": 25,
+          "range": 100,
+          "recoil": 0.65,
+          "penetration": 1.5,
+          "spread": 0.001,
+          "move_spread": 0.009,
+          "air_spread": 0.022,
+          "fire_modes": [
+            "auto",
+            "semi"
+          ],
+          "reserve": 120
+        },
+        {
+          "id": "p9",
+          "name": "P-9 SIDEARM",
+          "class": "pistol",
+          "magazine": 12,
+          "interval_ms": 220,
+          "reload_ms": 1100,
+          "damage": 20,
+          "range": 45,
+          "recoil": 0.45,
+          "penetration": 0.35,
+          "spread": 0.001,
+          "move_spread": 0.009,
+          "air_spread": 0.022,
+          "fire_modes": [
+            "semi"
+          ],
+          "reserve": 48
+        },
+        {
+          "id": "sg8",
+          "name": "SG-8 BREACHER",
+          "class": "shotgun",
+          "magazine": 6,
+          "interval_ms": 700,
+          "reload_ms": 2600,
+          "damage": 70,
+          "range": 22,
+          "recoil": 2.3,
+          "penetration": 0.2,
+          "spread": 0.001,
+          "move_spread": 0.009,
+          "air_spread": 0.022,
+          "fire_modes": [
+            "semi"
+          ],
+          "reserve": 24,
+          "pellets": 8,
+          "pellet_spread": 0.035
+        },
+        {
+          "id": "sr7",
+          "name": "SR-7 SENTINEL",
+          "class": "sniper",
+          "magazine": 5,
+          "interval_ms": 1000,
+          "reload_ms": 2800,
+          "damage": 100,
+          "range": 160,
+          "recoil": 1.8,
+          "penetration": 3,
+          "spread": 0.001,
+          "move_spread": 0.009,
+          "air_spread": 0.022,
+          "fire_modes": [
+            "semi"
+          ],
+          "reserve": 20
+        },
+        {
+          "id": "sm9",
+          "name": "SM-9 RAPID",
+          "class": "smg",
+          "magazine": 32,
+          "interval_ms": 80,
+          "reload_ms": 1500,
+          "damage": 17,
+          "range": 65,
+          "recoil": 0.4,
+          "penetration": 0.4,
+          "spread": 0.001,
+          "move_spread": 0.009,
+          "air_spread": 0.022,
+          "fire_modes": [
+            "auto",
+            "semi"
+          ],
+          "reserve": 128
+        },
+        {
+          "id": "mr6",
+          "name": "MR-6 SCOUT",
+          "class": "marksman",
+          "magazine": 15,
+          "interval_ms": 400,
+          "reload_ms": 2200,
+          "damage": 55,
+          "range": 140,
+          "recoil": 1.1,
+          "penetration": 2,
+          "spread": 0.001,
+          "move_spread": 0.009,
+          "air_spread": 0.022,
+          "fire_modes": [
+            "semi"
+          ],
+          "reserve": 60
+        },
+        {
+          "id": "lm60",
+          "name": "LM-60 SUPPORT",
+          "class": "lmg",
+          "magazine": 80,
+          "interval_ms": 130,
+          "reload_ms": 4200,
+          "damage": 30,
+          "range": 120,
+          "recoil": 0.95,
+          "penetration": 1.8,
+          "spread": 0.001,
+          "move_spread": 0.009,
+          "air_spread": 0.022,
+          "fire_modes": [
+            "auto",
+            "semi"
+          ],
+          "reserve": 320
+        },
+        {
+          "id": "kr31",
+          "name": "KR-31 FIELD",
+          "class": "rifle",
+          "magazine": 30,
+          "interval_ms": 140,
+          "reload_ms": 1800,
+          "damage": 32,
+          "range": 100,
+          "recoil": 1.0,
+          "penetration": 1.5,
+          "spread": 0.001,
+          "move_spread": 0.009,
+          "air_spread": 0.022,
+          "fire_modes": [
+            "auto",
+            "semi"
+          ],
+          "reserve": 120
+        },
+        {
+          "id": "bu30",
+          "name": "BU-30 COMPACT",
+          "class": "rifle",
+          "magazine": 30,
+          "interval_ms": 100,
+          "reload_ms": 1800,
+          "damage": 23,
+          "range": 100,
+          "recoil": 0.7,
+          "penetration": 1.5,
+          "spread": 0.001,
+          "move_spread": 0.009,
+          "air_spread": 0.022,
+          "fire_modes": [
+            "auto",
+            "semi"
+          ],
+          "reserve": 120
+        },
+        {
+          "id": "smx",
+          "name": "SM-X TACTICAL",
+          "class": "smg",
+          "magazine": 25,
+          "interval_ms": 90,
+          "reload_ms": 1500,
+          "damage": 17,
+          "range": 75,
+          "recoil": 0.4,
+          "penetration": 0.4,
+          "spread": 0.001,
+          "move_spread": 0.009,
+          "air_spread": 0.022,
+          "fire_modes": [
+            "auto",
+            "semi"
+          ],
+          "reserve": 100
+        },
+        {
+          "id": "sr12",
+          "name": "SR-12 OVERWATCH",
+          "class": "sniper",
+          "magazine": 10,
+          "interval_ms": 650,
+          "reload_ms": 2800,
+          "damage": 80,
+          "range": 160,
+          "recoil": 1.8,
+          "penetration": 3,
+          "spread": 0.001,
+          "move_spread": 0.009,
+          "air_spread": 0.022,
+          "fire_modes": [
+            "semi"
+          ],
+          "reserve": 40
+        },
+        {
+          "id": "sa12",
+          "name": "SA-12 GUARD",
+          "class": "shotgun",
+          "magazine": 8,
+          "interval_ms": 400,
+          "reload_ms": 2600,
+          "damage": 52,
+          "range": 22,
+          "recoil": 2.3,
+          "penetration": 0.2,
+          "spread": 0.001,
+          "move_spread": 0.009,
+          "air_spread": 0.022,
+          "fire_modes": [
+            "semi"
+          ],
+          "reserve": 32,
+          "pellets": 8,
+          "pellet_spread": 0.035
+        },
+        {
+          "id": "hp8",
+          "name": "HP-8 HEAVY",
+          "class": "pistol",
+          "magazine": 8,
+          "interval_ms": 400,
+          "reload_ms": 1100,
+          "damage": 48,
+          "range": 45,
+          "recoil": 1.35,
+          "penetration": 0.35,
+          "spread": 0.001,
+          "move_spread": 0.009,
+          "air_spread": 0.022,
+          "fire_modes": [
+            "semi"
+          ],
+          "reserve": 32
+        }
+      ],
+      "targets": [
+        {
+          "id": "alpha",
+          "x": -2,
+          "y": 1.5,
+          "z": -18,
+          "radius": 0.42
+        },
+        {
+          "id": "bravo",
+          "x": 0,
+          "y": 1.5,
+          "z": -26,
+          "radius": 0.42
+        },
+        {
+          "id": "charlie",
+          "x": 2,
+          "y": 1.5,
+          "z": -34,
+          "radius": 0.42
+        }
+      ],
+      "attachments": [
+        {
+          "id": "reflex",
+          "name": "Reflex 1\u00d7",
+          "slot": "optic",
+          "classes": [
+            "rifle",
+            "pistol",
+            "shotgun",
+            "sniper",
+            "smg",
+            "marksman",
+            "lmg"
+          ],
+          "magnification": 1,
+          "recoil_multiplier": 1,
+          "range_multiplier": 1,
+          "position": [
+            0,
+            0.12,
+            -0.43
+          ],
+          "size": [
+            0.07,
+            0.09,
+            0.1
+          ]
+        },
+        {
+          "id": "scope4",
+          "name": "Combat scope 4\u00d7",
+          "slot": "optic",
+          "classes": [
+            "rifle",
+            "sniper",
+            "marksman",
+            "lmg"
+          ],
+          "magnification": 4,
+          "recoil_multiplier": 1,
+          "range_multiplier": 1,
+          "position": [
+            0,
+            0.13,
+            -0.48
+          ],
+          "size": [
+            0.09,
+            0.09,
+            0.23
+          ]
+        },
+        {
+          "id": "scope8",
+          "name": "Precision scope 8\u00d7",
+          "slot": "optic",
+          "classes": [
+            "sniper"
+          ],
+          "magnification": 8,
+          "recoil_multiplier": 1,
+          "range_multiplier": 1,
+          "position": [
+            0,
+            0.13,
+            -0.48
+          ],
+          "size": [
+            0.1,
+            0.1,
+            0.3
+          ]
+        },
+        {
+          "id": "suppressor",
+          "name": "Suppressor",
+          "slot": "muzzle",
+          "classes": [
+            "rifle",
+            "shotgun",
+            "sniper",
+            "smg",
+            "marksman",
+            "lmg"
+          ],
+          "magnification": 1,
+          "recoil_multiplier": 0.85,
+          "range_multiplier": 0.9,
+          "position": [
+            0,
+            0.025,
+            -0.9
+          ],
+          "size": [
+            0.06,
+            0.06,
+            0.2
+          ]
+        },
+        {
+          "id": "compensator",
+          "name": "Compensator",
+          "slot": "muzzle",
+          "classes": [
+            "rifle",
+            "shotgun",
+            "sniper",
+            "smg",
+            "marksman",
+            "lmg"
+          ],
+          "magnification": 1,
+          "recoil_multiplier": 0.7,
+          "range_multiplier": 1,
+          "position": [
+            0,
+            0.025,
+            -0.87
+          ],
+          "size": [
+            0.07,
+            0.07,
+            0.09
+          ]
+        },
+        {
+          "id": "vertical_grip",
+          "name": "Vertical foregrip",
+          "slot": "grip",
+          "classes": [
+            "rifle",
+            "shotgun",
+            "sniper",
+            "smg",
+            "marksman",
+            "lmg"
+          ],
+          "magnification": 1,
+          "recoil_multiplier": 0.8,
+          "range_multiplier": 1,
+          "position": [
+            0,
+            -0.1,
+            -0.58
+          ],
+          "size": [
+            0.055,
+            0.15,
+            0.055
+          ]
+        },
+        {
+          "id": "holo",
+          "name": "Holographic 1x",
+          "slot": "optic",
+          "classes": [
+            "rifle",
+            "shotgun",
+            "sniper",
+            "smg",
+            "marksman",
+            "lmg"
+          ],
+          "magnification": 1,
+          "recoil_multiplier": 1,
+          "range_multiplier": 1,
+          "position": [
+            0,
+            0.13,
+            -0.4
+          ],
+          "size": [
+            0.085,
+            0.11,
+            0.13
+          ]
+        },
+        {
+          "id": "scope2",
+          "name": "Patrol 2x",
+          "slot": "optic",
+          "classes": [
+            "rifle",
+            "shotgun",
+            "sniper",
+            "smg",
+            "marksman",
+            "lmg"
+          ],
+          "magnification": 2,
+          "recoil_multiplier": 1,
+          "range_multiplier": 1,
+          "position": [
+            0,
+            0.13,
+            -0.45
+          ],
+          "size": [
+            0.085,
+            0.09,
+            0.19
+          ]
+        },
+        {
+          "id": "scope3",
+          "name": "Field 3x",
+          "slot": "optic",
+          "classes": [
+            "rifle",
+            "sniper",
+            "marksman",
+            "lmg"
+          ],
+          "magnification": 3,
+          "recoil_multiplier": 1,
+          "range_multiplier": 1,
+          "position": [
+            0,
+            0.13,
+            -0.45
+          ],
+          "size": [
+            0.09,
+            0.09,
+            0.21
+          ]
+        },
+        {
+          "id": "scope6",
+          "name": "Precision 6x",
+          "slot": "optic",
+          "classes": [
+            "sniper",
+            "marksman"
+          ],
+          "magnification": 6,
+          "recoil_multiplier": 1,
+          "range_multiplier": 1,
+          "position": [
+            0,
+            0.13,
+            -0.48
+          ],
+          "size": [
+            0.1,
+            0.1,
+            0.27
+          ]
+        },
+        {
+          "id": "brake",
+          "name": "Muzzle brake",
+          "slot": "muzzle",
+          "classes": [
+            "rifle",
+            "shotgun",
+            "sniper",
+            "smg",
+            "marksman",
+            "lmg"
+          ],
+          "magnification": 1,
+          "recoil_multiplier": 0.8,
+          "range_multiplier": 1,
+          "position": [
+            0,
+            0,
+            -1
+          ],
+          "size": [
+            0.08,
+            0.06,
+            0.09
+          ]
+        },
+        {
+          "id": "long_barrel",
+          "name": "Long barrel",
+          "slot": "barrel",
+          "classes": [
+            "rifle",
+            "sniper",
+            "marksman",
+            "lmg"
+          ],
+          "magnification": 1,
+          "recoil_multiplier": 1,
+          "range_multiplier": 1.15,
+          "position": [
+            0,
+            0.04,
+            -0.82
+          ],
+          "size": [
+            0.03,
+            0.03,
+            0.2
+          ]
+        },
+        {
+          "id": "angled_grip",
+          "name": "Angled support grip",
+          "slot": "grip",
+          "classes": [
+            "rifle",
+            "shotgun",
+            "sniper",
+            "smg",
+            "marksman",
+            "lmg"
+          ],
+          "magnification": 1,
+          "recoil_multiplier": 0.9,
+          "range_multiplier": 1,
+          "position": [
+            0,
+            -0.12,
+            -0.6
+          ],
+          "size": [
+            0.055,
+            0.07,
+            0.13
+          ]
+        },
+        {
+          "id": "precision_stock",
+          "name": "Precision stock",
+          "slot": "stock",
+          "classes": [
+            "rifle",
+            "sniper",
+            "marksman",
+            "lmg"
+          ],
+          "magnification": 1,
+          "recoil_multiplier": 0.85,
+          "range_multiplier": 1,
+          "position": [
+            0,
+            0.015,
+            -0.06
+          ],
+          "size": [
+            0.08,
+            0.1,
+            0.15
+          ]
+        },
+        {
+          "id": "extended",
+          "name": "Extended magazine",
+          "slot": "magazine",
+          "classes": [
+            "rifle",
+            "pistol",
+            "shotgun",
+            "sniper",
+            "smg",
+            "marksman",
+            "lmg"
+          ],
+          "magnification": 1,
+          "recoil_multiplier": 1,
+          "range_multiplier": 1,
+          "position": [
+            0,
+            -0.28,
+            -0.4
+          ],
+          "size": [
+            0.07,
+            0.08,
+            0.12
+          ],
+          "magazine_multiplier": 1.5
+        },
+        {
+          "id": "penetrator",
+          "name": "Penetrator rounds",
+          "slot": "ammunition",
+          "classes": [
+            "rifle",
+            "sniper",
+            "marksman",
+            "lmg"
+          ],
+          "magnification": 1,
+          "recoil_multiplier": 1,
+          "range_multiplier": 1,
+          "position": [
+            0,
+            -0.17,
+            -0.41
+          ],
+          "size": [
+            0.02,
+            0.05,
+            0.06
+          ],
+          "power_multiplier": 1.4,
+          "damage_multiplier": 0.95
+        }
+      ],
+      "rules": {
+        "max_health": 100,
+        "head_multiplier": 2,
+        "limb_multiplier": 0.65,
+        "respawn_seconds": 3,
+        "protection_seconds": 0,
+        "arena": {
+          "min": {
+            "x": -20,
+            "y": 0,
+            "z": -20
+          },
+          "max": {
+            "x": 20,
+            "y": 0,
+            "z": 20
+          },
+          "spawns": [
+            {
+              "x": 0,
+              "y": 0,
+              "z": 12
+            }
+          ]
+        },
+        "materials": [
+          {
+            "id": "glass",
+            "resistance": 1,
+            "penetrable": true,
+            "health": 70
+          },
+          {
+            "id": "wood",
+            "resistance": 3,
+            "penetrable": true
+          },
+          {
+            "id": "metal",
+            "resistance": 24,
+            "penetrable": true
+          },
+          {
+            "id": "concrete",
+            "resistance": 100,
+            "penetrable": false
+          }
+        ]
+      }
+    },
+    "colliders": [
+      {
+        "id": "cover_west",
+        "shape": "box",
+        "kind": "crate",
+        "position": {
+          "x": -4,
+          "z": 3
+        },
+        "size": {
+          "x": 3,
+          "z": 1
+        },
+        "height": 1.2,
+        "color": "68715f",
+        "material": "wood"
+      },
+      {
+        "id": "cover_east",
+        "shape": "box",
+        "kind": "crate",
+        "position": {
+          "x": 4,
+          "z": 3
+        },
+        "size": {
+          "x": 3,
+          "z": 1
+        },
+        "height": 1.2,
+        "color": "68715f",
+        "material": "wood"
+      }
+    ]
+  },
+  "guards": [
+    {
+      "id": "guard_1",
+      "name": "Hostile patrol 1",
+      "position": {
+        "x": -5,
+        "z": -5
+      },
+      "weapon": "ar4",
+      "health": 75,
+      "damage": 4,
+      "speed": 1.6,
+      "range": 25,
+      "engage_distance": 9,
+      "interval_ms": 1500
+    },
+    {
+      "id": "guard_2",
+      "name": "Hostile patrol 2",
+      "position": {
+        "x": 0,
+        "z": -8
+      },
+      "weapon": "ar4",
+      "health": 75,
+      "damage": 4,
+      "speed": 1.6,
+      "range": 25,
+      "engage_distance": 9,
+      "interval_ms": 1500
+    },
+    {
+      "id": "guard_3",
+      "name": "Hostile patrol 3",
+      "position": {
+        "x": 5,
+        "z": -5
+      },
+      "weapon": "ar4",
+      "health": 75,
+      "damage": 4,
+      "speed": 1.6,
+      "range": 25,
+      "engage_distance": 9,
+      "interval_ms": 1500
+    }
+  ],
+  "steps": [
+    {
+      "id": "clear_patrol",
+      "title": "Defeat the three hostile guards",
+      "kind": "eliminate",
+      "dependencies": [],
+      "roles": [
+        "operator"
+      ],
+      "position": {
+        "x": 0,
+        "z": -6
+      },
+      "radius": 2,
+      "targets": [
+        "guard_1",
+        "guard_2",
+        "guard_3"
+      ]
+    },
+    {
+      "id": "extract",
+      "title": "Return to the extraction marker",
+      "kind": "reach",
+      "dependencies": [
+        "clear_patrol"
+      ],
+      "roles": [
+        "operator"
+      ],
+      "position": {
+        "x": 0,
+        "z": 12
+      },
+      "radius": 2
+    }
+  ],
+  "rewards": {
+    "xp": 80,
+    "coins": 45,
+    "item_drops": []
+  },
+  "fail_conditions": {
+    "time_limit_ms": 150000,
+    "lobby_timeout_ms": 60000,
+    "disconnect_grace_ms": 15000
+  }
+}

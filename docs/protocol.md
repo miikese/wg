@@ -856,3 +856,20 @@ all accepted pellet contacts. Authored `pellets` / `pellet_spread` divide one
 cartridge's damage among the rays. One cartridge consumes one round and advances
 `shots` once. Clients never submit rays, spread, damage, seeds or hit declarations.
 The private `combat.damage` feedback sums accepted target/player damage.
+
+### Combat mission snapshots (v1 compatible extension, 2026-11-23)
+
+A combat mission's private `mission` snapshot includes `combat` (the owned
+weapon session), `health`, `enemies` (server-owned entities with `kind: guard`)
+and a bounded recent `shots` list. Clients deduplicate shots by shooter/sequence.
+`zone.training` defines the catalog/rules and `zone.colliders` defines cover.
+The existing `combat` input is routed to the authenticated active mission lease;
+only fire/release/reload/switch/mode are accepted. Elimination steps declare
+`targets` and complete only from server-observed enemy deaths. Extraction uses
+the existing position/graph validation and transactional reward receipt.
+
+After the lobby snapshot, combat `zone.training` and `zone.colliders` are omitted
+from repeated mission messages. Resolve them from the immutable content/board
+definition by `mission_id`, including reconnects, and merge dynamic zone fields.
+Native receive buffering is bounded at 1 MiB / 128 queued packets to tolerate
+initial shader/model loading; input and health validation remain server-owned.

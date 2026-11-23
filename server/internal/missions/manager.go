@@ -3,6 +3,7 @@ package missions
 import (
 	"context"
 	"encoding/json"
+	"github.com/project-mission/project-mission/server/internal/combat"
 	"log/slog"
 	"slices"
 	"sync"
@@ -184,6 +185,14 @@ type Handle struct {
 
 // Messages delivers immutable private mission snapshots; closure releases the lease.
 func (h *Handle) Messages() <-chan State { return h.messages }
+
+// Combat routes view/action inputs through the owned solo encounter.
+func (h *Handle) Combat(ctx context.Context, intent combat.Intent) error {
+	if h.instance == nil {
+		return ErrState
+	}
+	return h.request(command{ctx: ctx, kind: "combat", handle: h, combat: &intent}).err
+}
 
 // Input applies validated direction and optional jump intent to this private mission.
 func (h *Handle) Input(ctx context.Context, move protocol.Vector, seq uint64, jump ...bool) error {

@@ -141,7 +141,17 @@ func apply(frame: Dictionary) -> bool:
 				generation += 1
 			elif int(incoming.tick) < int(mission.tick):
 				return false
+			var preserved_zone: Dictionary = (
+				definitions.get(incoming.mission_id, {}).get("zone", {}) if new_run else zone
+			)
+			incoming.zone = preserved_zone.merged(incoming.zone, true)
 			mission = incoming
+			if mission.has("health"):
+				public_self.health = mission.health
+			if mission.has("combat"):
+				public_self.equipment = mission.combat.loadout
+			for enemy in mission.get("enemies", []):
+				entities[enemy.id] = enemy
 			mission_received_ms = Time.get_ticks_msec()
 			zone = mission.zone
 			collision.configure(zone)

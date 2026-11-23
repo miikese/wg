@@ -2,6 +2,7 @@ package missions
 
 import (
 	"context"
+	"github.com/project-mission/project-mission/server/internal/combat"
 	"math"
 	"slices"
 	"time"
@@ -22,6 +23,10 @@ type ObjectiveState struct {
 
 // State is an immutable private snapshot, including server positions and reward receipt status.
 type State struct {
+	Combat            *combat.State      `json:"combat,omitempty"`
+	Health            *combat.Health     `json:"health,omitempty"`
+	Enemies           []protocol.Entity  `json:"enemies,omitempty"`
+	Shots             []combat.ShotEvent `json:"shots,omitempty"`
 	Movement          locomotion.State   `json:"movement"`
 	Flight            locomotion.Flight  `json:"flight"`
 	Group             *GroupProgress     `json:"group,omitempty"`
@@ -46,6 +51,7 @@ type State struct {
 }
 
 type command struct {
+	combat            *combat.Intent
 	movement          *locomotion.Intent
 	jump              bool
 	player, character string
@@ -63,6 +69,7 @@ type result struct {
 }
 
 type instance struct {
+	encounter                                               *encounter
 	movement                                                *locomotion.Intent
 	locomotion                                              locomotion.State
 	flight                                                  locomotion.Flight
@@ -84,7 +91,7 @@ type instance struct {
 }
 
 func newInstance(m *Manager, player, character, id string, d Definition) *instance {
-	return &instance{manager: m, player: player, character: character, id: id, definition: d, commands: make(chan command, 64), done: make(chan struct{}), state: "lobby", position: d.Zone.Spawn, phaseAt: time.Now(), completed: map[string]bool{}}
+	return &instance{encounter: newEncounter(d), manager: m, player: player, character: character, id: id, definition: d, commands: make(chan command, 64), done: make(chan struct{}), state: "lobby", position: d.Zone.Spawn, phaseAt: time.Now(), completed: map[string]bool{}}
 }
 func (i *instance) request(cmd command) result {
 	cmd.reply = make(chan result, 1)
@@ -170,6 +177,13 @@ func (i *instance) apply(cmd command, now time.Time) result {
 		return result{err: ErrNotFound}
 	}
 	switch cmd.kind {
+	case "combat":
+		if i.state != "running" || i.completionPending || i.encounter == nil || cmd.combat == nil {
+			return result{err: ErrState}
+		}
+		err := i.encounter.fire(i.character, *cmd.combat, i.position, i.flight, &i.locomotion, now)
+		i.publish(now)
+		return result{err: err}
 	case "detach":
 		close(i.attached.messages)
 		i.attached = nil
@@ -198,7 +212,7 @@ func (i *instance) apply(cmd command, now time.Time) result {
 		i.phaseAt = now
 		i.publish(now)
 	case "input":
-		if i.state != "running" || i.completionPending {
+		if i.state != "running" || i.completionPending || i.encounter != nil && i.encounter.health.Dead {
 			return result{err: ErrState}
 		}
 		if !cmd.move.ValidDirection() || cmd.movement != nil && (!cmd.movement.Valid() || i.definition.Zone.Movement == nil) || cmd.seq == 0 || cmd.seq <= i.seq {
@@ -257,6 +271,9 @@ func (i *instance) checkComplete() {
 	}
 }
 func (i *instance) advance(now time.Time) {
+	if i.encounter != nil {
+		i.flight.Ground = i.encounter.groundAt(i.position, i.flight.Height)
+	}
 	i.flight = i.definition.Zone.Jump.Advance(i.flight, tickInterval.Seconds())
 	i.tick++
 	if i.state == "success" || i.state == "fail" {
@@ -309,7 +326,28 @@ func (i *instance) advance(now time.Time) {
 			}
 			return
 		}
+		previousPosition := i.position
 		i.position, i.locomotion = advanceMovement(i.definition.Zone, i.position, i.locomotion, i.move, i.movement, i.flight, i.attached != nil && now.Sub(i.inputAt) <= 250*time.Millisecond)
+		if i.encounter != nil {
+			// Clip the derived movement; client positions never enter the encounter.
+			velocity := i.locomotion.Velocity
+			previous := previousPosition
+			length := math.Hypot(velocity.X, velocity.Z)
+			if length > 0 {
+				i.position = i.encounter.gridFor(i.flight.Height).Move(previous, protocol.Vector{X: velocity.X / length, Z: velocity.Z / length}, length*tickInterval.Seconds(), i.definition.Zone.Bounds)
+			}
+			i.locomotion.Velocity = locomotion.Vector{X: (i.position.X - previous.X) / tickInterval.Seconds(), Z: (i.position.Z - previous.Z) / tickInterval.Seconds()}
+			i.encounter.advance(i.character, i.position, i.flight, now)
+			if i.encounter.health.Dead {
+				i.move = protocol.Vector{}
+				i.locomotion.Velocity = locomotion.Vector{}
+				if err := i.markFail(opCtx, "combat_defeat", now); err != nil {
+					i.manager.logger.WarnContext(opCtx, "combat failure persistence retry", "run_id", i.id, "error", err)
+					i.publish(now)
+				}
+				return
+			}
+		}
 		if i.movement != nil {
 			i.movement.Dodge = nil
 		}
@@ -317,7 +355,7 @@ func (i *instance) advance(now time.Time) {
 		// Evaluate from the previous tick's completed graph so a chain cannot collapse in one tick.
 		ready := []string{}
 		for _, s := range i.definition.Steps {
-			if !i.completed[s.ID] && s.Kind == "reach" && i.available(s) && i.near(s) {
+			if !i.completed[s.ID] && i.available(s) && (s.Kind == "reach" && i.near(s) || s.Kind == "eliminate" && i.encounter != nil && i.encounter.complete(s.Targets)) {
 				ready = append(ready, s.ID)
 			}
 		}
@@ -344,9 +382,17 @@ func (i *instance) snapshot(now time.Time) State {
 		remaining = max(int64(0), int64(i.definition.FailConditions.TimeLimitMS)-now.Sub(i.startedAt).Milliseconds())
 	}
 	s := State{Movement: i.locomotion, Flight: i.flight, RunID: i.id, MissionID: i.definition.ID, Lifecycle: i.state, Tick: i.tick, LastSeq: i.seq, Position: i.position, Role: i.definition.Roles[0], Zone: i.definition.Zone, Objectives: make([]ObjectiveState, 0, len(i.definition.Steps)), RemainingMS: remaining, Failure: i.failure, Rewards: i.rewards, Time: i.manager.clock.At(now)}
+	if i.encounter != nil {
+		state, health, enemies, shots := i.encounter.snapshot(now)
+		s.Combat = &state
+		s.Health = &health
+		s.Enemies = enemies
+		s.Shots = shots
+	}
 	for _, step := range i.definition.Steps {
 		step.Dependencies = append([]string{}, step.Dependencies...)
 		step.Roles = append([]string{}, step.Roles...)
+		step.Targets = append([]string{}, step.Targets...)
 		state := "locked"
 		if i.completed[step.ID] {
 			state = "complete"

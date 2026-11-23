@@ -119,13 +119,14 @@ export class WorldModel {
   missionState(state, definition) {
     const changed = this.mission?.run_id !== state.run_id;
     if (changed) { this.entities.clear(); this.pending = []; this.seq = state.last_seq; }
-    this.mission = {...state, objectives:objectiveGraph(state, definition)}; this.zone = state.zone; this.zoneID = `mission:${state.run_id}`;
+    this.mission = {...state, objectives:objectiveGraph(state, definition)}; this.zone = {...(changed?definition?.zone:this.zone),...state.zone}; this.zoneID = `mission:${state.run_id}`;
     this.collision=collisionFor(this.zone);
     this.observeTime(state.time);
-    const active=new Set([this.selfID,...(state.participants||[]).map(p=>p.character_id)]);
+    const active=new Set([this.selfID,...(state.participants||[]).map(p=>p.character_id),...(state.enemies||[]).map(e=>e.id)]);
     for(const id of this.entities.keys())if(!active.has(id))this.entities.delete(id);
+    for(const enemy of state.enemies||[])this.sample(enemy);
     for (const p of state.participants || []) this.sample({id:p.character_id,name:p.npc?'NPC partner':p.role,position:p.position,flight:p.flight,movement:p.movement,appearance:this.entities.get(p.character_id)?.appearance || {}});
-    if(!(state.participants||[]).some(p=>p.character_id===this.selfID))this.sample({id:this.selfID,name:this.entities.get(this.selfID)?.name||'You',position:state.position,flight:state.flight,movement:state.movement,appearance:this.entities.get(this.selfID)?.appearance||{}});
+    if(!(state.participants||[]).some(p=>p.character_id===this.selfID))this.sample({id:this.selfID,name:this.entities.get(this.selfID)?.name||'You',position:state.position,flight:state.flight,movement:state.movement,health:state.health,equipment:state.combat?.loadout,appearance:this.entities.get(this.selfID)?.appearance||{}});
     const movable = state.lifecycle === 'running' && !(state.participants || []).find(p => p.character_id === this.selfID)?.downed && !(state.objectives || []).every(o => o.state === 'complete');
     if (!movable) this.pending = [];
     this.reconcile(state.position, state.last_seq, state.flight,state.movement);

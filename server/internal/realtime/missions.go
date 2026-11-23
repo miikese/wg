@@ -42,6 +42,11 @@ func missionError(err error) protocol.ServerMessage {
 	return errorMessage(code, err.Error())
 }
 func missionMessage(state missions.State) protocol.ServerMessage {
+	if state.Combat != nil && state.Lifecycle != "lobby" {
+		// The content/board supplies immutable combat catalog and geometry once.
+		state.Zone.Training = nil
+		state.Zone.Colliders = nil
+	}
 	var payload any = state
 	if state.Group != nil {
 		// The board supplies the immutable graph once. Group snapshots carry

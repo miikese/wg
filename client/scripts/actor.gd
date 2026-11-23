@@ -40,6 +40,7 @@ func receive(entity: Dictionary) -> void:
 		int(handling.get("reload_until", 0)) > int(Time.get_unix_time_from_system() * 1000)
 	)
 	operator_state.vertical_velocity = float(entity.get("flight", {}).get("velocity", 0))
+	operator_state.dead = entity.get("health", {}).get("dead", false)
 	ground_height = float(entity.get("flight", {}).get("ground", 0))
 	authoritative_yaw = float(entity.get("yaw", rotation.y))
 	operator_state.yaw = authoritative_yaw
@@ -48,6 +49,10 @@ func receive(entity: Dictionary) -> void:
 		authoritative_yaw
 	)
 	label.text = entity.get("name", "Partner")
+	var health: Dictionary = entity.get("health", {})
+	if health.get("active", false):
+		label.text += " / DOWN" if health.get("dead", false) else " / %d HP" % int(health.hp)
+		label.modulate = Color("ff967d") if health.get("dead", false) else Color("e2eddf")
 	if entity.has("appearance") and int(entity.get("appearance_version", 0)) != appearance_version:
 		appearance_version = int(entity.get("appearance_version", 0))
 		geometry.apply(entity.appearance)
@@ -82,6 +87,11 @@ func interpolate(now_ms: int, delay_ms: int = 250) -> void:
 
 
 func _process(delta: float) -> void:
+	geometry.rotation.z = lerpf(
+		geometry.rotation.z,
+		-PI / 2 if operator_state.get("dead", false) else 0.0,
+		minf(1, delta * 9)
+	)
 	if operator_state.has("fire_until"):
 		var now := int(Time.get_unix_time_from_system() * 1000)
 		operator_state.fire = int(operator_state.fire_until) > now

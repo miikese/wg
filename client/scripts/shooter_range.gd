@@ -177,6 +177,10 @@ func update_actors(
 			if weapon.id == equipment.weapon:
 				kind = weapon.class
 		var rig = actors[id].geometry
+		if entities.get(id, {}).get("health", {}).get("dead", false):
+			if third_views.has(id):
+				third_views[id].node.visible = false
+			continue
 		var key := JSON.stringify(equipment)
 		if not third_views.has(id) or third_views[id].key != key or third_views[id].rig != rig:
 			if third_views.has(id) and is_instance_valid(third_views[id].node):

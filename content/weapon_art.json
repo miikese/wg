@@ -1,0 +1,114 @@
+{
+  "ar4": {
+    "file": "m4real/M4A1/M4A1.fbx",
+    "length": 0.85,
+    "finish": "m4_pbr",
+    "license": "CC0-1.0",
+    "source": "https://opengameart.org/content/m4a1-assault-rifle",
+    "author": "nisu"
+  },
+  "p9": {
+    "file": "pistol.blend",
+    "objects": [
+      "Pistol"
+    ],
+    "length": 0.27,
+    "license": "CC0-1.0",
+    "source": "https://opengameart.org/content/two-pistols",
+    "author": "mrpoly"
+  },
+  "sg8": {
+    "file": "shotgunreal/Shotgun.blend",
+    "length": 1.0,
+    "license": "CC0-1.0",
+    "source": "https://opengameart.org/content/low-poly-shotgun",
+    "author": "alpaqagames"
+  },
+  "sr7": {
+    "file": "hunting/Hunting Rifle.fbx",
+    "length": 1.2,
+    "finish": "hunting_pbr",
+    "license": "CC0-1.0",
+    "source": "https://opengameart.org/content/hunting-rifle",
+    "author": "Lucian Pavel"
+  },
+  "sm9": {
+    "file": "modern/low poly modern weapons/low poly modern weapons.blend",
+    "objects": [
+      "MP5",
+      "MP5(magazine)"
+    ],
+    "length": 0.68,
+    "license": "CC-BY-3.0",
+    "source": "https://opengameart.org/content/low-poly-modern-weapons",
+    "author": "Casti_131"
+  },
+  "mr6": {
+    "file": "smallarms/g3a3.blend",
+    "length": 1.08,
+    "license": "CC0-1.0",
+    "source": "https://opengameart.org/content/various-small-arms-assault-rifles-sniper-pistol",
+    "author": "Tabasco"
+  },
+  "lm60": {
+    "file": "modern/low poly modern weapons/low poly modern weapons.blend",
+    "objects": [
+      "Browning M2",
+      "Browning M2(barrel)"
+    ],
+    "length": 1.14,
+    "license": "CC-BY-3.0",
+    "source": "https://opengameart.org/content/low-poly-modern-weapons",
+    "author": "Casti_131"
+  },
+  "kr31": {
+    "file": "highpoly_ak47.blend",
+    "length": 0.92,
+    "finish": "ak",
+    "license": "CC0-1.0",
+    "source": "https://opengameart.org/content/high-poly-ak-47",
+    "author": "Lamoot"
+  },
+  "bu30": {
+    "file": "smallarms/l85.blend",
+    "length": 0.79,
+    "license": "CC0-1.0",
+    "source": "https://opengameart.org/content/various-small-arms-assault-rifles-sniper-pistol",
+    "author": "Tabasco"
+  },
+  "smx": {
+    "file": "fps/FPS Pack/Blends/P90.blend",
+    "length": 0.64,
+    "license": "CC0-1.0",
+    "source": "https://opengameart.org/content/low-poly-animated-guns",
+    "author": "quaternius"
+  },
+  "sr12": {
+    "file": "smallarms/dragunov.blend",
+    "length": 1.12,
+    "license": "CC0-1.0",
+    "source": "https://opengameart.org/content/various-small-arms-assault-rifles-sniper-pistol",
+    "author": "Tabasco"
+  },
+  "sa12": {
+    "file": "modern/low poly modern weapons/low poly modern weapons.blend",
+    "objects": [
+      "AA-12",
+      "AA-12(magazine)"
+    ],
+    "length": 0.98,
+    "license": "CC-BY-3.0",
+    "source": "https://opengameart.org/content/low-poly-modern-weapons",
+    "author": "Casti_131"
+  },
+  "hp8": {
+    "file": "modern/low poly modern weapons/low poly modern weapons.blend",
+    "objects": [
+      "Desert Eagle"
+    ],
+    "length": 0.32,
+    "license": "CC-BY-3.0",
+    "source": "https://opengameart.org/content/low-poly-modern-weapons",
+    "author": "Casti_131"
+  }
+}

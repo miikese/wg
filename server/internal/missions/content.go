@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/project-mission/project-mission/server/internal/combat"
 	"io"
 	"math"
 	"os"
@@ -20,35 +21,39 @@ import (
 
 // Definition is the immutable mission graph and simulation configuration.
 type Definition struct {
-	Group          *GroupRules    `json:"group,omitempty"`
-	Partner        *PartnerRules  `json:"partner,omitempty"`
-	ID             string         `json:"id"`
-	Title          string         `json:"title"`
-	Type           string         `json:"type"`
-	MinPlayers     int            `json:"min_players"`
-	MaxPlayers     int            `json:"max_players"`
-	MinLevel       int            `json:"min_level"`
-	TimeOfDay      []string       `json:"time_of_day"`
-	Roles          []string       `json:"roles"`
-	BriefingMS     int            `json:"briefing_ms"`
-	CleanupMS      int            `json:"cleanup_ms"`
-	Zone           Zone           `json:"zone"`
-	Steps          []Step         `json:"steps"`
-	Rewards        Rewards        `json:"rewards"`
-	FailConditions FailConditions `json:"fail_conditions"`
+	Guards         []GuardDefinition `json:"guards,omitempty"`
+	Group          *GroupRules       `json:"group,omitempty"`
+	Partner        *PartnerRules     `json:"partner,omitempty"`
+	ID             string            `json:"id"`
+	Title          string            `json:"title"`
+	Type           string            `json:"type"`
+	MinPlayers     int               `json:"min_players"`
+	MaxPlayers     int               `json:"max_players"`
+	MinLevel       int               `json:"min_level"`
+	TimeOfDay      []string          `json:"time_of_day"`
+	Roles          []string          `json:"roles"`
+	BriefingMS     int               `json:"briefing_ms"`
+	CleanupMS      int               `json:"cleanup_ms"`
+	Zone           Zone              `json:"zone"`
+	Steps          []Step            `json:"steps"`
+	Rewards        Rewards           `json:"rewards"`
+	FailConditions FailConditions    `json:"fail_conditions"`
 }
 
 // Zone declares private instance geometry and movement speed.
 type Zone struct {
-	Movement *locomotion.TacticalConfig `json:"movement,omitempty"`
-	Jump     locomotion.JumpConfig      `json:"jump,omitempty"`
-	Bounds   world.Bounds               `json:"bounds"`
-	Spawn    protocol.Vector            `json:"spawn"`
-	Speed    float64                    `json:"speed"`
+	Training  *combat.Config             `json:"training,omitempty"`
+	Colliders []world.Collider           `json:"colliders,omitempty"`
+	Movement  *locomotion.TacticalConfig `json:"movement,omitempty"`
+	Jump      locomotion.JumpConfig      `json:"jump,omitempty"`
+	Bounds    world.Bounds               `json:"bounds"`
+	Spawn     protocol.Vector            `json:"spawn"`
+	Speed     float64                    `json:"speed"`
 }
 
 // Step is a dependency-gated reach or proximity-validated interaction.
 type Step struct {
+	Targets        []string        `json:"targets,omitempty"`
 	Stage          string          `json:"stage,omitempty"`
 	SupportStep    string          `json:"support_step,omitempty"`
 	Both           bool            `json:"both,omitempty"`
@@ -93,6 +98,9 @@ func contains(b world.Bounds, p protocol.Vector) bool {
 
 // Validate rejects unsupported mechanics, unsafe numbers, and cyclic graphs.
 func (d Definition) Validate() error {
+	if err := validateGuards(d); err != nil {
+		return err
+	}
 	if err := d.Zone.Movement.Validate(); err != nil {
 		return err
 	}
@@ -164,7 +172,7 @@ func (d Definition) Validate() error {
 	}
 	steps := map[string]Step{}
 	for _, s := range d.Steps {
-		if !key.MatchString(s.ID) || s.Title == "" || len(s.Title) > 128 || steps[s.ID].ID != "" || !slices.Contains([]string{"reach", "interact", "hold"}, s.Kind) || !contains(b, s.Position) || math.IsNaN(s.Radius) || s.Radius <= 0 || s.Radius > 20 || len(s.Roles) == 0 || len(s.Dependencies) > 64 {
+		if !key.MatchString(s.ID) || s.Title == "" || len(s.Title) > 128 || steps[s.ID].ID != "" || !slices.Contains([]string{"reach", "interact", "hold", "eliminate"}, s.Kind) || s.Kind == "eliminate" && d.Zone.Training == nil || !contains(b, s.Position) || math.IsNaN(s.Radius) || s.Radius <= 0 || s.Radius > 20 || len(s.Roles) == 0 || len(s.Dependencies) > 64 {
 			return errors.New("invalid step")
 		}
 		unique := map[string]bool{}

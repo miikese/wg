@@ -17,6 +17,7 @@ var combat: Dictionary = {}
 var health: Dictionary = {}
 var locomotion: Dictionary = {}
 var traversal_kind := ""
+var arena_controls := true
 var feedback_until := 0
 var hurt_until := 0
 var feedback_text := ""
@@ -75,6 +76,9 @@ func _process(_delta: float) -> void:
 		"mode": Rect2(Vector2(screen.x / 2 + 40, 92), Vector2(64, 36))
 	}
 	visible = enabled
+	if not arena_controls:
+		buttons.erase("deploy")
+		buttons.erase("leave")
 	if visible:
 		var hp := int(health.get("hp", 100)) if health.get("active", false) else -1
 		if hp >= 0 and previous_hp >= 0 and hp < previous_hp:

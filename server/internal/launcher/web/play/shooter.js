@@ -61,14 +61,16 @@ export class Shooter {
     document.addEventListener('focusin',event=>{if(isTextInput(event.target))this.reset();},options);
     this.weaponView=new WeaponView(renderer,model.content.hub.weapon_profiles);this.ballistics=new BallisticEffects(renderer.root);this.buildRange();this.command('switch',this.weapons[0]?.id);
   }
-  get weapons(){return this.model.content.world.zones[0].training?.weapons||[];}
+  get combatMission(){return !!this.model.mission?.combat;}
+  get weapons(){return this.model.zone.training?.weapons||this.model.content.world.zones[0].training?.weapons||[];}
   get weapon(){return this.weapons.find(w=>w.id===this.state?.weapon)||this.weapons[0];}
   queueDodge(move=null){if(this.blocked())return;this.dodgeQueued=move||this.renderer.operatorState?.move||{x:0,z:-1};if(Math.hypot(this.dodgeQueued.x,this.dodgeQueued.z)<.1)this.dodgeQueued={x:0,z:-1};}
   movementIntent(){return this.model.zone.movement?movementRequest(this.actions,this.dodgeQueued?cameraDirection(this.dodgeQueued.x,this.dodgeQueued.z,this.renderer.yaw):null):null;}
   reset(){if(this.triggerHeld){this.send('combat',{combat:{action:'release'}});this.triggerHeld=false;}this.dodgeQueued=null;this.actions.reset();this.controls.speedScale=1;}
   changeMode(){const modes=this.weapon.fire_modes||['auto'];this.send('combat',{combat:{action:'mode',fire_mode:modes[(modes.indexOf(this.state?.fire_mode)+1)%modes.length]}});}
-  command(action,weapon){if(this.blocked()||this.model.mission||this.model.zoneID.startsWith('house:'))return;const combat={action};if(action==='switch'){if(!weapon)return;combat.weapon=weapon;}this.send('combat',{combat});}
+  command(action,weapon){if(this.blocked()||(this.model.mission&&!this.combatMission)||this.model.zoneID.startsWith('house:'))return;const combat={action};if(action==='switch'){if(!weapon)return;combat.weapon=weapon;}this.send('combat',{combat});}
   receive(state,now=performance.now()) {
+    const scope=this.model.mission?.run_id||this.model.zoneID;if(this.scope!==scope){this.scope=scope;this.state=null;this.feedback=new CombatFeedback();this.seenShots=new Map();}
     const previous=this.state;this.state=state;
     this.feedback.receive(state,now);
     this.reloadUntil=now+state.reload_ms;this.readyUntil=now+(state.ready_ms||0);
@@ -76,6 +78,7 @@ export class Shooter {
     if(state.hit){this.hitUntil=now+180;const target=this.rangeTargets.get(state.hit);if(target)target.userData.hitUntil=now+180;}
   }
   receiveShot(event) {
+    this.seenShots??=new Map();if(event.sequence<=(this.seenShots.get(event.shooter)||0))return;this.seenShots.set(event.shooter,event.sequence);
     this.model.surfaces=applyDestruction(this.model.zone,event.surfaces,this.model.surfaces);
     this.ballistics.shot(event);this.renderer.canvas.dataset.lastImpact=event.impacts?.at(-1)?.material||'miss';
     if(event.shooter!==this.model.selfID)this.sound();
@@ -96,7 +99,7 @@ export class Shooter {
     const intent=this.model.intent||{x:0,z:0};
     const move={x:intent.x*Math.cos(this.renderer.yaw)-intent.z*Math.sin(this.renderer.yaw),z:intent.x*Math.sin(this.renderer.yaw)+intent.z*Math.cos(this.renderer.yaw)};
     this.renderer.operatorState={pitch:-this.renderer.pitch,move,aim:aiming,fire:this.actions.held('fire'),reload:now<this.reloadUntil,...presentation(this.model.movement)};
-    $('combat-hud').hidden=blocked||!!this.model.mission||this.model.zoneID.startsWith('house:');$('crosshair').hidden=blocked;$('crosshair').classList.toggle('aiming',aiming);$('crosshair').classList.toggle('scoped',aiming&&(this.state?.magnification||1)>1);$('crosshair').classList.toggle('hit',now<this.hitUntil);
+    $('combat-hud').hidden=blocked||(!!this.model.mission&&!this.combatMission)||this.model.zoneID.startsWith('house:');$('crosshair').hidden=blocked;$('crosshair').classList.toggle('aiming',aiming);$('crosshair').classList.toggle('scoped',aiming&&(this.state?.magnification||1)>1);$('crosshair').classList.toggle('hit',now<this.hitUntil);
     $('weapon-name').textContent=this.weapon?.name||'OUTRIDER';$('weapon-class').textContent=this.weapon?.class?.toUpperCase()||'RIFLE';
     $('ammo-count').textContent=String(this.state?.ammo??this.weapon?.magazine??0).padStart(2,'0');$('ammo-max').textContent='/ '+(this.state?.capacity??this.weapon?.magazine??0)+' · '+(this.state?.reserve??this.weapon?.reserve??0);
     $('movement-status').textContent=`${(this.model.movement?.mode||'idle').toUpperCase()} / STAMINA ${Math.round(this.model.movement?.stamina||0)} / DODGE ${(this.model.movement?.dodge_cooldown||0).toFixed(1)}s`;
@@ -108,10 +111,10 @@ export class Shooter {
     $('crosshair').classList.toggle('damaging',now<this.feedback.hitUntil);
     $('damage-vignette').hidden=blocked||now>=this.feedback.hurtUntil;
     for(const action of ['sprint','tactical'])$('touch-'+action).setAttribute('aria-pressed',String(this.actions.held(action)));
-    $('combat-deploy').hidden=!!health?.active;$('combat-leave').hidden=!health?.active;
+    $('combat-deploy').hidden=this.combatMission||!!health?.active;$('combat-leave').hidden=this.combatMission||!health?.active;
     $('combat-deploy').textContent='Enter combat range (F8)';
     $('health-value').textContent=String(health?.active?health.hp:100);$('health-fill').style.width=(health?.active?health.hp/health.maximum*100:100)+'%';
-    $('combat-status').textContent=health?.dead?'RESPAWNING':now<(this.readyUntil||0)?'LOWERING FROM SPRINT':now<this.reloadUntil?'RELOADING · '+((this.reloadUntil-now)/1000).toFixed(1)+'s':`${(this.model.movement?.mode||'idle').toUpperCase()} · ${this.state?.fire_mode||'AUTO'} · ${health?.active?'LIVE FIRE':'PRACTICE'}`;
+    $('combat-status').textContent=health?.dead?'RESPAWNING':now<(this.readyUntil||0)?(this.model.movement?.fire_recovery>0?'LOWERING FROM SPRINT':'WEAPON RECOVERY'):now<this.reloadUntil?'RELOADING · '+((this.reloadUntil-now)/1000).toFixed(1)+'s':`${(this.model.movement?.mode||'idle').toUpperCase()} · ${this.state?.fire_mode||'AUTO'} · ${health?.active?'LIVE FIRE':'PRACTICE'}`;
     $('range-score').textContent=String(this.state?.score||0).padStart(4,'0');
     this.range.visible=!this.model.mission&&!this.model.zoneID.startsWith('house:');
     const camera=this.renderer.topDown?this.renderer.overhead:this.renderer.camera;
@@ -125,7 +128,7 @@ export class Shooter {
     this.renderer.canvas.dataset.combatShots=String(this.state?.shots||0);this.renderer.canvas.dataset.combatScore=String(this.state?.score||0);this.renderer.canvas.dataset.movementMode=$('combat-status').textContent;
   }
   input(now) {
-    const blocked=this.blocked()||!!this.model.mission||this.model.zoneID.startsWith('house:');
+    const blocked=this.blocked()||(!!this.model.mission&&(!this.combatMission||this.model.mission.lifecycle!=='running'))||this.model.zoneID.startsWith('house:');
     if(this.blocked()){this.reset();return;}
     if(['sit','hang','climb','vault','mantle'].includes(this.model.entities?.get(this.model.selfID)?.pose?.kind)||this.model.entities?.get(this.model.selfID)?.health?.dead){if(this.triggerHeld){this.send('combat',{combat:{action:'release'}});this.triggerHeld=false;}return;}
     let pads=[];try{pads=navigator.getGamepads?.()||[];}catch{}

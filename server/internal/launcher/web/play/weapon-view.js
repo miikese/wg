@@ -33,14 +33,14 @@ export class WeaponView {
   refresh() {
     if(!this.last)return;const {kind,first,aiming,now,shotAt,loadout}=this.last,key=JSON.stringify([kind,loadout]);
     if(!this.active||this.active.userData.key!==key){this.active?.removeFromParent();this.active=this.factory.create(kind,loadout);this.active.userData.key=key;this.renderer.camera.add(this.active);}
-    const recoil=Math.max(0,1-(now-shotAt)/130)*.05;this.active.visible=first&&!this.renderer.topDown&&!(aiming&&(this.renderer.scopeMagnification||1)>1);this.active.position.set(aiming?0:.24,aiming?-.1:-.25,-.48+recoil);
+    const recoil=Math.max(0,1-(now-shotAt)/130)*.05;this.active.visible=first&&!this.renderer.model.entities.get(this.renderer.model.selfID)?.health?.dead&&!this.renderer.topDown&&!(aiming&&(this.renderer.scopeMagnification||1)>1);this.active.position.set(aiming?0:.24,aiming?-.1:-.25,-.48+recoil);
     const seen=new Set(),training=this.renderer.model.content.world.zones[0].training;
     for(const [id,entry] of this.renderer.avatars) {
       seen.add(id);const entity=this.renderer.model.entities.get(id),equipment=id===this.renderer.model.selfID?loadout:entity?.equipment;
       if(!equipment?.weapon)continue;
       const className=training.weapons.find(w=>w.id===equipment.weapon)?.class||'rifle',build=JSON.stringify([className,equipment]);let view=this.third.get(id);
       if(!view||view.key!==build||view.rig!==entry.rig){view?.model.removeFromParent();view={key:build,rig:entry.rig,model:this.factory.create(className,equipment)};entry.rig.root.add(view.model);this.third.set(id,view);}
-      const pose=entry.rig.operatorState?.mode,socket=entry.rig.weaponSocket(this.renderer.scene.weapon_grips[className],className);view.model.visible=!!socket&&!['vault','mantle','climb','hang'].includes(pose)&&!(id===this.renderer.model.selfID&&first);
+      const pose=entry.rig.operatorState?.mode,socket=entry.rig.weaponSocket(this.renderer.scene.weapon_grips[className],className);view.model.visible=!!socket&&!entity?.health?.dead&&!['vault','mantle','climb','hang'].includes(pose)&&!(id===this.renderer.model.selfID&&first);
       if(socket){view.model.position.copy(socket.position);view.model.quaternion.copy(socket.quaternion);view.model.scale.setScalar(socket.scale);}
       const weapon=training.weapons.find(w=>w.id===equipment.weapon),remaining=Math.max(0,(entity?.handling?.reload_until||0)-Date.now()),progress=remaining>0?1-remaining/(weapon?.reload_ms||2000):0,magazine=view.model.getObjectByName('magazine'),slide=view.model.getObjectByName('slide')||view.model.getObjectByName('bolt');if(magazine)magazine.position.y=remaining>0?-.18*Math.sin(Math.PI*Math.max(0,progress)):0;if(slide)slide.position.z=(entity?.handling?.fire_until||0)>Date.now()?.025:0;
       view.model.userData.ignoreBudget=true;
