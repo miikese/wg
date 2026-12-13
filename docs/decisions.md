@@ -597,3 +597,8 @@ Source art and hardware performance remain explicit production gates.
   Low's 3D resolution to reach 50% when 70% cannot meet its frame target. Native
   resolution adaptation targets playable 30 FPS rather than blurring a CPU-bound
   scene already above that floor.
+- 2026-12-13: While a team match is active, Tab holds the scoreboard (release to
+  close) instead of toggling mouse capture; the legacy mouse-capture Tab toggle
+  applies only when no match is active. A Scores button in the score bar gives
+  touch users the same toggle. Kill-feed dedupe resets on every snapshot so a
+  gateway restart (which restarts the server sequence) cannot wedge the feed.

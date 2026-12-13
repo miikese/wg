@@ -5,6 +5,7 @@ const WardrobeUI = preload("res://scripts/wardrobe_ui.gd")
 const UI = preload("res://scripts/ui.gd")
 const MissionBoard = preload("res://scripts/mission_board.gd")
 const MissionHUD = preload("res://scripts/mission_hud.gd")
+const MatchHUD = preload("res://scripts/match_hud.gd")
 const SocialUI = preload("res://scripts/social_ui.gd")
 const ChatUI = preload("res://scripts/chat_ui.gd")
 const OperatorControls = preload("res://scripts/operator_controls.gd")
@@ -43,6 +44,7 @@ var input_cadence = preload("res://scripts/input_cadence.gd").new()
 var toolbar: HBoxContainer
 var chat_ui
 var mission_hud
+var match_hud
 
 
 func _ready() -> void:
@@ -152,12 +154,13 @@ func _login_screen() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_close_modal()
 	_close_wardrobe()
-	for node in [toolbar, chat_ui, mission_hud]:
+	for node in [toolbar, chat_ui, mission_hud, match_hud]:
 		if is_instance_valid(node):
 			node.queue_free()
 	toolbar = null
 	chat_ui = null
 	mission_hud = null
+	match_hud = null
 	if is_instance_valid(view):
 		world_surface.queue_free()
 		view = null
@@ -261,6 +264,8 @@ func _enter_world(connect: bool = true) -> void:
 	mission_hud.net = NetClient
 	mission_hud.model = model
 	canvas.add_child(mission_hud)
+	match_hud = MatchHUD.new()
+	canvas.add_child(match_hud)
 	_layout()
 	if connect:
 		var joining_model = model
@@ -307,6 +312,14 @@ func _frame(frame: Dictionary) -> void:
 		model.apply_surfaces(frame.shot.get("surfaces", []))
 		if is_instance_valid(view.practice_range):
 			view.practice_range.receive_shot(frame.shot)
+		return
+	if frame.get("type") == "match":
+		if is_instance_valid(match_hud):
+			match_hud.receive(frame.get("match"))
+		return
+	if frame.get("type") == "killfeed":
+		if is_instance_valid(match_hud):
+			match_hud.receive_kill(frame.get("killfeed"))
 		return
 	if model == null:
 		return
@@ -357,6 +370,11 @@ func _frame(frame: Dictionary) -> void:
 			wardrobe_ui.refresh()
 		if frame.type == "snapshot" and not frame.zone_id.begins_with("house:"):
 			_close_wardrobe()
+		if frame.type == "snapshot" and is_instance_valid(match_hud):
+			match_hud.min_players = int(model.zone.get("match", {}).get("min_players", 2))
+			match_hud.receive(frame.get("match"), true)
+		if frame.type == "mission" and is_instance_valid(match_hud):
+			match_hud.receive(null)
 
 
 func _physics_process(_delta: float) -> void:
@@ -581,6 +599,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		and not is_instance_valid(wardrobe_ui)
 	):
 		view.orbit(event)
+	if event is InputEventKey and event.keycode == KEY_TAB and not event.echo:
+		if is_instance_valid(match_hud) and match_hud.active:
+			match_hud.hold_scoreboard(event.pressed)
+			get_viewport().set_input_as_handled()
+			return
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.keycode == KEY_ESCAPE:
