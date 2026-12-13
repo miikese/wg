@@ -70,6 +70,7 @@ launch-test:
 browser-test:
 	node --test --test-concurrency=1 server/internal/launcher/tests/model.test.mjs server/internal/launcher/web/play/tests/*.test.mjs
 	node --check server/internal/launcher/web/play/app.js
+	node --check server/internal/launcher/web/play/match.js
 	node --check server/internal/launcher/web/play/render.js
 
 browser-smoke:
