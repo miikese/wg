@@ -39,6 +39,7 @@ func (w *World) applyCombat(cmd command, now time.Time) result {
 		p.entity.Movement = locomotion.NewState(z.cfg.Movement)
 		p.entity.Pose = nil
 		p.move, p.movement = protocol.Vector{}, nil
+		w.matchDepart(z, p.entity.ID, now)
 		w.snapshot(p, now)
 		return result{}
 	}

@@ -27,6 +27,7 @@ type ZoneConfig struct {
 	Climbing          *ClimbingConfig            `json:"climbing,omitempty"`
 	Movement          *locomotion.TacticalConfig `json:"movement,omitempty"`
 	Training          *combat.Config             `json:"training,omitempty"`
+	Match             *MatchConfig               `json:"match,omitempty"`
 	Jump              locomotion.JumpConfig      `json:"jump,omitempty"`
 	BuildingIDs       []string                   `json:"building_ids,omitempty"`
 	Buildings         []Building                 `json:"buildings,omitempty"`
@@ -93,6 +94,9 @@ func (c Content) Validate() error {
 			return err
 		}
 		if err := z.Training.Validate(); err != nil {
+			return fmt.Errorf("zone %q: %w", z.ID, err)
+		}
+		if err := z.Match.validate(z); err != nil {
 			return fmt.Errorf("zone %q: %w", z.ID, err)
 		}
 		if err := z.Movement.Validate(); err != nil {

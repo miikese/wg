@@ -236,7 +236,7 @@ func (w *World) snapshot(p *player, now time.Time) {
 	position := p.entity.Position
 	flight := p.entity.Flight
 	movement := p.entity.Movement
-	w.send(p.sub, protocol.ServerMessage{Surfaces: z.surfaceSnapshot(), SelfMovement: &movement, SelfFlight: &flight, Version: protocol.Version, Type: "snapshot", ZoneID: p.sub.zone, SelfID: p.sub.character, SnapshotHz: z.cfg.SnapshotHz, Tick: w.tick, LastSeq: p.seq, Entities: entities, SelfPosition: &position})
+	w.send(p.sub, protocol.ServerMessage{Surfaces: z.surfaceSnapshot(), SelfMovement: &movement, SelfFlight: &flight, Match: z.matchSnapshot(now), Version: protocol.Version, Type: "snapshot", ZoneID: p.sub.zone, SelfID: p.sub.character, SnapshotHz: z.cfg.SnapshotHz, Tick: w.tick, LastSeq: p.seq, Entities: entities, SelfPosition: &position})
 	clock := w.clock.At(now)
 	w.send(p.sub, protocol.ServerMessage{Version: protocol.Version, Type: "world_time", Tick: w.tick, Time: &clock})
 }
@@ -244,6 +244,7 @@ func (w *World) transfer(p *player, zoneID string, position protocol.Vector, act
 	w.clearSeat(p.sub)
 	old := p.sub.zone
 	delete(w.zones[old].players, p.sub.character)
+	w.matchDepart(w.zones[old], p.sub.character, now)
 	p.sub.zone = zoneID
 	p.entity.Position = position
 	p.entity.Flight = locomotion.Flight{}

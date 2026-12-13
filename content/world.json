@@ -21,6 +21,50 @@
         "speed": 8,
         "gravity": 18
       },
+      "match": {
+        "mode": "tdm",
+        "score_limit": 30,
+        "countdown_seconds": 5,
+        "time_limit_seconds": 600,
+        "min_players": 2,
+        "max_players": 16,
+        "team_spawns": {
+          "alpha": [
+            {
+              "x": 28,
+              "y": 0,
+              "z": -44
+            },
+            {
+              "x": 35,
+              "y": 0,
+              "z": -44
+            },
+            {
+              "x": 42,
+              "y": 0,
+              "z": -44
+            }
+          ],
+          "bravo": [
+            {
+              "x": 28,
+              "y": 0,
+              "z": -24
+            },
+            {
+              "x": 35,
+              "y": 0,
+              "z": -24
+            },
+            {
+              "x": 42,
+              "y": 0,
+              "z": -24
+            }
+          ]
+        }
+      },
       "cell_size": 32,
       "interest_radius": 64,
       "max_players": 256,

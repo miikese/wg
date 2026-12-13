@@ -873,3 +873,34 @@ from repeated mission messages. Resolve them from the immutable content/board
 definition by `mission_id`, including reconnects, and merge dynamic zone fields.
 Native receive buffering is bounded at 1 MiB / 128 queued packets to tolerate
 initial shader/model loading; input and health validation remain server-owned.
+
+### Team Deathmatch matches (v1 compatible extension, 2026-12-13)
+
+Zones may author `match` content (`mode:"tdm"`, `score_limit`,
+`countdown_seconds`, `time_limit_seconds`, `min_players`, `max_players`,
+optional per-team `team_spawns`). The server owns the full lifecycle:
+`waiting` → `countdown` → `live` → `complete` → `waiting`. Deploying into a
+match zone assigns a stable balanced team (`alpha`/`bravo`), spawns the player
+on their team's authored spawns and starts the countdown once `min_players` are
+deployed. Leaving or disconnecting keeps the scoreboard row but clears the
+deployed flag.
+
+Two additive server messages carry the state; clients never submit scores,
+teams or results:
+
+- `type:"match"` — `{mode, phase, score_limit, scores:{alpha,bravo},
+  time_remaining_ms, countdown_ms?, winner?, players:[{id,name,team,kills,
+  deaths,deployed}]}`. Sent inside the zone `snapshot`, on every phase change,
+  participant change and counted kill, and once per second while `countdown` or
+  `live` runs. Players sort by kills then ID.
+- `type:"killfeed"` — `{seq, killer, killer_name, victim, victim_name, team,
+  weapon, headshot?, scores}` broadcast for each elimination counted while
+  `live`. `seq` is monotonic for the zone's lifetime; clients render entries
+  with `seq` greater than the last seen.
+
+Friendly fire between assigned teammates is suppressed server-side (zero-damage
+impacts). Score-limit or time-limit completion sets `winner` to the leading team
+or `"draw"`; kills after `complete` never change scores. After
+`countdown_seconds` the match resets scores and restarts if players remain
+deployed. Existing practice-range behavior is unchanged in zones without match
+content.

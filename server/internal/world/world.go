@@ -68,6 +68,7 @@ type zone struct {
 	surfaces    map[string]combat.Destruction
 	seatTargets map[string]seatTarget
 	occupants   map[string]string
+	match       *matchState
 	cfg         ZoneConfig
 	collision   *CollisionGrid
 	players     map[string]*player
@@ -245,6 +246,7 @@ func (w *World) apply(cmd command, now time.Time) result {
 		if !ok || strings.HasPrefix(cmd.zone, "house:") {
 			return result{err: ErrZone}
 		}
+		z.ensureMatch()
 		if cmd.character.ID == "" || cmd.character.Name == "" {
 			return result{err: ErrInput}
 		}
@@ -358,7 +360,7 @@ func (w *World) apply(cmd command, now time.Time) result {
 		p.move, p.seq, p.inputAt = cmd.move, cmd.seq, now
 		return result{}
 	case "leave":
-		w.remove(cmd.sub)
+		w.removeAt(cmd.sub, now)
 		return result{}
 	default:
 		return result{err: ErrInput}
@@ -366,14 +368,27 @@ func (w *World) apply(cmd command, now time.Time) result {
 }
 
 func (w *World) remove(s *Subscription) {
+	w.removeAt(s, time.Time{})
+}
+
+// removeAt drops a subscription; a zero now skips the match scoreboard refresh timing.
+func (w *World) removeAt(s *Subscription, now time.Time) {
 	if s == nil || w.active[s.character] != s {
 		return
 	}
 	w.clearSeat(s)
-	p := w.zones[s.zone].players[s.character]
+	z := w.zones[s.zone]
+	p := z.players[s.character]
 	p.entity.Movement.Traversal = locomotion.TraversalState{}
 	p.entity.Pose = nil
-	delete(w.zones[s.zone].players, s.character)
+	delete(z.players, s.character)
+	if !now.IsZero() {
+		w.matchDepart(z, s.character, now)
+	} else if z.match != nil {
+		if row := z.match.players[s.character]; row != nil {
+			row.deployed = false
+		}
+	}
 	delete(w.active, s.character)
 	close(s.messages)
 	w.cleanupHome(s)
@@ -388,6 +403,7 @@ func (w *World) step(now time.Time) {
 	}
 	w.tick++
 	for _, z := range w.zones {
+		w.advanceMatch(z, now)
 		var g *grid
 		publicationStep := uint64(20 / z.cfg.SnapshotHz) //nolint:gosec // Validated content limits this divisor to 1–20.
 		if w.tick%publicationStep == 0 {

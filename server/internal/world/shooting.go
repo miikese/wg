@@ -118,8 +118,16 @@ func (w *World) traceShot(z *zone, p *player, intent combat.Intent, state combat
 	hit, zone, damage, score, killed := "", "", 0, 0, false
 	totalDamage := 0
 	confirmedHit, confirmedZone := "", ""
+	killedZone := ""
+	var killedVictim *player
 	for index := range event.Impacts {
 		impact := &event.Impacts[index]
+		if impact.Victim != "" && z.blocksFriendlyFire(p.entity.ID, impact.Victim) {
+			impact.Damage = 0
+			impact.Victim = ""
+			impact.Zone = ""
+			continue
+		}
 		hit, zone = impact.ID, impact.Zone
 		if impact.Material == "target" {
 			score += impact.Damage
@@ -150,6 +158,8 @@ func (w *World) traceShot(z *zone, p *player, intent combat.Intent, state combat
 				victim.entity.Health.HP = max(0, victim.entity.Health.HP-damage)
 				if victim.entity.Health.HP == 0 && !victim.entity.Health.Dead {
 					victim.entity.Health.Dead = true
+					killedZone = impact.Zone
+					killedVictim = victim
 					victim.respawnAt = now.Add(time.Duration(z.cfg.Training.Rules.RespawnSeconds * float64(time.Second)))
 					victim.entity.Health.RespawnAt = victim.respawnAt.UnixMilli()
 					victim.entity.Movement = locomotion.NewState(z.cfg.Movement)
@@ -186,6 +196,9 @@ func (w *World) traceShot(z *zone, p *player, intent combat.Intent, state combat
 		hit, zone = confirmedHit, confirmedZone
 	}
 	state = p.training.Confirm(hit, zone, damage, score, killed)
+	if killed && killedVictim != nil {
+		w.recordKill(z, p, killedVictim, state.Weapon, killedZone, now)
+	}
 	for _, other := range z.players {
 		w.send(other.sub, protocol.ServerMessage{Version: protocol.Version, Type: "shot", Shot: &event})
 	}
@@ -216,8 +229,18 @@ func (w *World) deploy(z *zone, p *player, now time.Time) error {
 	if lock, ok := w.deathLocks[p.entity.ID]; ok && now.Before(lock) {
 		return ErrInput
 	}
+	candidates := r.Arena.Spawns
+	team := ""
+	if z.cfg.Match != nil {
+		m := z.ensureMatch()
+		team = m.assignTeam(p.entity.ID)
+		if m.deployedCount()-countDeployed(m, p.entity.ID) >= matchCapacity(z.cfg.Match) {
+			return ErrInput
+		}
+		candidates = z.teamSpawns(team)
+	}
 	var spawn combat.Point
-	for _, candidate := range r.Arena.Spawns {
+	for _, candidate := range candidates {
 		spawn = candidate
 		free := true
 		for _, other := range z.players {
@@ -236,8 +259,19 @@ func (w *World) deploy(z *zone, p *player, now time.Time) error {
 	p.move = protocol.Vector{}
 	p.movement = nil
 	p.entity.Health = combat.Health{HP: r.MaxHealth, Maximum: r.MaxHealth, Active: true, ProtectedUntil: now.Add(time.Duration(r.ProtectionSeconds * float64(time.Second))).UnixMilli()}
+	if z.cfg.Match != nil {
+		w.joinMatch(z, p.entity.ID, now)
+	}
 	w.snapshot(p, now)
 	return nil
+}
+
+// countDeployed reports whether id already holds the deployed flag.
+func countDeployed(m *matchState, id string) int {
+	if p := m.players[id]; p != nil && p.deployed {
+		return 1
+	}
+	return 0
 }
 
 func (w *World) advanceLife(z *zone, p *player, now time.Time) {

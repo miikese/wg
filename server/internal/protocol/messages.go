@@ -407,9 +407,46 @@ type HouseState struct {
 	Visitors []string        `json:"visitors,omitempty"`
 }
 
+// MatchPlayer is one participant's public scoreboard row.
+type MatchPlayer struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Team     string `json:"team"`
+	Kills    int    `json:"kills"`
+	Deaths   int    `json:"deaths"`
+	Deployed bool   `json:"deployed"`
+}
+
+// MatchState is the authoritative team-match lifecycle and scoreboard.
+type MatchState struct {
+	Mode            string         `json:"mode"`
+	Phase           string         `json:"phase"`
+	ScoreLimit      int            `json:"score_limit"`
+	Scores          map[string]int `json:"scores"`
+	TimeRemainingMS int64          `json:"time_remaining_ms"`
+	CountdownMS     int64          `json:"countdown_ms,omitempty"`
+	Winner          string         `json:"winner,omitempty"`
+	Players         []MatchPlayer  `json:"players"`
+}
+
+// MatchKill is one server-counted elimination for the kill feed.
+type MatchKill struct {
+	Scores     map[string]int `json:"scores"`
+	Seq        uint64         `json:"seq"`
+	Killer     string         `json:"killer,omitempty"`
+	KillerName string         `json:"killer_name,omitempty"`
+	Victim     string         `json:"victim"`
+	VictimName string         `json:"victim_name"`
+	Team       string         `json:"team,omitempty"`
+	Weapon     string         `json:"weapon,omitempty"`
+	Headshot   bool           `json:"headshot,omitempty"`
+}
+
 // ServerMessage carries initial snapshots, tick deltas, clock updates, and errors.
 type ServerMessage struct {
 	Shot         *combat.ShotEvent    `json:"shot,omitempty"`
+	Killfeed     *MatchKill           `json:"killfeed,omitempty"`
+	Match        *MatchState          `json:"match,omitempty"`
 	Surfaces     []combat.Destruction `json:"surfaces,omitempty"`
 	Gunsmith     json.RawMessage      `json:"gunsmith,omitempty"`
 	SelfMovement *locomotion.State    `json:"self_movement,omitempty"`
