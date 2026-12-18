@@ -410,3 +410,8 @@ report and open production/device gates are in docs/upgrade-report.md.
 - 2026-12-13 TDM milestone: server-authoritative team deathmatch lifecycle (teams, countdown, score/time limits, kill feed, results, team spawns, friendly-fire suppression) with protocol docs, master roadmap and focused world/protocol/combat/realtime tests passing; client HUDs next.
 
 - 2026-12-13 TDM client milestone: Godot match HUD (top score bar, 6 s kill feed, Tab-hold/Scores-button scoreboard with team-grouped rows) wired to server match/killfeed/snapshot/mission frames with seq resync; gdtoolkit 4.3.3 lint/format, full Go and race suites, and 196 browser checks pass. Godot runtime check could not run locally (no Godot binary installed).
+
+- 2026-12-18 prone milestone (server): authoritative `prone` stance, `stance_recovery`,
+  authored `prone`/`prone_recovery` tuning, stance-aware hitboxes and eye height,
+  plus 7 new locomotion tests. Full `go test -p 1 ./...`, vet and gofmt pass.
+  Client-side prone posing and controls follow in the next milestone.

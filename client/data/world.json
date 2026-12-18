@@ -1410,6 +1410,8 @@
         "sprint": 1,
         "tactical": 1.2,
         "crouch": 0.32,
+        "prone": 0.22,
+        "prone_recovery": 0.45,
         "aim": 0.48,
         "acceleration": 32,
         "braking": 40,

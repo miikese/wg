@@ -727,7 +727,7 @@ Godot native and Three.js browser use the same Go simulation. An `input` may add
 ```
 
 `movement.stance` is required and one of `run`, `walk`, `sprint`, `tactical`,
-`crouch`. Optional `aim` is a boolean. Optional `dodge` must contain exactly
+`crouch`, `prone`. Optional `aim` is a boolean. Optional `dodge` must contain exactly
 finite `x`,`z` components within [-1,1] with magnitude at least 0.1. Clients
 transform directions through their camera heading; Go normalizes diagonals and
 dodge direction. Unknown/duplicate/null fields and client state such as speed,
@@ -735,11 +735,17 @@ position, stamina, cooldown or duration are rejected. Tactical requests are
 accepted only in zones whose content enables movement tuning. Missing `movement`
 retains legacy input behavior, allowing existing clients/bots to connect.
 
+Prone cannot be entered while airborne but is retained through a fall that starts
+prone. Standing up arms `stance_recovery` (seconds, authored as `prone_recovery`),
+during which `sprint`/`tactical` requests are served as `run`. Prone is slower
+than crouch and keeps its own `mode` while aiming, firing or standing still.
+
 Snapshots/deltas add `self_movement`; entities add `movement`. Mission snapshots
 and participants add `movement`. State fields are `mode`, `velocity:{x,z}`,
-`stamina`, `remaining`, `dodge_cooldown`, `slide_cooldown`, `crouch_held` and
+`stamina`, `remaining`, `dodge_cooldown`, `slide_cooldown`, `stance_recovery`,
+`crouch_held` and
 `exhausted`. Durations are seconds. `mode` is idle/run/walk/sprint/tactical/crouch/
-aim/slide/dodge (legacy may appear when an old client is moving). State is
+aim/slide/dodge/prone (legacy may appear when an old client is moving). State is
 server-owned and disposable; it does not change inventory/reward persistence.
 
 One fixed-step Go locomotion system validates all world and mission requests.

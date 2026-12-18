@@ -87,7 +87,8 @@ func (w *World) applyCombat(cmd command, now time.Time) result {
 		return true
 	}
 	before := p.training.Status(now).Shots
-	state, err := p.training.Apply(z.cfg.Training, cmd.combat, p.entity.Position.X, 1.5+p.entity.Flight.Height, p.entity.Position.Z, now, clear)
+	_, eye := stanceProfile(p.entity.Movement.Mode)
+	state, err := p.training.Apply(z.cfg.Training, cmd.combat, p.entity.Position.X, eye+p.entity.Flight.Height, p.entity.Position.Z, now, clear)
 	if err != nil {
 		return result{err: ErrInput}
 	}

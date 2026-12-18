@@ -602,3 +602,14 @@ Source art and hardware performance remain explicit production gates.
   applies only when no match is active. A Scores button in the score bar gives
   touch users the same toggle. Kill-feed dedupe resets on every snapshot so a
   gateway restart (which restarts the server sequence) cannot wedge the feed.
+
+- 2026-12-18: Add prone as a first-class authoritative stance rather than a
+  client-side pose. `locomotion.Intent` accepts `prone`, zones author `prone`
+  (relative speed, default 0.22, never above `crouch`) and `prone_recovery`
+  (default 0.45 s), and `State.stance_recovery` denies `sprint`/`tactical` while
+  standing up. Prone cannot be entered airborne but survives a fall that started
+  prone, keeps its own `mode` while aiming/firing/idle so clients pose a real
+  lying operator instead of lowering a standing mesh, and uses a low
+  yaw-elongated head/body/limb hitbox with a 0.36 m eye height. Horizontal
+  collision height stays shared with crouch; height-aware collision remains an
+  open extension documented in tactical-movement.md.

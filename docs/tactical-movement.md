@@ -66,10 +66,22 @@ Native `tactical_live.gd` and browser `shooter-smoke.mjs` exercise the actual ga
 Record final execution results in PROGRESS.md.
 
 This stage does not add vertical world navigation, CharacterBody3D-owned authoritative
-physics, prone, mantle/climb, production IK, realistic production character art or
-PvP/PvE damage. Crouch still uses the same horizontal collision radius; passing under
-low ceilings requires a server height-aware collision extension. Software-renderer
+physics, mantle/climb, production IK, realistic production character art or
+PvP/PvE damage. Crouch and prone still use the same horizontal collision radius;
+passing under low ceilings requires a server height-aware collision extension.
+Software-renderer
 checks do not establish Android/Windows device FPS.
+
+## Prone
+
+`prone` is an authoritative stance alongside `run`/`walk`/`sprint`/`tactical`/
+`crouch`. Zone content authors `prone` (speed relative to zone speed, default 0.22,
+must not exceed `crouch`) and `prone_recovery` (seconds sprint is denied after
+standing up, default 0.45). The server owns entry, exit, posture and the
+`stance_recovery` window; clients send only the stance. Prone publishes its own
+`mode` so both clients can pose the operator flat instead of lowering a standing
+mesh, uses a low yaw-elongated head/body/limb hitbox and a 0.36 m eye height, and
+is rejected while airborne unless the player was already prone.
 
 Legacy movement above the authored run speed also consumes sprint stamina and
 falls back to run on exhaustion. Omitting the new intent cannot bypass stamina.

@@ -17,6 +17,7 @@
     "run": 0.8,
     "sprint": 1,
     "crouch": 0.32,
+    "prone": 0.22,
     "aim": 0.48
   },
   "weapon_profiles": {

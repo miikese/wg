@@ -43,6 +43,44 @@ func (z *zone) surfaceSnapshot() []combat.Destruction {
 	return result
 }
 
+// stanceProfile returns the hitbox scale and eye height of an authoritative
+// stance. Clients never supply either value.
+func stanceProfile(mode string) (scale, eye float64) {
+	switch mode {
+	case "crouch", "slide":
+		return .65, 1.0
+	case "prone":
+		return 1, .36
+	default:
+		return 1, 1.5
+	}
+}
+
+// hitPart is one body zone. depth is the fore/aft half extent and offset moves
+// the zone along the player's facing, which only prone bodies need.
+type hitPart struct {
+	name          string
+	y, h, r       float64
+	depth, offset float64
+}
+
+// hitParts keeps zones vertically adjacent so one ray never scores the same
+// body twice at a single distance. Prone zones form a low, yaw-elongated profile.
+func hitParts(mode string) []hitPart {
+	if mode == "prone" {
+		return []hitPart{
+			{"head", .39, .07, .16, .18, .40},
+			{"body", .23, .09, .25, .30, 0},
+			{"limb", .07, .07, .19, .40, -.45},
+		}
+	}
+	return []hitPart{
+		{"head", 1.7, .18, .18, .18, 0},
+		{"body", 1.12, .4, .28, .28, 0},
+		{"limb", .42, .32, .22, .22, 0},
+	}
+}
+
 func (z *zone) shotSurfaces(shooter *player) []combat.Surface {
 	var surfaces []combat.Surface
 	for _, v := range z.cfg.traversalVolumes() {
@@ -69,15 +107,24 @@ func (z *zone) shotSurfaces(shooter *player) []combat.Surface {
 				continue
 			}
 			base := p.entity.Flight.Height
-			scale := 1.0
-			if p.entity.Movement.Mode == "crouch" || p.entity.Movement.Mode == "slide" {
-				scale = .65
+			mode := p.entity.Movement.Mode
+			scale, _ := stanceProfile(mode)
+			yaw := 0.0
+			if mode == "prone" {
+				yaw = p.entity.Yaw
 			}
-			for _, part := range []struct {
-				name    string
-				y, h, r float64
-			}{{"head", 1.7, .18, .18}, {"body", 1.12, .4, .28}, {"limb", .42, .32, .22}} {
-				surfaces = append(surfaces, combat.Surface{ID: p.entity.ID + ":" + part.name, Victim: p.entity.ID, Zone: part.name, Material: "flesh", Center: combat.Point{X: p.entity.Position.X, Y: base + part.y*scale, Z: p.entity.Position.Z}, Half: combat.Point{X: part.r, Y: part.h * scale, Z: part.r}})
+			for _, part := range hitParts(mode) {
+				center := combat.Point{X: p.entity.Position.X, Y: base + part.y*scale, Z: p.entity.Position.Z}
+				if part.offset != 0 {
+					center.X -= math.Sin(yaw) * part.offset
+					center.Z -= math.Cos(yaw) * part.offset
+				}
+				surfaces = append(surfaces, combat.Surface{
+					ID: p.entity.ID + ":" + part.name, Victim: p.entity.ID, Zone: part.name, Material: "flesh",
+					Center: center,
+					Half:   combat.Point{X: part.r, Y: part.h * scale, Z: part.depth},
+					Yaw:    yaw,
+				})
 			}
 		}
 	}
@@ -87,11 +134,8 @@ func (z *zone) shotSurfaces(shooter *player) []combat.Surface {
 func (w *World) traceShot(z *zone, p *player, intent combat.Intent, state combat.State, now time.Time) combat.State {
 	z.surfaceSnapshot()
 	weapon, _, _ := z.cfg.Training.Resolve(state.Loadout)
-	height := 1.5 + p.entity.Flight.Height
-	if p.entity.Movement.Mode == "crouch" || p.entity.Movement.Mode == "slide" {
-		height = 1.0 + p.entity.Flight.Height
-	}
-	origin := combat.Point{X: p.entity.Position.X, Y: height, Z: p.entity.Position.Z}
+	_, eye := stanceProfile(p.entity.Movement.Mode)
+	origin := combat.Point{X: p.entity.Position.X, Y: eye + p.entity.Flight.Height, Z: p.entity.Position.Z}
 	runSpeed := z.cfg.Speed
 	if z.cfg.Movement != nil {
 		runSpeed *= z.cfg.Movement.Run

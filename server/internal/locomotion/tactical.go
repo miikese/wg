@@ -24,7 +24,7 @@ type Intent struct {
 // Valid rejects unknown stances and invalid dodge directions.
 func (i Intent) Valid() bool {
 	switch i.Stance {
-	case "run", "walk", "sprint", "tactical", "crouch":
+	case "run", "walk", "sprint", "tactical", "crouch", "prone":
 	default:
 		return false
 	}
@@ -63,6 +63,8 @@ type TacticalConfig struct {
 	Sprint        float64 `json:"sprint"`
 	Tactical      float64 `json:"tactical"`
 	Crouch        float64 `json:"crouch"`
+	Prone         float64 `json:"prone,omitempty"`
+	ProneRecovery float64 `json:"prone_recovery,omitempty"`
 	Aim           float64 `json:"aim"`
 	Acceleration  float64 `json:"acceleration"`
 	Braking       float64 `json:"braking"`
@@ -82,15 +84,27 @@ type TacticalConfig struct {
 	TacticalDrain float64 `json:"tactical_drain"`
 }
 
+// Default tuning keeps zones authored before prone existed playable and safe.
+const (
+	DefaultProneScale    = .22
+	DefaultProneRecovery = .45
+)
+
 // Validate rejects unsafe or non-finite authored tuning.
 func (c *TacticalConfig) Validate() error {
 	if c == nil {
 		return nil // Existing zones/callers retain their legacy movement contract.
 	}
+	if c.Prone == 0 {
+		c.Prone = DefaultProneScale
+	}
+	if c.ProneRecovery == 0 {
+		c.ProneRecovery = DefaultProneRecovery
+	}
 	if math.IsNaN(c.SprintToFire) || c.SprintToFire < 0 || c.SprintToFire > .8 {
 		return fmt.Errorf("invalid sprint to fire duration")
 	}
-	for _, v := range []float64{c.Run, c.Walk, c.Sprint, c.Tactical, c.Crouch, c.Aim, c.Acceleration, c.Braking, c.AirControl, c.DodgeSpeed, c.DodgeDuration, c.DodgeCooldown, c.DodgeCost, c.SlideSpeed, c.SlideDuration, c.SlideFriction, c.SlideCooldown, c.SlideCost, c.Stamina, c.Recovery, c.SprintDrain, c.TacticalDrain} {
+	for _, v := range []float64{c.Run, c.Walk, c.Sprint, c.Tactical, c.Crouch, c.Prone, c.ProneRecovery, c.Aim, c.Acceleration, c.Braking, c.AirControl, c.DodgeSpeed, c.DodgeDuration, c.DodgeCooldown, c.DodgeCost, c.SlideSpeed, c.SlideDuration, c.SlideFriction, c.SlideCooldown, c.SlideCost, c.Stamina, c.Recovery, c.SprintDrain, c.TacticalDrain} {
 		if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 || v > 200 {
 			return fmt.Errorf("invalid tactical movement value")
 		}
@@ -98,7 +112,26 @@ func (c *TacticalConfig) Validate() error {
 	if c.Walk > c.Run || c.Crouch > c.Run || c.Aim > c.Run || c.Run > c.Sprint || c.Sprint > c.Tactical || c.Tactical > 1.5 || c.AirControl > 1 || c.DodgeSpeed > 3 || c.SlideSpeed > 3 || c.DodgeDuration > .6 || c.SlideDuration > 1.2 || c.DodgeCooldown < c.DodgeDuration || c.SlideCooldown < c.SlideDuration || c.DodgeCost > c.Stamina || c.SlideCost > c.Stamina {
 		return fmt.Errorf("unsafe tactical movement configuration")
 	}
+	if c.Prone > c.Crouch || c.ProneRecovery > 2 {
+		return fmt.Errorf("unsafe prone movement configuration")
+	}
 	return nil
+}
+
+// ProneScale and ProneRecovery fall back to authored defaults for callers that
+// build a config directly instead of decoding content through Validate.
+func (c *TacticalConfig) ProneScale() float64 {
+	if c == nil || c.Prone <= 0 {
+		return DefaultProneScale
+	}
+	return c.Prone
+}
+
+func (c *TacticalConfig) ProneRecoveryDuration() float64 {
+	if c == nil || c.ProneRecovery <= 0 {
+		return DefaultProneRecovery
+	}
+	return c.ProneRecovery
 }
 
 // State is server-owned, copyable and sufficient for prediction/reconciliation.
@@ -113,6 +146,7 @@ type State struct {
 	Remaining         float64        `json:"remaining"`
 	DodgeCooldown     float64        `json:"dodge_cooldown"`
 	SlideCooldown     float64        `json:"slide_cooldown"`
+	StanceRecovery    float64        `json:"stance_recovery,omitempty"`
 	CrouchHeld        bool           `json:"crouch_held"`
 	Exhausted         bool           `json:"exhausted"`
 }
@@ -166,8 +200,9 @@ func (c *TacticalConfig) Advance(s State, move Vector, request *Intent, speed, d
 	}
 	s.DodgeCooldown = max(0, s.DodgeCooldown-dt)
 	s.SlideCooldown = max(0, s.SlideCooldown-dt)
+	s.StanceRecovery = max(0, s.StanceRecovery-dt)
 	if !lease {
-		s.Velocity, s.Remaining, s.Mode, s.CrouchHeld = Vector{}, 0, "idle", false
+		s.Velocity, s.Remaining, s.Mode, s.CrouchHeld, s.StanceRecovery = Vector{}, 0, "idle", false, 0
 		s.Stamina = min(c.Stamina, s.Stamina+c.Recovery*dt)
 		return s
 	}
@@ -198,39 +233,52 @@ func (c *TacticalConfig) Advance(s State, move Vector, request *Intent, speed, d
 			s.Mode, s.Remaining, s.SlideCooldown = "slide", c.SlideDuration, c.SlideCooldown
 			s.Stamina -= c.SlideCost
 		default:
-			s.Mode = intent.Stance
+			stance := intent.Stance
 			scale := 1.0 // Absent tactical intent preserves old input strengths/speed.
 			if request == nil {
-				s.Mode = "run"
+				stance = "run"
 				if n := math.Hypot(move.X, move.Z); n > c.Run {
 					if grounded && !s.Exhausted && s.Stamina > 0 {
-						s.Mode = "sprint"
+						stance = "sprint"
 					} else {
 						scale = c.Run / n
 					}
 				}
 			}
-			switch intent.Stance {
+			if s.Mode == "prone" && stance != "prone" && grounded {
+				s.StanceRecovery = c.ProneRecoveryDuration()
+			}
+			if (stance == "sprint" || stance == "tactical") && s.StanceRecovery > 1e-9 {
+				stance = "run" // Standing up from prone briefly denies sprinting.
+			}
+			if stance == "prone" && !grounded && s.Mode != "prone" {
+				stance = "run" // Prone cannot be entered mid-air.
+			}
+			s.Mode = stance
+			switch stance {
 			case "walk":
 				scale = c.Walk
 			case "run":
 				scale = c.Run
 			case "crouch":
 				scale = c.Crouch
+			case "prone":
+				scale = c.ProneScale()
 			case "sprint", "tactical":
 				scale = c.Run
 				if !s.Exhausted && s.Stamina > 0 && grounded && !intent.Aim && !intent.Fire && s.FireRecovery == 0 && math.Hypot(move.X, move.Z) > .1 {
 					scale = c.Sprint
-					if intent.Stance == "tactical" {
+					if stance == "tactical" {
 						scale = c.Tactical
 					}
 				} else {
+					stance = "run"
 					s.Mode = "run"
 				}
 			}
 			if intent.Aim {
 				scale = min(scale, c.Aim)
-				if !crouch {
+				if !crouch && s.Mode != "prone" {
 					s.Mode = "aim"
 				}
 			}
@@ -239,6 +287,9 @@ func (c *TacticalConfig) Advance(s State, move Vector, request *Intent, speed, d
 				s.Mode = "idle"
 				if crouch {
 					s.Mode = "crouch"
+				}
+				if stance == "prone" {
+					s.Mode = "prone"
 				}
 			}
 			amount := c.Acceleration
