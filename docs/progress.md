@@ -415,3 +415,11 @@ report and open production/device gates are in docs/upgrade-report.md.
   authored `prone`/`prone_recovery` tuning, stance-aware hitboxes and eye height,
   plus 7 new locomotion tests. Full `go test -p 1 ./...`, vet and gofmt pass.
   Client-side prone posing and controls follow in the next milestone.
+
+- 2026-12-18 phase 1 leg-glitch fix + prone client parity: measured gait rate
+  constants (2.47 -> 3.16) with a clip-measurement unit test, smoothed remote
+  animation speed, put leg state on the 250 ms position time base, added land-pose
+  hysteresis and missing-clip gait fallback in `character_rig.gd`, and mirrored
+  `prone`/`stance_recovery` into both client predictors with a new shared
+  `prone-entry-recovery-and-air-denial` acceptance vector. 23 native checks,
+  gdtoolkit lint, 199 browser units and `go test ./internal/locomotion/` pass.

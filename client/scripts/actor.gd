@@ -1,6 +1,20 @@
 extends Node3D
 ## Remote interpolation keeps a short sample history and freezes on stalls.
 const Rig = preload("res://scripts/character_rig.gd")
+## Position is rendered 250 ms in the past, so the fields that drive the legs
+## have to be rendered there too. Otherwise the body turns, strafes and changes
+## stance a quarter second before it moves and the legs visibly trail.
+const LEG_FIELDS := [
+	"mode",
+	"ledge",
+	"traversal",
+	"crouch",
+	"sprint",
+	"slide",
+	"dodge",
+	"move",
+	"vertical_velocity"
+]
 
 var samples: Array = []
 var label: Label3D
@@ -10,8 +24,39 @@ var operator_state: Dictionary = {}
 var ground_height := 0.0
 var authoritative_yaw := 0.0
 var local_player := false
+var animation_speed := 0.0
 var _last_position := Vector3.ZERO
 var _walk_time := 0.0
+
+
+func _leg_state(state: Dictionary) -> Dictionary:
+	var result := {}
+	for field in LEG_FIELDS:
+		if state.has(field):
+			result[field] = state[field]
+	return result
+
+
+func _apply_leg_state(state: Dictionary) -> void:
+	for field in LEG_FIELDS:
+		if state.has(field):
+			operator_state[field] = state[field]
+
+
+func _blend_leg_state(first: Dictionary, second: Dictionary, weight: float) -> Dictionary:
+	var result := first.duplicate()
+	for field in LEG_FIELDS:
+		if not second.has(field):
+			continue
+		if field == "move":
+			result[field] = (first.get(field, Vector2.ZERO) as Vector2).lerp(
+				second[field] as Vector2, weight
+			)
+		elif field == "vertical_velocity":
+			result[field] = lerpf(float(first.get(field, 0)), float(second[field]), weight)
+		elif weight >= 0.5 or not first.has(field):
+			result[field] = second[field]
+	return result
 
 
 func _ready() -> void:
@@ -78,7 +123,7 @@ func receive(entity: Dictionary) -> void:
 		position = point
 		rotation.y = authoritative_yaw
 		_last_position = point
-	samples.append({"time": now, "position": point})
+	samples.append({"time": now, "position": point, "legs": _leg_state(operator_state)})
 	while samples.size() > 8:
 		samples.pop_front()
 
@@ -92,12 +137,14 @@ func interpolate(now_ms: int, delay_ms: int = 250) -> void:
 	var first: Dictionary = samples[0]
 	if samples.size() == 1 or target <= int(first.time):
 		position = first.position
+		_apply_leg_state(first.get("legs", {}))
 		return
 	var second: Dictionary = samples[1]
 	var weight := clampf(
 		float(target - int(first.time)) / maxf(1, float(second.time - first.time)), 0, 1
 	)
 	position = first.position.lerp(second.position, weight)
+	_apply_leg_state(_blend_leg_state(first.get("legs", {}), second.get("legs", {}), weight))
 
 
 func _process(delta: float) -> void:
@@ -142,9 +189,15 @@ func _process(delta: float) -> void:
 	):
 		visual_height -= 0.2 if operator_state.get("slide", false) else 0.22
 	geometry.position.y = lerpf(geometry.position.y, visual_height, minf(1, delta * 12))
+	# Snapshots arrive at 5 Hz behind a 250 ms interpolation delay, so raw frame
+	# displacement flaps the gait thresholds and playback rate. Smooth and clamp
+	# exactly like the browser client so both agree on the presented speed.
+	var measured := displacement.length() / maxf(delta, 0.001)
+	animation_speed += (minf(12.0, measured) - animation_speed) * (1.0 - exp(-delta * 12.0))
 	geometry.animate(
-		displacement.length() / maxf(delta, 0.001),
+		animation_speed,
 		position.y > ground_height + 0.01,
-		operator_state
+		operator_state,
+		position.y - ground_height
 	)
 	_last_position = position

@@ -10,6 +10,7 @@ static func initial(config: Dictionary = {}) -> Dictionary:
 		"remaining": 0.0,
 		"dodge_cooldown": 0.0,
 		"slide_cooldown": 0.0,
+		"stance_recovery": 0.0,
 		"crouch_held": false,
 		"exhausted": false
 	}
@@ -23,6 +24,17 @@ static func packed(value: Vector2) -> Dictionary:
 	return {"x": value.x, "z": value.y}
 
 
+## Go locomotion/tactical.go defaults these when a zone authored no value.
+static func _prone_scale(config: Dictionary) -> float:
+	var value := float(config.get("prone", 0))
+	return value if value > 0.0 else 0.22
+
+
+static func _prone_recovery(config: Dictionary) -> float:
+	var value := float(config.get("prone_recovery", 0))
+	return value if value > 0.0 else 0.45
+
+
 static func presentation(state: Dictionary) -> Dictionary:
 	var mode: String = state.get("mode", "idle")
 	return {
@@ -30,6 +42,7 @@ static func presentation(state: Dictionary) -> Dictionary:
 		"ledge": state.get("ledge", {}),
 		"traversal": state.get("traversal", {}),
 		"crouch": mode in ["crouch", "slide"],
+		"prone": mode == "prone",
 		"sprint": mode in ["sprint", "tactical"],
 		"slide": mode == "slide",
 		"dodge": mode == "dodge"
@@ -58,11 +71,13 @@ static func advance(
 		result.fire_recovery = maxf(result.fire_recovery, float(config.get("sprint_to_fire", 0)))
 	result.dodge_cooldown = maxf(0, float(result.dodge_cooldown) - dt)
 	result.slide_cooldown = maxf(0, float(result.slide_cooldown) - dt)
+	result.stance_recovery = maxf(0, float(result.get("stance_recovery", 0)) - dt)
 	if not lease:
 		result.velocity = packed(Vector2.ZERO)
 		result.remaining = 0.0
 		result.mode = "idle"
 		result.crouch_held = false
+		result.stance_recovery = 0.0
 		result.stamina = minf(config.stamina, result.stamina + config.recovery * dt)
 		return result
 	move = move.limit_length()
@@ -110,36 +125,51 @@ static func advance(
 			result.slide_cooldown = config.slide_cooldown
 			result.stamina -= config.slide_cost
 		else:
-			result.mode = intent.stance
-			var scale: float = config.get(intent.stance, 1.0)
+			var stance: String = intent.stance
 			if request.is_empty():
-				result.mode = "run"
+				stance = "run"
 				if move.length() > config.run:
 					if grounded and not result.exhausted and result.stamina > 0:
-						result.mode = "sprint"
-					else:
-						scale = config.run / move.length()
-			if (
-				intent.stance in ["sprint", "tactical"]
-				and (
-					result.exhausted
-					or result.stamina <= 0
-					or not grounded
-					or aiming
-					or intent.get("fire", false)
-					or result.fire_recovery > 0
-					or move.length() <= 0.1
-				)
+						stance = "sprint"
+			# Standing up out of prone briefly denies sprinting, and prone can
+			# never be entered mid-air unless it was already held.
+			if result.mode == "prone" and stance != "prone" and grounded:
+				result.stance_recovery = _prone_recovery(config)
+			if stance in ["sprint", "tactical"] and float(result.stance_recovery) > 0.000000001:
+				stance = "run"
+			if stance == "prone" and not grounded and result.mode != "prone":
+				stance = "run"
+			result.mode = stance
+			# Scale comes from the stance that survived the gating above, exactly
+			# like the Go switch, so a denied sprint falls back to run speed.
+			var scale: float = (
+				_prone_scale(config) if stance == "prone" else float(config.get(stance, 1.0))
+			)
+			if request.is_empty():
+				scale = 1.0
+				var n := move.length()
+				if n > config.run and not (grounded and not result.exhausted and result.stamina > 0):
+					scale = config.run / n
+			if stance in ["sprint", "tactical"] and (
+				result.exhausted
+				or result.stamina <= 0
+				or not grounded
+				or aiming
+				or intent.get("fire", false)
+				or result.fire_recovery > 0
+				or move.length() <= 0.1
 			):
 				scale = config.run
 				result.mode = "run"
 			if aiming:
 				scale = minf(scale, config.aim)
-				if not crouch:
+				if not crouch and result.mode != "prone":
 					result.mode = "aim"
 			var target := move * speed * scale
 			if move.length() < 0.001:
 				result.mode = "crouch" if crouch else "idle"
+				if stance == "prone":
+					result.mode = "prone"
 			var amount: float = config.braking if target == Vector2.ZERO else config.acceleration
 			if not grounded:
 				amount *= config.air_control

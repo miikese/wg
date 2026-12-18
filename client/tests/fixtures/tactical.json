@@ -3516,6 +3516,299 @@
           }
         }
       ]
+    },
+    {
+      "changes": {
+        "0": {
+          "move": {
+            "x": 0,
+            "z": -1
+          },
+          "request": {
+            "stance": "run"
+          }
+        },
+        "100": {
+          "request": {
+            "stance": "prone",
+            "aim": true
+          }
+        },
+        "108": {
+          "request": {
+            "stance": "run"
+          }
+        },
+        "112": {
+          "grounded": false,
+          "request": {
+            "stance": "prone"
+          }
+        },
+        "120": {
+          "grounded": true,
+          "request": {
+            "stance": "prone"
+          }
+        },
+        "20": {
+          "request": {
+            "stance": "prone"
+          }
+        },
+        "40": {
+          "move": {
+            "x": 0,
+            "z": 0
+          }
+        },
+        "50": {
+          "move": {
+            "x": 0,
+            "z": -1
+          }
+        },
+        "70": {
+          "request": {
+            "stance": "sprint"
+          }
+        }
+      },
+      "name": "prone-entry-recovery-and-air-denial",
+      "samples": [
+        {
+          "position": {
+            "x": 0,
+            "z": -0.08000000000000002
+          },
+          "state": {
+            "crouch_held": false,
+            "dodge_cooldown": 0,
+            "exhausted": false,
+            "mode": "run",
+            "remaining": 0,
+            "slide_cooldown": 0,
+            "stamina": 100,
+            "stance_recovery": 0,
+            "velocity": {
+              "x": 0,
+              "z": -1.6
+            }
+          },
+          "tick": 0
+        },
+        {
+          "position": {
+            "x": 0,
+            "z": -1.2000000000000002
+          },
+          "state": {
+            "crouch_held": false,
+            "dodge_cooldown": 0,
+            "exhausted": false,
+            "mode": "run",
+            "remaining": 0,
+            "slide_cooldown": 0,
+            "stamina": 100,
+            "stance_recovery": 0,
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            }
+          },
+          "tick": 5
+        },
+        {
+          "position": {
+            "x": 0,
+            "z": -4.720000000000002
+          },
+          "state": {
+            "crouch_held": false,
+            "dodge_cooldown": 0,
+            "exhausted": false,
+            "mode": "prone",
+            "remaining": 0,
+            "slide_cooldown": 0,
+            "stamina": 100,
+            "stance_recovery": 0,
+            "velocity": {
+              "x": 0,
+              "z": -3.2000000000000006
+            }
+          },
+          "tick": 20
+        },
+        {
+          "position": {
+            "x": 0,
+            "z": -5.064000000000002
+          },
+          "state": {
+            "crouch_held": false,
+            "dodge_cooldown": 0,
+            "exhausted": false,
+            "mode": "prone",
+            "remaining": 0,
+            "slide_cooldown": 0,
+            "stamina": 100,
+            "stance_recovery": 0,
+            "velocity": {
+              "x": 0,
+              "z": -1.32
+            }
+          },
+          "tick": 25
+        },
+        {
+          "position": {
+            "x": 0,
+            "z": -5.9879999999999995
+          },
+          "state": {
+            "crouch_held": false,
+            "dodge_cooldown": 0,
+            "exhausted": false,
+            "mode": "prone",
+            "remaining": 0,
+            "slide_cooldown": 0,
+            "stamina": 100,
+            "stance_recovery": 0,
+            "velocity": {
+              "x": 0,
+              "z": 0
+            }
+          },
+          "tick": 40
+        },
+        {
+          "position": {
+            "x": 0,
+            "z": -6.383999999999999
+          },
+          "state": {
+            "crouch_held": false,
+            "dodge_cooldown": 0,
+            "exhausted": false,
+            "mode": "prone",
+            "remaining": 0,
+            "slide_cooldown": 0,
+            "stamina": 100,
+            "stance_recovery": 0,
+            "velocity": {
+              "x": 0,
+              "z": -1.32
+            }
+          },
+          "tick": 55
+        },
+        {
+          "position": {
+            "x": 0,
+            "z": -8.639999999999997
+          },
+          "state": {
+            "crouch_held": false,
+            "dodge_cooldown": 0,
+            "exhausted": false,
+            "mode": "run",
+            "remaining": 0,
+            "slide_cooldown": 0,
+            "stamina": 100,
+            "stance_recovery": 0.20000000000000007,
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            }
+          },
+          "tick": 75
+        },
+        {
+          "position": {
+            "x": 0,
+            "z": -11.460000000000003
+          },
+          "state": {
+            "crouch_held": false,
+            "dodge_cooldown": 0,
+            "exhausted": false,
+            "mode": "sprint",
+            "remaining": 0,
+            "slide_cooldown": 0,
+            "stamina": 95.09999999999998,
+            "stance_recovery": 0,
+            "velocity": {
+              "x": 0,
+              "z": -6
+            }
+          },
+          "tick": 85
+        },
+        {
+          "position": {
+            "x": 0,
+            "z": -16.28400000000001
+          },
+          "state": {
+            "crouch_held": false,
+            "dodge_cooldown": 0,
+            "exhausted": false,
+            "mode": "prone",
+            "remaining": 0,
+            "slide_cooldown": 0,
+            "stamina": 91.29999999999994,
+            "stance_recovery": 0,
+            "velocity": {
+              "x": 0,
+              "z": -1.32
+            }
+          },
+          "tick": 105
+        },
+        {
+          "position": {
+            "x": 0,
+            "z": -17.748
+          },
+          "state": {
+            "crouch_held": false,
+            "dodge_cooldown": 0,
+            "exhausted": false,
+            "mode": "run",
+            "remaining": 0,
+            "slide_cooldown": 0,
+            "stamina": 99.29999999999994,
+            "stance_recovery": 0.20000000000000007,
+            "velocity": {
+              "x": 0,
+              "z": -4.800000000000001
+            }
+          },
+          "tick": 113
+        },
+        {
+          "position": {
+            "x": 0,
+            "z": -20.02199999999998
+          },
+          "state": {
+            "crouch_held": false,
+            "dodge_cooldown": 0,
+            "exhausted": false,
+            "mode": "prone",
+            "remaining": 0,
+            "slide_cooldown": 0,
+            "stamina": 100,
+            "stance_recovery": 0,
+            "velocity": {
+              "x": 0,
+              "z": -1.32
+            }
+          },
+          "tick": 130
+        }
+      ],
+      "ticks": 140
     }
   ]
 }

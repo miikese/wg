@@ -613,3 +613,29 @@ Source art and hardware performance remain explicit production gates.
   yaw-elongated head/body/limb hitbox with a 0.36 m eye height. Horizontal
   collision height stays shared with crouch; height-aware collision remains an
   open extension documented in tactical-movement.md.
+
+- 2026-12-18: Derive animation rate constants from the shipped clips instead of
+  guessing. Forward kinematics over `ranger.glb` shows the run family sweeping
+  planted feet at ~3.16 m/s while `animation_speeds` claimed 2.47, so every run
+  played ~28% too fast and the feet scrambled; `run/jog/sprint/tactical` are now
+  3.16 and a browser unit test measures each clip's planted-foot speed against
+  `content/client_hub.json`, failing if they drift more than 12% (run family) or
+  25% (walk family). Verified by reverting the values: the test fails at 21.7%.
+
+- 2026-12-18: Present remote actors on one time base. Position has always been
+  rendered 250 ms in the past while yaw, move direction and stance came from the
+  newest packet, which is what made the body turn and change stance a quarter
+  second before it moved ("delayed legs"). `actor.gd` now samples the leg-driving
+  fields (`mode/ledge/traversal/crouch/sprint/slide/dodge/move/vertical_velocity`)
+  with the position and blends them across the same bracketing samples; aim, fire
+  and yaw stay immediate so shots do not lag. Remote speed is also smoothed and
+  clamped exactly like `characters.js` so both clients agree, and the Godot rig
+  gained a 12 cm airborne entry clearance plus gait hysteresis so a 1 cm stair
+  wobble can no longer restart the 0.2 s land pose and freeze the legs in it.
+
+- 2026-12-18: Rate and play the clip that is actually on screen. `outrider.glb`
+  ships no `jog`, `tactical` or `fall`, and the rig used to keep the previous clip
+  while re-rating it with the missing clip's nominal speed; `_resolve_gait()`
+  now falls back through `GAIT_FALLBACK` (jog->run, tactical->sprint,
+  fall->jump, ...) so playback, `speed_scale` and the reported `animation` all
+  agree, and death picks the first pose the model ships (death/fall/land/idle).

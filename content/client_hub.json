@@ -406,8 +406,8 @@
   },
   "animation_speeds": {
     "walk": 1.03,
-    "run": 2.47,
-    "sprint": 2.47,
+    "run": 3.16,
+    "sprint": 3.16,
     "crouch": 1.04,
     "forward_left": 1.03,
     "forward_right": 1.03,
@@ -416,8 +416,8 @@
     "backward_right": 1.03,
     "strafe_left": 1.03,
     "strafe_right": 1.03,
-    "tactical": 2.47,
-    "jog": 2.47
+    "tactical": 3.16,
+    "jog": 3.16
   },
   "operator_profile": {
     "id": "ranger",

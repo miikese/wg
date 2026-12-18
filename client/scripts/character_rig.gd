@@ -4,6 +4,28 @@ const WeaponPose = preload("res://scripts/weapon_pose.gd")
 const UpperBody = preload("res://scripts/operator_upper_body.gd")
 const FootIK = preload("res://scripts/foot_ik.gd")
 const SLOTS := ["head", "top", "bottom", "shoes", "accessory", "full_skin"]
+## A clip the shipped model does not carry falls back to the closest one it
+## does, so playback and rate stay on the clip that is actually on screen.
+const GAIT_FALLBACK := {
+	"jog": "run",
+	"tactical": "sprint",
+	"fall": "jump",
+	"crouch_idle": "crouch",
+	"backward": "walk",
+	"strafe_left": "walk",
+	"strafe_right": "walk",
+	"forward_left": "walk",
+	"forward_right": "walk",
+	"backward_left": "backward",
+	"backward_right": "backward"
+}
+const GAIT_ORDER := {"idle": 0, "walk": 1, "jog": 2, "run": 3}
+## A speed sitting on a gait boundary must not re-cross it every frame: each
+## crossing costs a 0.18 s crossfade and an instant playback-rate change.
+const GAIT_HYSTERESIS := 0.14
+## The capsule rides a centimetre or two above the server ground on stairs and
+## ramps; only a real gap commits the rig to the air.
+const AIR_ENTRY_CLEARANCE := 0.12
 var config: Dictionary = JSON.parse_string(
 	FileAccess.get_file_as_string("res://data/client_rig.json")
 )
@@ -28,6 +50,7 @@ var animation := ""
 var locomotion := ""
 var was_airborne := false
 var landing_remaining := 0.0
+var speed_gait := "idle"
 var operator_skeleton: Skeleton3D
 var upper_body
 var foot_ik
@@ -176,12 +199,17 @@ func _process(delta: float) -> void:
 	landing_remaining = maxf(0, landing_remaining - delta)
 
 
-func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
+func animate(speed: float, airborne: bool, state: Dictionary = {}, clearance: float = -1.0) -> void:
 	if not is_instance_valid(animator):
 		return
+	# Stairs and ramps wobble the capsule by a centimetre; a 1 cm gap must not
+	# restart the land pose every frame or the legs stay stuck in it.
+	var in_air := airborne
+	if clearance >= 0.0:
+		in_air = airborne and (was_airborne or clearance > AIR_ENTRY_CLEARANCE)
 	if is_instance_valid(foot_ik):
 		foot_ik.enabled_pose = (
-			not airborne
+			not in_air
 			and not state.get("dead", false)
 			and (
 				state.get("mode", "")
@@ -191,33 +219,42 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 		foot_ik.ground = float(state.get("ground", global_position.y))
 	if state.get("dead", false):
 		if locomotion != "death":
-			animator.play("fall")
-			animator.seek(0.2, true)
-			animator.pause()
+			# Not every shipped model carries a death or fall clip.
+			var death_clip := ""
+			for candidate in ["death", "fall", "land", "idle"]:
+				if animator.has_animation(candidate):
+					death_clip = candidate
+					break
+			if not death_clip.is_empty():
+				animator.play(death_clip)
+				animator.seek(
+					minf(0.2, animator.get_animation(death_clip).length), true
+				)
+				animator.pause()
 			locomotion = "death"
 		if is_instance_valid(upper_body):
 			upper_body.select("")
 		animation = "death"
 		return
 	var traversal_active: bool = state.get("mode", "") in ["vault", "mantle"]
-	if was_airborne and not airborne and not traversal_active:
+	if was_airborne and not in_air and not traversal_active:
 		landing_remaining = 0.2
-	was_airborne = airborne
+	was_airborne = in_air
 	var gait := (
 		"jump"
-		if airborne
-		else "run" if speed > 4 else "jog" if speed > 2.6 else "walk" if speed > 0.2 else "idle"
+		if in_air
+		else _speed_gait(speed)
 	)
-	if airborne and float(state.get("vertical_velocity", 0)) < 0 and animator.has_animation("fall"):
+	if in_air and float(state.get("vertical_velocity", 0)) < 0 and animator.has_animation("fall"):
 		gait = "fall"
-	elif not airborne and landing_remaining > 0 and animator.has_animation("land"):
+	elif not in_air and landing_remaining > 0 and animator.has_animation("land"):
 		gait = "land"
-	if not airborne and state.get("mode", "") == "walk" and speed > 0.2:
+	if not in_air and state.get("mode", "") == "walk" and speed > 0.2:
 		gait = "walk"
-	if not airborne and state.get("crouch", false):
+	if not in_air and state.get("crouch", false):
 		gait = "crouch" if speed > 0.2 else "crouch_idle"
 	var action := ""
-	if not airborne:
+	if not in_air:
 		action = (
 			"reload"
 			if state.get("reload", false)
@@ -228,7 +265,7 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 	var movement: Vector2 = state.get("move", Vector2.ZERO)
 	if (
 		speed > 0.2
-		and not airborne
+		and not in_air
 		and not state.get("crouch", false)
 		and (state.get("aim", false) or state.get("fire", false))
 	):
@@ -239,13 +276,13 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 			gait = "strafe_" + side
 		elif movement.y < -0.2 and not side.is_empty():
 			gait = "forward_" + side
-	if not airborne and state.get("slide", false):
+	if not in_air and state.get("slide", false):
 		gait = "slide"
 		action = ""
-	elif not airborne and state.get("dodge", false):
+	elif not in_air and state.get("dodge", false):
 		gait = "dodge"
 		action = ""
-	if not airborne and landing_remaining > 0 and not traversal_active:
+	if not in_air and landing_remaining > 0 and not traversal_active:
 		gait = "land"
 		action = ""
 	var traversal_mode: String = state.get("mode", "")
@@ -256,34 +293,38 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 			else "mantle" if traversal_mode == "climb" else traversal_mode
 		)
 		action = ""
-	if locomotion != gait and animator.has_animation(gait):
-		animator.play(gait, 0.18)
-		locomotion = gait
+	# Playback and rate must follow the clip that is actually on screen: a model
+	# that does not ship the requested clip keeps the closest one it does ship
+	# instead of re-rating whatever was playing before.
+	var active := _resolve_gait(gait)
+	if locomotion != active and animator.has_animation(active):
+		animator.play(active, 0.18)
+		locomotion = active
 	animator.speed_scale = (
 		clampf(
-			speed / float(gait_speeds[gait]),
+			speed / float(gait_speeds[active]),
 			0.35,
 			float(operator_profile.get("max_animation_rate", 1.8))
 		)
-		if gait_speeds.has(gait) and float(gait_speeds[gait]) > 0
+		if gait_speeds.has(active) and float(gait_speeds[active]) > 0
 		else 1.0
 	)
-	if gait in ["vault", "mantle"] and animator.has_animation(gait):
-		var duration := 0.9 if gait == "vault" else 0.7
+	if active in ["vault", "mantle"] and animator.has_animation(active):
+		var duration := 0.9 if active == "vault" else 0.7
 		var progress := float(state.get("traversal", {}).get("elapsed", 0)) / duration
 		animator.pause()
 		animator.seek(
 			clampf(
-				progress * animator.get_animation(gait).length,
+				progress * animator.get_animation(active).length,
 				0,
-				animator.get_animation(gait).length - 0.001
+				animator.get_animation(active).length - 0.001
 			),
 			true
 		)
 	if is_instance_valid(upper_body):
 		upper_body.state = state
 		upper_body.weapon_class = state.get("weapon_class", "")
-		upper_body.carrying = gait in ["slide", "dodge"] and operator_profile.has("carry_prefixes")
+		upper_body.carrying = active in ["slide", "dodge"] and operator_profile.has("carry_prefixes")
 		upper_body.select("idle" if upper_body.carrying else action)
 	if traversal_mode == "hang":
 		animator.pause()
@@ -302,8 +343,42 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}) -> void:
 	animation = (
 		traversal_mode
 		if traversal_mode in ["hang", "climb"]
-		else action if not action.is_empty() else gait
+		else action if not action.is_empty() else active
 	)
+
+
+## Speed band with hysteresis so a capsule hovering on a threshold cannot
+## re-cross it every frame and pay a crossfade plus a rate pop each time.
+func _speed_gait(speed: float) -> String:
+	var next := "run" if speed > 4.0 else "jog" if speed > 2.6 else "walk" if speed > 0.2 else "idle"
+	if next == speed_gait:
+		return next
+	var floor_speed := {
+		"run": 4.0 * (1.0 - GAIT_HYSTERESIS),
+		"jog": 2.6 * (1.0 - GAIT_HYSTERESIS),
+		"walk": 0.2 * (1.0 - GAIT_HYSTERESIS)
+	}
+	if (
+		int(GAIT_ORDER.get(next, 0)) < int(GAIT_ORDER.get(speed_gait, 0))
+		and floor_speed.has(speed_gait)
+		and speed > float(floor_speed[speed_gait])
+	):
+		return speed_gait
+	speed_gait = next
+	return next
+
+
+## The shipped model may not carry every gait; fall back to the closest clip it
+## does carry so the rate scale matches what is on screen.
+func _resolve_gait(gait: String) -> String:
+	var candidate := gait
+	for _attempt in 4:
+		if animator.has_animation(candidate):
+			return candidate
+		candidate = String(GAIT_FALLBACK.get(candidate, ""))
+		if candidate.is_empty():
+			break
+	return "idle" if animator.has_animation("idle") else gait
 
 
 func _paint_operator(outfit: Dictionary) -> void:
