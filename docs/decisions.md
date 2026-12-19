@@ -639,3 +639,25 @@ Source art and hardware performance remain explicit production gates.
   now falls back through `GAIT_FALLBACK` (jog->run, tactical->sprint,
   fall->jump, ...) so playback, `speed_scale` and the reported `animation` all
   agree, and death picks the first pose the model ships (death/fall/land/idle).
+
+- 2026-12-19: Solve the leg chain at runtime instead of editing the GLB. All
+  122 nodes of `ranger.glb` carry local animation tracks, so re-parenting
+  `foot.*` under `shin.*` would mean recomputing every inverse bind matrix and
+  re-exporting a licensed asset. `_solve_arm()`/`solveTargets()` therefore
+  detect that `lower` is not an ancestor of `hand` and translate the nearest
+  ancestor (the ankle) instead, which keeps foot, toe and IK helper rigid while
+  the arm chain keeps its original path. Regression tests in
+  `client/tests/leg_ik_test.gd` and `play/tests/foot-ik.test.mjs` assert the
+  ankle and toe travel with the foot and that the knee-to-ankle reach is
+  unchanged; both fail with only the hierarchy branch disabled.
+
+- 2026-12-19: Snapshot the solver-touched bones around `mixer.update()`.
+  three.js only re-applies an animation track when the interpolated value has
+  changed (`PropertyMixer.apply` writes the scene graph only on a difference),
+  so a held clip such as `idle` never restores a bone that foot IK or weapon
+  pose moved. The next solve then read the previous solve's answer as the
+  authored pose and the knee-to-ankle reach collapsed from 0.434 to 0.390 after
+  one frame. `weapon-pose.js` now exposes `restoreAuthoredPose()` (called before
+  the mixer) and `captureAuthoredPose()` (called right after it), so every solve
+  starts from the pose the clip asked for. Godot needs no equivalent because its
+  `AnimationPlayer` writes tracks unconditionally each frame.

@@ -423,3 +423,11 @@ report and open production/device gates are in docs/upgrade-report.md.
   `prone`/`stance_recovery` into both client predictors with a new shared
   `prone-entry-recovery-and-air-denial` acceptance vector. 23 native checks,
   gdtoolkit lint, 199 browser units and `go test ./internal/locomotion/` pass.
+
+- 2026-12-19 phase 1 leg IK: made the two-bone solve hierarchy aware in both
+  clients so foot, toe and ankle travel as one unit while the shin still meets
+  the ankle, and pinned the browser solvers to the authored pose around
+  `mixer.update()` (three.js skips a track whose value did not change, which had
+  collapsed the knee-to-ankle reach from 0.434 to 0.390). New
+  `client/tests/leg_ik_test.gd` plus a browser ankle/toe/reach assertion, both
+  revert-checked. `check.py`, gdtoolkit lint and 200 browser units pass.
