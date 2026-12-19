@@ -10,6 +10,18 @@ const RANK={common:0,uncommon:0,rare:1,epic:2,legendary:3,mythic:4};
 const RIM={rare:'#38a5ff',epic:'#c354ff',legendary:'#ffc83d',mythic:'#ff334e'};
 const PALETTE=['#ff654a','#248feb','#ffc438','#9359ec','#16ba98','#ef438c'];
 const SLOTS=['head','top','bottom','shoes','accessory','full_skin'];
+// A speed sitting on a gait boundary must not re-cross it every frame: each
+// crossing costs a 0.18 s crossfade and an instant playback-rate change.
+const GAIT_HYSTERESIS=.14,GAIT_ORDER={idle:0,walk:1,jog:2,run:3},GAIT_FLOOR={run:4*(1-GAIT_HYSTERESIS),jog:2.6*(1-GAIT_HYSTERESIS),walk:.2*(1-GAIT_HYSTERESIS)};
+// The capsule rides a centimetre or two above the server ground on stairs and
+// ramps; only a real gap commits the rig to the air.
+const AIR_ENTRY_CLEARANCE=.12;
+// A shipped model may not carry every gait; play the closest one it does so
+// playback and rate match the clip that is actually on screen.
+const GAIT_FALLBACK={jog:'run',tactical:'sprint',fall:'jump',crouch_idle:'crouch',backward:'walk',strafe_left:'walk',strafe_right:'walk',forward_left:'walk',forward_right:'walk',backward_left:'backward',backward_right:'backward'};
+// Godot resolves only gait clips through the fallback chain; action overlays
+// (reload, fire, aim) keep the locomotion clip underneath them.
+const GAIT_CLIPS=new Set([...Object.keys(GAIT_ORDER),...Object.keys(GAIT_FALLBACK),'jump','land','crouch','sprint','slide','dodge']);
 export function hashKey(key='') {let n=2166136261;for(const c of key)n=Math.imul(n^c.charCodeAt(0),16777619);return n>>>0;}
 export function styleFor(assetKey,slot,metadata=[]) {
   const item=metadata.find(i=>i.asset_key===assetKey)||ITEM_STYLES.find(i=>i.asset_key===assetKey);
@@ -71,7 +83,7 @@ export class CharacterLibrary {
 export class CharacterRig {
   constructor(library,appearance,metadata,seed) {
     this.library=library;this.appearance={...appearance};this.styles=outfitStyles(appearance,metadata);this.root=new THREE.Group();this.root.name='character';this.body=new THREE.Group();this.root.add(this.body);
-    this.parts={};this.mounts={};this.seed=hashKey(seed);this.speed=0;this.stride=0;this.hopAge=1;this.moving=false;this.waveUntil=0;this.disposed=false;this.ownedMaterials=new Set();this.actions=[];this.loaded=[];this.rarity=Object.values(this.styles).reduce((best,s)=>(RANK[s.rarity]||0)>(RANK[best]||0)?s.rarity:best,'common');
+    this.parts={};this.mounts={};this.seed=hashKey(seed);this.speed=0;this.gaitBand='idle';this.stride=0;this.hopAge=1;this.moving=false;this.waveUntil=0;this.disposed=false;this.ownedMaterials=new Set();this.actions=[];this.loaded=[];this.rarity=Object.values(this.styles).reduce((best,s)=>(RANK[s.rarity]||0)>(RANK[best]||0)?s.rarity:best,'common');
     this.build();this.root.userData.triangles=triangleCount(this.root);this.root.userData.mascot=this.mascot||'human';this.root.userData.rarity=this.rarity;
     for(const slot of SLOTS)if(appearance[slot])this.attachAsset(slot,appearance[slot]);
     if(!appearance.full_skin&&library.operator)this.attachAsset('full_skin',library.operator);
@@ -161,11 +173,35 @@ export class CharacterRig {
     });
   }
   wave(now=performance.now()) {this.waveUntil=now+1800;}
+  // Speed band with hysteresis so a capsule hovering on a threshold cannot
+  // re-cross it every frame and pay a crossfade plus a rate pop each time.
+  speedGait(speed) {
+    const next=speed>4?'run':speed>2.6?'jog':speed>.2?'walk':'idle';
+    if(next===this.gaitBand)return next;
+    const floor=GAIT_FLOOR[this.gaitBand];
+    if(GAIT_ORDER[next]<(GAIT_ORDER[this.gaitBand]??0)&&floor!==undefined&&speed>floor)return this.gaitBand;
+    this.gaitBand=next;return next;
+  }
+  // A shipped model may not carry every gait; play the closest one it does so
+  // playback and the rate scale both follow the clip that is on screen.
+  resolveGait(gait,actions) {
+    let candidate=gait;
+    for(let attempt=0;attempt<4;attempt++){
+      if(actions[candidate])return candidate;
+      candidate=GAIT_FALLBACK[candidate]||'';
+      if(!candidate)break;
+    }
+    return actions.idle?'idle':gait;
+  }
   update(dt,speed,yaw,now,pose=null,flight=null) {
     this.root.rotation.z=THREE.MathUtils.lerp(this.root.rotation.z,this.operatorState?.dead?-Math.PI/2:0,1-Math.exp(-dt*9));
     dt=Math.min(.1,Math.max(0,dt));this.speed+= (Math.min(12,speed)-this.speed)*(1-Math.exp(-dt*12));
     const hanging=this.operatorState?.ledge?.id;const traversal=['vault','mantle','climb'].includes(pose?.kind)?pose.kind:'';
-    const jumping=!traversal&&((flight?.height||0)>(flight?.ground||0)||(flight?.velocity||0)>0);
+    // Stairs and ramps wobble the capsule by a centimetre; a centimetre gap must
+    // not commit the rig to the air or the land pose restarts every frame and
+    // the legs stay stuck in it.
+    const clearance=(flight?.height||0)-(flight?.ground||0),airborne=(flight?.height||0)>(flight?.ground||0)||(flight?.velocity||0)>0;
+    const jumping=!traversal&&airborne&&(clearance<0||this.wasAirborne||clearance>AIR_ENTRY_CLEARANCE);
     if(this.wasAirborne&&!jumping&&!traversal)this.landUntil=now+200;this.wasAirborne=jumping;const landing=!traversal&&this.actions.some(entry=>entry.actions.land)&&now<(this.landUntil||0);
     const sitting=!jumping&&pose?.kind==='sit';if(sitting)this.speed=0;
     const moving=this.speed>.3;if(moving!==this.moving){this.hopAge=0;this.moving=moving;}this.hopAge+=dt;
@@ -184,13 +220,13 @@ export class CharacterRig {
     if(this.tail)this.tail.rotation.z=Math.sin(now*.005)*.18;
     if(this.rim&&this.rarity==='mythic')this.rim.scale.set(1.6+Math.sin(now*.005)*.08,2.75,1.45);
     if(this.particles){for(let i=0;i<12;i++){const t=now*.001+i*Math.PI/6;this.matrix.makeScale(.07,.07,.07);this.matrix.setPosition(Math.cos(t)*.75,1.1+Math.sin(t*1.7)*1.05,Math.sin(t)*.75);this.particles.setMatrixAt(i,this.matrix);}this.particles.instanceMatrix.needsUpdate=true;}
-    const basicGait=sitting?'sit':jumping?((flight?.velocity||0)<0?'fall':'jump'):landing?'land':this.speed>4?'run':this.speed>2.6?'jog':moving?'walk':'idle';let gait=moving&&this.operatorState?.mode==='walk'?'walk':basicGait;
+    const basicGait=sitting?'sit':jumping?((flight?.velocity||0)<0?'fall':'jump'):landing?'land':moving?this.speedGait(this.speed):'idle';let gait=moving&&this.operatorState?.mode==='walk'?'walk':basicGait;
     const move=this.operatorState?.move;if(moving&&!sitting&&!jumping&&move&&(this.operatorState.aim||this.operatorState.fire)){const side=move.x<-.2?'left':move.x>.2?'right':'';gait=move.z>.2?(side?'backward_'+side:'backward'):Math.abs(move.z)<.2&&side?'strafe_'+side:move.z<-.2&&side?'forward_'+side:basicGait;}
     for(const entry of this.actions){restoreAuthoredPose(entry.object,this.library.profile,this.library.footIK?.legs);let name=sitting?(entry.actions.sit?'sit':'idle'):wave&&entry.actions.wave?'wave':jumping&&!entry.actions.jump?'idle':gait;
       if(!sitting&&!jumping&&this.operatorState){const state=this.operatorState;name=state.slide?'slide':state.dodge?'dodge':state.reload?'reload':state.fire?'fire':state.aim?'aim':state.crouch?(moving?'crouch':'crouch_idle'):moving&&state.mode==='tactical'?'tactical':moving&&state.sprint?'sprint':wave&&entry.actions.wave?'wave':gait;}
       if(traversal)name=traversal==='climb'?'mantle':traversal;else if(hanging)name='fall';else if(landing)name='land';
       if(this.operatorState?.dead)name=entry.actions.death?'death':entry.actions.fall?'fall':'idle';
-      if(!entry.actions[name])name=basicGait;
+      if(!entry.actions[name])name=this.resolveGait(GAIT_CLIPS.has(name)?name:basicGait,entry.actions);
       if(entry.fullBody){const fallback=sitting&&!entry.actions.sit||wave&&!entry.actions.wave&&!entry.arm||entry.object.userData.shadersReady===false;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm&&!wave)entry.arm.rotation.z=entry.armBindZ;}
       if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.18);entry.actions[name]?.reset().fadeIn(.18).play();entry.current=name;}const layered=entry.fullBody&&this.operatorState&&!sitting&&!jumping&&['aim','fire','reload','wave'].includes(name);
       const lower=layered?(this.operatorState.crouch?(moving?'crouch':'crouch_idle'):gait):'';

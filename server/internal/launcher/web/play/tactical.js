@@ -55,3 +55,21 @@ export function movementRequest(actions,dodge){
  return {stance,aim:actions.held('aim'),fire:actions.held('fire'),grab:actions.held('grab'),...(dodge?{dodge}:{})};
 }
 export const presentation=s=>({ledge:s?.ledge||{},traversal:s?.traversal||{},mode:s?.mode||'idle',crouch:['crouch','slide'].includes(s?.mode),prone:s?.mode==='prone',sprint:['sprint','tactical'].includes(s?.mode),slide:s?.mode==='slide',dodge:s?.mode==='dodge'});
+// The fields that drive the legs. They ride the same interpolation delay as
+// position, or a remote body turns, strafes and changes stance a tenth of a
+// second before it moves and the feet visibly trail. crouch/sprint/slide/dodge
+// are pure functions of mode, move is derived from velocity plus the delayed
+// yaw and vertical velocity comes from the delayed flight, so these four carry
+// everything LEG_FIELDS carries in client/scripts/actor.gd.
+export const LEG_FIELDS=['mode','ledge','traversal','velocity'];
+export const legMovement=m=>m?Object.fromEntries(LEG_FIELDS.filter(k=>m[k]!==undefined).map(k=>[k,m[k]])):null;
+export function blendLegMovement(first,second,t){
+  if(!first)return second||null;if(!second)return first;
+  const result={...first};
+  for(const field of ['mode','ledge','traversal'])if(field in second)result[field]=(t>=.5||!(field in first))?second[field]:first[field];
+  if('velocity' in second){
+    const a=first.velocity||{x:0,z:0},b=second.velocity;
+    result.velocity={x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t};
+  }
+  return result;
+}

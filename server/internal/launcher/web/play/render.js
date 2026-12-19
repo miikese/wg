@@ -124,8 +124,9 @@ export class Renderer {
     const speed=Math.hypot(position.x-entry.last.x,position.z-entry.last.z)/Math.max(.001,dt);
     const seat=entity.pose&&this.furnishings?.targets.find(t=>t.id===entity.pose.target_id);
     const flight=this.model.renderFlight?.(entity)||{height:0,velocity:0};
-    entry.rig.operatorState=entity.id===this.model.selfID?this.operatorState:{...presentation(entity.movement),aim:entity.handling?.aim,fire:(entity.handling?.fire_until||0)>Date.now(),reload:(entity.handling?.reload_until||0)>Date.now()};
-    if(entity.id!==this.model.selfID){const velocity=entity.movement?.velocity||{x:0,z:0},yaw=entity.yaw||0;entry.rig.operatorState.move={x:velocity.x*Math.cos(yaw)-velocity.z*Math.sin(yaw),z:velocity.x*Math.sin(yaw)+velocity.z*Math.cos(yaw)};}
+    const movement=entity.id===this.model.selfID?entity.movement:(this.model.renderMovement?.(entity)??entity.movement);
+    entry.rig.operatorState=entity.id===this.model.selfID?this.operatorState:{...presentation(movement),aim:entity.handling?.aim,fire:(entity.handling?.fire_until||0)>Date.now(),reload:(entity.handling?.reload_until||0)>Date.now()};
+    if(entity.id!==this.model.selfID){const velocity=movement?.velocity||{x:0,z:0},yaw=(this.model.renderYaw?.(entity)??entity.yaw)||0;entry.rig.operatorState.move={x:velocity.x*Math.cos(yaw)-velocity.z*Math.sin(yaw),z:velocity.x*Math.sin(yaw)+velocity.z*Math.cos(yaw)};}
     entry.rig.operatorState={...entry.rig.operatorState,dead:!!entity.health?.dead,ground:entity.flight?.ground||flight.ground||0,pitch:entity.id===this.model.selfID?-this.pitch:(entity.aim?.pitch||0),weaponClass:this.model.content.world.zones[0].training?.weapons.find(w=>w.id===(entity.equipment?.weapon||'ar4'))?.class||'rifle'};
     const aligned=entry.rig.operatorState.aim||entry.rig.operatorState.fire||entry.rig.operatorState.viewAligned;
     const yaw=['hang','climb','vault','mantle'].includes(entity.pose?.kind)?entity.yaw:aligned?(entity.id===this.model.selfID?this.yaw:entity.aim?.yaw??entity.yaw??0):this.model.renderYaw?.(entity)??0;

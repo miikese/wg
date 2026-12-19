@@ -33,6 +33,88 @@ test('speed drives idle/walk/run, short-arc turns, hop, blink and wave',()=>{
   rig.seed=0;rig.update(.1,0,0,4365);assert.equal(rig.eyes[0].scale.y,.08);
   library.dispose();
 });
+// A speed sitting on a gait boundary must not re-cross it every frame: each
+// crossing costs a 0.18 s crossfade and an instant playback-rate change.
+test('gait bands hold through hysteresis instead of flickering on a threshold',()=>{
+  const library=new CharacterLibrary({loadAssets:false}),rig=library.create();
+  for(let i=0;i<20;i++)rig.update(.1,6,0,1000+i*100);
+  assert.equal(rig.root.userData.animation,'run');
+  // 3.5 m/s is inside the raw jog band but still above run's hysteresis floor
+  // of 3.44, so the rig keeps running instead of flip-flopping every frame.
+  for(let i=0;i<20;i++){rig.update(.1,3.5,0,4000+i*100);assert.equal(rig.root.userData.animation,'run');}
+  // Dropping under the floor commits to jog...
+  for(let i=0;i<20;i++)rig.update(.1,3.0,0,7000+i*100);
+  assert.equal(rig.root.userData.animation,'jog');
+  // ...and 2.5 m/s hovers above jog's floor of 2.24 without falling to walk.
+  for(let i=0;i<20;i++){rig.update(.1,2.5,0,10000+i*100);assert.equal(rig.root.userData.animation,'jog');}
+  for(let i=0;i<20;i++)rig.update(.1,2.0,0,13000+i*100);
+  assert.equal(rig.root.userData.animation,'walk');
+  library.dispose();
+});
+
+// A shipped model may not carry every gait. Playback and the rate scale must
+// follow the clip that is actually on screen, not re-rate a clip that never
+// appears. The fixture ships no `jog` and no `tactical`.
+test('a missing gait clip plays and rates the closest clip the model ships',async()=>{
+  const library=new CharacterLibrary({loadAssets:false,gaitSpeeds:{jog:9,run:3.16,sprint:3.16}});
+  const clips=['idle','walk','run','sprint'].map(name=>new THREE.AnimationClip(name,1,[]));
+  const scene=new THREE.Group();scene.add(new THREE.Mesh(new THREE.BoxGeometry(1,2,1),new THREE.MeshBasicMaterial()));
+  library.asset=async()=>({scene,animations:clips});
+  const rig=library.create({full_skin:'fixture/gait'});
+  await new Promise(r=>setTimeout(r,0));
+  assert.ok(rig.actions.length,'fixture clips must bind');
+  assert.equal(rig.actions[0].actions.jog,undefined,'fixture must not ship jog');
+  rig.operatorState={};
+  for(let i=0;i<20;i++)rig.update(.1,3,0,1000+i*100);
+  assert.equal(rig.actions[0].current,'run');
+  assert.equal(rig.root.userData.animation,'run');
+  // The rate uses the resolved clip's nominal (run, not the raw jog entry of 9).
+  const runRate=rig.actions[0].actions.run.getEffectiveTimeScale();
+  assert.ok(Math.abs(runRate-3/3.16)<.01,`run rate ${runRate}`);
+  // tactical falls back to sprint and is rated as sprint, not left unrated.
+  rig.operatorState={mode:'tactical'};
+  for(let i=0;i<20;i++)rig.update(.1,5,0,4000+i*100);
+  assert.equal(rig.actions[0].current,'sprint');
+  assert.equal(rig.root.userData.animation,'sprint');
+  const sprintRate=rig.actions[0].actions.sprint.getEffectiveTimeScale();
+  assert.ok(Math.abs(sprintRate-5/3.16)<.01,`sprint rate ${sprintRate}`);
+  library.dispose();
+});
+
+// The capsule rides a centimetre or two above the server ground on stairs and
+// ramps; only a real gap commits the rig to the air, and landing holds the land
+// pose for its full 200 ms instead of restarting it on every wobble.
+test('a centimetre of ground wobble cannot commit the rig to the air',async()=>{
+  const library=new CharacterLibrary({loadAssets:false});
+  const clips=['idle','walk','run','jump','land'].map(name=>new THREE.AnimationClip(name,1,[]));
+  const scene=new THREE.Group();scene.add(new THREE.Mesh(new THREE.BoxGeometry(1,2,1),new THREE.MeshBasicMaterial()));
+  library.asset=async()=>({scene,animations:clips});
+  const rig=library.create({full_skin:'fixture/air'});
+  await new Promise(r=>setTimeout(r,0));
+  rig.operatorState={};
+  rig.update(.1,0,0,1000,null,{height:0,velocity:0});
+  assert.equal(rig.root.userData.animation,'idle');
+  // 1 cm above the ground with no velocity: still standing, not jumping.
+  rig.update(.1,0,0,1100,null,{height:.01,velocity:0});
+  assert.equal(rig.root.userData.animation,'idle');
+  // A real gap takes the air and stays airborne even when the arc dips low.
+  rig.update(.1,0,0,1200,null,{height:.5,velocity:4});
+  assert.equal(rig.root.userData.animation,'jump');
+  rig.update(.1,0,0,1300,null,{height:.02,velocity:1});
+  assert.equal(rig.root.userData.animation,'jump');
+  // Touching down holds the land pose for 200 ms, then returns to idle...
+  rig.update(.1,0,0,1400,null,{height:0,velocity:0});
+  assert.equal(rig.root.userData.animation,'land');
+  rig.update(.1,0,0,1500,null,{height:0,velocity:0});
+  assert.equal(rig.root.userData.animation,'land');
+  rig.update(.1,0,0,1650,null,{height:0,velocity:0});
+  assert.equal(rig.root.userData.animation,'idle');
+  // ...and a later 1 cm wobble cannot restart it.
+  rig.update(.1,0,0,1750,null,{height:.01,velocity:0});
+  assert.equal(rig.root.userData.animation,'idle');
+  library.dispose();
+});
+
 test('GLB URLs preserve nested asset keys and reject traversal or foreign URLs',()=>{
   assert.ok(characterAssetURL('wardrobe/full_skin/courier').endsWith('/assets/characters/wardrobe/full_skin/courier.glb'));
   for(const key of ['../secret','https://example.test/a','/absolute','foo//bar','a.glb','a?token'])assert.equal(characterAssetURL(key),null);

@@ -431,3 +431,11 @@ report and open production/device gates are in docs/upgrade-report.md.
   collapsed the knee-to-ankle reach from 0.434 to 0.390). New
   `client/tests/leg_ik_test.gd` plus a browser ankle/toe/reach assertion, both
   revert-checked. `check.py`, gdtoolkit lint and 200 browser units pass.
+
+- 2026-12-19 phase 1 browser parity: remote stance/ledge/traversal/velocity now
+  sample off the same 100 ms interpolation ring as position
+  (`renderMovement`/`blendLegMovement`), and the browser rig gained the Godot
+  gait policy it lacked: speed-band hysteresis, 12 cm airborne entry clearance
+  with the 200 ms land hold, and the `GAIT_FALLBACK` chain so playback and rate
+  follow the clip actually on screen. Four new tests, each revert-checked.
+  204 browser units pass.

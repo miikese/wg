@@ -1,7 +1,7 @@
 import {collisionFor} from './collision.js';
 import {applyDestruction} from './destruction.js';
 import {traversalTargets,sampleTraversal,groundAt} from './traversal.js';
-import {movementState,advanceMovement} from './tactical.js';
+import {movementState,advanceMovement,legMovement,blendLegMovement} from './tactical.js';
 export const STEP = 0.05;
 export const groundedFlight=()=>({height:0,velocity:0});
 export function advanceFlight(flight, jump, config, seconds=STEP) {
@@ -69,7 +69,7 @@ export class WorldModel {
       entity.appearance = previous.appearance; entity.appearance_version = previous.appearance_version;
     } else if (e.appearance === undefined) entity.appearance = previous?.appearance || {};
     entity.yaw = Number.isFinite(e.yaw)?e.yaw:facing({x:e.position.x-(previous?.position.x??e.position.x),z:e.position.z-(previous?.position.z??e.position.z)},previous?.yaw||0);
-    entity.samples = [...(previous?.samples || []), {at, position: {...e.position},yaw:entity.yaw,flight:e.flight||groundedFlight()}].slice(-12);
+    entity.samples = [...(previous?.samples || []), {at, position: {...e.position},yaw:entity.yaw,flight:e.flight||groundedFlight(),movement:legMovement(entity.movement)}].slice(-12);
     this.entities.set(e.id, entity);
   }
   snapshot(m, house) {
@@ -186,5 +186,17 @@ export class WorldModel {
       const a=samples[i-1],b=samples[i];if(target<=b.at)return lerpYaw(a.yaw,b.yaw,(target-a.at)/Math.max(1,b.at-a.at));
     }
     return samples.at(-1).yaw;
+  }
+  // Stance, gait and local move direction are part of the pose, so they are
+  // read off the same delayed ring as position instead of off the newest packet.
+  renderMovement(e,delay=100) {
+    const samples=e.samples||[];if(!samples.length)return legMovement(e.movement);
+    const target=this.now()-delay;
+    if(target<=samples[0].at)return samples[0].movement||legMovement(e.movement);
+    for(let i=1;i<samples.length;i++){
+      const a=samples[i-1],b=samples[i];
+      if(target<=b.at)return blendLegMovement(a.movement,b.movement,(target-a.at)/Math.max(1,b.at-a.at));
+    }
+    return samples.at(-1).movement||legMovement(e.movement);
   }
 }
