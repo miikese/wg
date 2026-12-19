@@ -2,7 +2,7 @@ import * as THREE from './vendor/three.module.js';
 import {clone as cloneRig} from './vendor/SkeletonUtils.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {ITEM_STYLES} from './catalog.js';
-import {solveWeapon,weaponSocket,solveLedge} from './weapon-pose.js';
+import {solveWeapon,weaponSocket,solveLedge,restoreAuthoredPose,captureAuthoredPose} from './weapon-pose.js';
 import {lerpYaw} from './model.js';
 import {plantFeet} from './foot-ik.js';
 
@@ -186,7 +186,7 @@ export class CharacterRig {
     if(this.particles){for(let i=0;i<12;i++){const t=now*.001+i*Math.PI/6;this.matrix.makeScale(.07,.07,.07);this.matrix.setPosition(Math.cos(t)*.75,1.1+Math.sin(t*1.7)*1.05,Math.sin(t)*.75);this.particles.setMatrixAt(i,this.matrix);}this.particles.instanceMatrix.needsUpdate=true;}
     const basicGait=sitting?'sit':jumping?((flight?.velocity||0)<0?'fall':'jump'):landing?'land':this.speed>4?'run':this.speed>2.6?'jog':moving?'walk':'idle';let gait=moving&&this.operatorState?.mode==='walk'?'walk':basicGait;
     const move=this.operatorState?.move;if(moving&&!sitting&&!jumping&&move&&(this.operatorState.aim||this.operatorState.fire)){const side=move.x<-.2?'left':move.x>.2?'right':'';gait=move.z>.2?(side?'backward_'+side:'backward'):Math.abs(move.z)<.2&&side?'strafe_'+side:move.z<-.2&&side?'forward_'+side:basicGait;}
-    for(const entry of this.actions){let name=sitting?(entry.actions.sit?'sit':'idle'):wave&&entry.actions.wave?'wave':jumping&&!entry.actions.jump?'idle':gait;
+    for(const entry of this.actions){restoreAuthoredPose(entry.object,this.library.profile,this.library.footIK?.legs);let name=sitting?(entry.actions.sit?'sit':'idle'):wave&&entry.actions.wave?'wave':jumping&&!entry.actions.jump?'idle':gait;
       if(!sitting&&!jumping&&this.operatorState){const state=this.operatorState;name=state.slide?'slide':state.dodge?'dodge':state.reload?'reload':state.fire?'fire':state.aim?'aim':state.crouch?(moving?'crouch':'crouch_idle'):moving&&state.mode==='tactical'?'tactical':moving&&state.sprint?'sprint':wave&&entry.actions.wave?'wave':gait;}
       if(traversal)name=traversal==='climb'?'mantle':traversal;else if(hanging)name='fall';else if(landing)name='land';
       if(this.operatorState?.dead)name=entry.actions.death?'death':entry.actions.fall?'fall':'idle';
@@ -198,7 +198,7 @@ export class CharacterRig {
       const active=entry.lowerActions[lower]||entry.actions[name];const nominal=this.library.gaitSpeeds?.[lower||name];if(nominal)active?.setEffectiveTimeScale(Math.max(.35,Math.min(this.library.profile.max_animation_rate||1.8,this.speed/nominal)));
       if(hanging){entry.actions[name]?.setEffectiveTimeScale(0);entry.actions[name].time=.08;}else if(traversal){const progress=this.operatorState?.traversal?.elapsed;const routeDuration=traversal==='vault'||traversal==='climb'?.9:.7;entry.actions[name]?.setEffectiveTimeScale(0);if(Number.isFinite(progress))entry.actions[name].time=Math.min(entry.actions[name].getClip().duration-.001,progress/routeDuration*entry.actions[name].getClip().duration);}else if(!nominal)active?.setEffectiveTimeScale(1);
       const carrying=!!entry.carryAction&&['slide','dodge'].includes(name);if(carrying!==entry.carrying){carrying?entry.carryAction.reset().fadeIn(.18).play():entry.carryAction.fadeOut(.18);entry.carrying=carrying;}
-      entry.mixer.update(dt);if(hanging)solveLedge(this,this.operatorState.ledge);else if(!traversal&&this.library.weaponGrips?.[this.operatorState?.weaponClass])solveWeapon(this,this.library.weaponGrips[this.operatorState.weaponClass],this.operatorState.weaponClass);if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y-(entry.operator ? .29 : 0):0)-(this.library.profile.procedural_offsets===false?0:this.operatorState?.slide ? .2 : this.operatorState?.crouch ? .22 : 0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
+      entry.mixer.update(dt);captureAuthoredPose(entry.object,this.library.profile,this.library.footIK?.legs);if(hanging)solveLedge(this,this.operatorState.ledge);else if(!traversal&&this.library.weaponGrips?.[this.operatorState?.weaponClass])solveWeapon(this,this.library.weaponGrips[this.operatorState.weaponClass],this.operatorState.weaponClass);if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y-(entry.operator ? .29 : 0):0)-(this.library.profile.procedural_offsets===false?0:this.operatorState?.slide ? .2 : this.operatorState?.crouch ? .22 : 0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}
     plantFeet(this,this.library.footIK,this.library.groundSampler,jumping||sitting);
     this.root.userData.animation=this.operatorState?.dead?'death':hanging?'hang':traversal==='climb'?'climb':this.operatorState&&this.actions.length?this.actions[0].current:sitting?'sit':jumping?'jump':wave?'wave':gait;
   }

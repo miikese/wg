@@ -45,12 +45,23 @@ static func solve_weapon(
 		_solve_arm(rig, profile, side, rig.to_local(owner.to_global(transform * point)))
 
 
+## True when `ancestor` sits at or above `bone` in the skeleton hierarchy.
+static func _is_ancestor(rig: Skeleton3D, ancestor: int, bone: int) -> bool:
+	var node := rig.get_bone_parent(bone)
+	while node >= 0:
+		if node == ancestor:
+			return true
+		node = rig.get_bone_parent(node)
+	return false
+
+
 static func _solve_arm(
 	rig: Skeleton3D,
 	profile: Dictionary,
 	side: String,
 	desired: Vector3,
-	align_positions: bool = false
+	align_positions: bool = false,
+	pole: Vector3 = Vector3.ZERO
 ) -> void:
 	var mapping: Dictionary = profile.get("bones", {})
 	var upper := rig.find_bone(mapping.get("arm_" + side, ""))
@@ -59,12 +70,27 @@ static func _solve_arm(
 	var finger := rig.find_bone(profile.get("grip_bones", {}).get(side, ""))
 	if mini(mini(upper, lower), mini(hand, finger)) < 0:
 		return
+	# The shipped operator hangs the foot off a separate ankle bone under the
+	# skeleton root instead of under the shin, and the toe is a sibling of the
+	# foot under that ankle. `hand` is therefore not always a descendant of
+	# `lower`: writing `hand` alone shears the foot away from its toe and IK
+	# helper while the shin points somewhere the ankle never goes, which is what
+	# snapped the knee and twisted the ankle for a frame. Move the nearest
+	# ancestor instead so the whole foot travels as one unit and the shin really
+	# meets the ankle. The arm chain is properly nested and keeps the old path.
+	var end := hand
+	if not _is_ancestor(rig, lower, hand):
+		var carrier := rig.get_bone_parent(hand)
+		if carrier >= 0:
+			end = carrier
+	var goal := finger if end == hand else hand
 	var a := rig.get_bone_global_pose(upper).origin
 	var b := rig.get_bone_global_pose(lower).origin
-	var c := rig.get_bone_global_pose(hand).origin
-	var f := rig.get_bone_global_pose(finger).origin
+	var c := rig.get_bone_global_pose(end).origin
 	var wrist_basis := rig.get_bone_global_pose(hand).basis
-	var target := desired - (f - c)
+	# `desired` is where `goal` must land, so aim `end` at that point minus the
+	# authored offset between them.
+	var target := desired - (rig.get_bone_global_pose(goal).origin - c)
 	var first := a.distance_to(b)
 	var second := b.distance_to(c)
 	var direction := (target - a).normalized()
@@ -73,7 +99,15 @@ static func _solve_arm(
 	)
 	var bend := b - a - direction * (b - a).dot(direction)
 	if bend.length_squared() < 0.000001:
-		bend = Vector3.LEFT if side == "left" else Vector3.RIGHT
+		# Collinear limb: the bend plane is undefined, so fall back to the
+		# caller's pole (knee points the way the character faces) instead of a
+		# world axis that would flip the knee sideways for a frame.
+		if pole != Vector3.ZERO:
+			bend = pole - direction * pole.dot(direction)
+		else:
+			bend = Vector3.LEFT if side == "left" else Vector3.RIGHT
+		if bend.length_squared() < 0.000001:
+			bend = Vector3.LEFT if side == "left" else Vector3.RIGHT
 	var cosine := clampf(
 		(first * first + distance * distance - second * second) / (2 * first * distance), -1, 1
 	)
@@ -88,13 +122,24 @@ static func _solve_arm(
 		)
 		rig.force_update_all_bone_transforms()
 	b = rig.get_bone_global_pose(lower).origin
-	c = rig.get_bone_global_pose(hand).origin
+	c = rig.get_bone_global_pose(end).origin
 	_rotate_world(rig, lower, Quaternion((c - b).normalized(), (target - b).normalized()))
 	var parent := rig.get_bone_parent(hand)
-	var local := rig.get_bone_global_pose(parent).basis.inverse() * wrist_basis
-	rig.set_bone_pose_rotation(hand, local.get_rotation_quaternion())
+	if end == hand:
+		# Keep the authored wrist orientation so the weapon stays level.
+		var local := rig.get_bone_global_pose(parent).basis.inverse() * wrist_basis
+		rig.set_bone_pose_rotation(hand, local.get_rotation_quaternion())
 	if align_positions:
-		rig.set_bone_pose_position(hand, rig.get_bone_global_pose(parent).affine_inverse() * target)
+		if end == hand:
+			rig.set_bone_pose_position(
+				hand, rig.get_bone_global_pose(parent).affine_inverse() * target
+			)
+		else:
+			# Translate the ankle so foot, toe and IK helper move together.
+			var carrier_parent := rig.get_bone_parent(end)
+			rig.set_bone_pose_position(
+				end, rig.get_bone_global_pose(carrier_parent).affine_inverse() * target
+			)
 	rig.force_update_all_bone_transforms()
 
 

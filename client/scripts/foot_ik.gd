@@ -13,6 +13,12 @@ func _process_modification() -> void:
 		plants.clear()
 		return
 	var rig := get_skeleton()
+	# A collinear knee has no bend plane of its own, so hand the solver the
+	# direction the character faces (in skeleton space) to keep the knee
+	# pointing forward instead of snapping sideways for a frame.
+	var pole := rig.global_transform.basis.inverse() * (
+		character.global_transform.basis * Vector3.FORWARD
+	)
 	for side in ["left", "right"]:
 		var legs: Array = config.get("legs", {}).get(side, [])
 		if legs.size() != 3:
@@ -51,4 +57,4 @@ func _process_modification() -> void:
 			"bones": {"arm_" + side: legs[0], "forearm_" + side: legs[1], "hand_" + side: legs[2]},
 			"grip_bones": {side: legs[2]}
 		}
-		Pose._solve_arm(rig, profile, side, rig.to_local(target), true)
+		Pose._solve_arm(rig, profile, side, rig.to_local(target), true, pole)
