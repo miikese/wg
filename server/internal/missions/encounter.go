@@ -166,12 +166,11 @@ func (e *encounter) fire(player string, intent combat.Intent, position protocol.
 	if e.health.Dead || !intent.Valid() || !slices.Contains([]string{"fire", "reload", "switch", "mode", "release"}, intent.Action) {
 		return ErrState
 	}
+	// Firing lands immediately: sprint drops to a run and arms FireRecovery,
+	// which delays re-entering sprint speed but never withholds the shot.
 	if intent.Action == "fire" && e.zone.Movement != nil && (movement.Mode == "sprint" || movement.Mode == "tactical") {
 		movement.FireRecovery = max(movement.FireRecovery, e.zone.Movement.SprintToFire)
 		movement.Mode = "run"
-	}
-	if intent.Action == "fire" && movement.FireRecovery > 0 {
-		return nil
 	}
 	before := e.session.Status(now).Shots
 	state, err := e.session.Apply(e.zone.Training, intent, position.X, 1.5+flight.Height, position.Z, now, func(float64, float64, float64, float64) bool { return false })

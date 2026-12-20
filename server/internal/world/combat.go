@@ -50,15 +50,12 @@ func (w *World) applyCombat(cmd command, now time.Time) result {
 		p.training = combat.New(z.cfg.Training)
 	}
 	if cmd.combat.Action == "fire" {
+		// Firing lands immediately from any stance. Sprinting drops to a run and
+		// arms FireRecovery, which delays re-entering sprint speed but never
+		// withholds the shot (run-and-fire).
 		if z.cfg.Movement != nil && (p.entity.Movement.Mode == "sprint" || p.entity.Movement.Mode == "tactical") {
 			p.entity.Movement.FireRecovery = max(p.entity.Movement.FireRecovery, z.cfg.Movement.SprintToFire)
 			p.entity.Movement.Mode = "run"
-		}
-		if p.entity.Movement.FireRecovery > 0 {
-			state := p.training.Status(now)
-			state.ReadyMS = max(state.ReadyMS, int64(p.entity.Movement.FireRecovery*1000))
-			w.send(cmd.sub, protocol.ServerMessage{Version: protocol.Version, Type: "combat", Combat: &state})
-			return result{}
 		}
 		p.entity.Aim = protocol.AimAngles{Yaw: cmd.combat.Yaw, Pitch: cmd.combat.Pitch}
 		p.entity.Yaw = cmd.combat.Yaw

@@ -114,6 +114,54 @@ func TestAuthoritativeDamageHeadshotDeathRespawnAndPrivateAmmo(t *testing.T) {
 	}
 }
 
+func TestFiringWhileSprintingLandsShotAndDropsToRun(t *testing.T) {
+	w, now := testWorld(t)
+	a := joinTest(t, w, "sprint_shooter", now)
+	z := w.zones[a.zone]
+	commandAt := func(i combat.Intent, at time.Time) error {
+		return w.apply(command{ctx: context.Background(), kind: "combat", sub: a, combat: i}, at).err
+	}
+	pa := z.players[a.character]
+	pa.entity.Movement = locomotion.State{Mode: "sprint", Velocity: locomotion.Vector{Z: -6}, Stamina: 80}
+	drain(a)
+	// The very first shot from a full sprint must land: no sprint-to-fire block.
+	if err := commandAt(combat.Intent{Action: "fire"}, now); err != nil {
+		t.Fatal(err)
+	}
+	var state *combat.State
+	for _, m := range drain(a) {
+		if m.Combat != nil {
+			state = m.Combat
+		}
+	}
+	if state == nil || state.Shots != 1 {
+		t.Fatalf("firing while sprinting withheld the shot: %+v", state)
+	}
+	if pa.entity.Movement.Mode != "run" {
+		t.Fatal("sprint did not drop to run on fire", pa.entity.Movement.Mode)
+	}
+	if pa.entity.Movement.FireRecovery <= 0 {
+		t.Fatal("sprint-to-fire recovery was not armed", pa.entity.Movement)
+	}
+	// Recovery delays sprint re-entry but must never block a follow-up shot:
+	// +150 ms is past the 110 ms weapon cadence yet inside the 200 ms recovery.
+	if err := commandAt(combat.Intent{Action: "fire"}, now.Add(150*time.Millisecond)); err != nil {
+		t.Fatal(err)
+	}
+	state = nil
+	for _, m := range drain(a) {
+		if m.Combat != nil {
+			state = m.Combat
+		}
+	}
+	if state == nil || state.Shots != 2 {
+		t.Fatalf("fire recovery withheld a follow-up shot: %+v", state)
+	}
+	if pa.entity.Movement.FireRecovery <= 0 {
+		t.Fatal("recovery should still be counting", pa.entity.Movement)
+	}
+}
+
 func TestGlassCracksBreakSnapshotAndWindowTraversal(t *testing.T) {
 	w, now := testWorld(t)
 	a := joinTest(t, w, "glass_shooter", now)

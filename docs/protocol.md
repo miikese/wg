@@ -712,7 +712,9 @@ player position and jump height as the muzzle origin, intersects the nearest
 authored target, and tests the ray against authoritative horizontal collision
 parts, including rotated boxes, round objects and door gaps. A fire request does
 not claim a target or hit. Blocked/cooldown/empty-magazine requests return state
-without shooting. Reload refills the selected magazine only after its server
+without shooting. Firing never waits on sprint-to-fire recovery: a shot from
+`sprint`/`tactical` lands immediately, drops the mover to `run` and arms
+`fire_recovery`, which only delays re-entering sprint speed. Reload refills the selected magazine only after its server
 deadline, observed on the next action. Switching has a 300 ms delay and cannot
 bypass a reload. Score is practice-only; it awards no XP, coins, items or mission
 progress. Sessions are per zone membership and reset on reconnect/transfer.

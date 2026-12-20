@@ -661,3 +661,13 @@ Source art and hardware performance remain explicit production gates.
   the mixer) and `captureAuthoredPose()` (called right after it), so every solve
   starts from the pose the clip asked for. Godot needs no equivalent because its
   `AnimationPlayer` writes tracks unconditionally each frame.
+
+- 2026-12-20: run-and-fire — the sprint-to-fire early returns in
+  `world/combat.go` and `missions/encounter.go` withheld the shot itself, so a
+  player could not shoot until recovery elapsed. Firing now lands immediately
+  from any stance: sprint/tactical drop to `run`, `fire_recovery` is still armed
+  (it only delays re-entering sprint speed, per `locomotion/tactical.go`), and
+  `ready_ms` reflects weapon cadence only. Clients already mirrored the
+  sprint→run drop and gate sending on cadence, so no client change was needed.
+  New `TestFiringWhileSprintingLandsShotAndDropsToRun` pins first-shot and
+  follow-up behaviour inside the recovery window.
