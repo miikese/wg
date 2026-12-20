@@ -445,3 +445,7 @@ report and open production/device gates are in docs/upgrade-report.md.
   package skeleton added (gofmt/vet clean); awaiting approval before step 2
   (FSM + standing dummy). Gun-effects milestone (muzzle flash/casings/glass
   shards) still queued from the previous session.
+2026-12-20: run-and-fire milestone complete (commit 1d6e7f0) — shots land
+  immediately from sprint/tactical, mode drops to run, fire_recovery only delays
+  re-entry; protocol.md + decisions.md updated, sprint-fire regression test
+  passes.
