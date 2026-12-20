@@ -142,8 +142,24 @@ but device gate open · `[ ]` not started.
 
 - [x] docs/asset-manifest.md lists integrated third-party assets + licenses
 - [x] Fictional weapon names, original logos only
+- [~] docs/art-bible.md art bible + asset list with triangle budgets (written
+      2026-12-20, pending approval)
 - [ ] Acquire/approve contemporary operator model (blocked: Sketchfab auth)
 - [ ] Original SFX library (proposal → approval → integration)
+
+## 15. Enemy AI (server-authoritative)
+
+Design doc: `docs/ai-design.md`. Package skeleton: `server/internal/ai/`.
+Implementation starts after approval, one step at a time with tests.
+
+- [ ] Step 2: FSM with a standing dummy agent + debug transition log
+- [ ] Step 3: Perception — vision cone, line of sight, hearing, memory, reaction
+- [ ] Step 4: Navigation — grid, A*, cache, smoothing, stuck repath
+- [ ] Step 5: Combat — cover, bursts, capped spread, reload, retreat
+- [ ] Step 6: Squads — roles, 3-attacker cap, callout events
+- [ ] Step 7: Spawner — waves/triggers JSON, types, despawn; migrate guards
+- [ ] Perf gate: 30 agents < 10% of one core (benchmark) + debug dump endpoint
+- [ ] Protocol: `entity.ai_state` / `entity.anim_hint` documented, clients render
 
 ## Session log
 

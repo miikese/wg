@@ -439,3 +439,9 @@ report and open production/device gates are in docs/upgrade-report.md.
   with the 200 ms land hold, and the `GAIT_FALLBACK` chain so playback and rate
   follow the clip actually on screen. Four new tests, each revert-checked.
   204 browser units pass.
+2026-12-20: enemy-AI phase started at process step 1 — art bible +
+  asset list (docs/art-bible.md) and AI design doc (docs/ai-design.md) written,
+  server/internal/ai/{brain,perception,navigation,combat,squad,spawner,config}
+  package skeleton added (gofmt/vet clean); awaiting approval before step 2
+  (FSM + standing dummy). Gun-effects milestone (muzzle flash/casings/glass
+  shards) still queued from the previous session.
