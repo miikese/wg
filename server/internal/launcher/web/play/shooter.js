@@ -1,5 +1,6 @@
 import {WeaponView} from './weapon-view.js';
 import {BallisticEffects} from './ballistic-effects.js';
+import {GunEffects} from './gun-effects.js';
 import {applyDestruction} from './destruction.js';
 import * as THREE from './vendor/three.module.js';
 import {HeldActions} from './controls.js';
@@ -59,7 +60,7 @@ export class Shooter {
     for(const event of ['blur'])window.addEventListener(event,()=>this.reset(),options);
     document.addEventListener('visibilitychange',()=>this.reset(),options);
     document.addEventListener('focusin',event=>{if(isTextInput(event.target))this.reset();},options);
-    this.weaponView=new WeaponView(renderer,model.content.hub.weapon_profiles);this.ballistics=new BallisticEffects(renderer.root);this.buildRange();this.command('switch',this.weapons[0]?.id);
+    this.weaponView=new WeaponView(renderer,model.content.hub.weapon_profiles);this.ballistics=new BallisticEffects(renderer.root);this.gunEffects=new GunEffects(renderer.root,renderer.camera);this.buildRange();this.command('switch',this.weapons[0]?.id);
   }
   get combatMission(){return !!this.model.mission?.combat;}
   get weapons(){return this.model.zone?.training?.weapons||this.model.content.world.zones[0].training?.weapons||[];}
@@ -81,12 +82,12 @@ export class Shooter {
     this.seenShots??=new Map();if(event.sequence<=(this.seenShots.get(event.shooter)||0))return;this.seenShots.set(event.shooter,event.sequence);
     this.model.surfaces=applyDestruction(this.model.zone,event.surfaces,this.model.surfaces);
     this.ballistics.shot(event);this.renderer.canvas.dataset.lastImpact=event.impacts?.at(-1)?.material||'miss';
-    if(event.shooter!==this.model.selfID)this.sound();
+    if(event.shooter!==this.model.selfID){this.sound();this.remoteFlash(event);}
     if(event.surfaces?.some(s=>s.broken))this.glassSound();
   }
   glassSound(){try{this.audio??=new (window.AudioContext||window.webkitAudioContext)();const buffer=this.audio.createBuffer(1,Math.floor(this.audio.sampleRate*.28),this.audio.sampleRate),samples=buffer.getChannelData(0);let seed=71;for(let i=0;i<samples.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;samples[i]=(seed/4294967296*2-1)*Math.exp(-i/(this.audio.sampleRate*.07));}const source=this.audio.createBufferSource(),filter=this.audio.createBiquadFilter(),gain=this.audio.createGain();filter.type='highpass';filter.frequency.value=1800;gain.gain.value=.16;source.buffer=buffer;source.connect(filter);filter.connect(gain);gain.connect(this.audio.destination);source.start();source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};}catch{}}
   update(now) {
-    const dt=Math.min(.1,Math.max(0,(now-(this.effectsAt||now))/1000));this.effectsAt=now;this.ballistics.update(now,dt);
+    const dt=Math.min(.1,Math.max(0,(now-(this.effectsAt||now))/1000));this.effectsAt=now;this.ballistics.update(now,dt);this.gunEffects.update(now,dt);
     const blocked=this.blocked();this.renderer.canvas.dataset.combatBlocked=String(blocked);this.renderer.canvas.dataset.combatFire=String(this.actions.held('fire'));
     if(blocked)this.reset();
     // Controller triggers share the same actions without claiming touch pointers.
@@ -182,9 +183,31 @@ export class Shooter {
     for(let i=0;i<12;i++){const mesh=new THREE.Mesh(flashGeo,flashMat);mesh.visible=false;this.renderer.root.add(mesh);this.effects.push({mesh,until:0});}
   }
   flash(now) {
-    const effect=this.effects.find(e=>e.until<now)||this.effects[0],p=this.model.position,yaw=this.renderer.yaw;
-    effect.mesh.position.set(p.x-Math.sin(yaw)*.6,1.5+(this.model.flight?.height||0),p.z-Math.cos(yaw)*.6);effect.mesh.scale.set(1,1,3);effect.until=now+65;
+    const muzzle=this.weaponPoint('muzzle_socket',[.24,-.208,-1.2]);
+    this.gunEffects.muzzle(muzzle.position,muzzle.direction,now);
+    this.gunEffects.casing(this.weaponPoint('ejection_port',[.28,-.215,-.85]).position,now);
     if(this.state?.hit){const target=this.rangeTargets.get(this.state.hit),spark=this.effects.find(e=>e.until<now);if(target&&spark){spark.mesh.position.copy(target.position);spark.mesh.position.y+=.78;spark.mesh.scale.setScalar(.7);spark.until=now+100;}}
+  }
+  weaponPoint(name,fallback) {
+    // Prefer the visible third-person weapon (correct in over-the-shoulder
+    // view), else the first-person viewmodel; both bake the same GLB sockets.
+    // Returns a reused scratch object: callers consume it synchronously.
+    const view=this.weaponView?.third?.get(this.model.selfID),model=view&&view.model.visible?view.model:this.weaponView?.active;
+    const camera=this.renderer.camera,point=this.weaponPointScratch??={position:new THREE.Vector3(),direction:new THREE.Vector3()};
+    point.direction.set(0,0,-1).transformDirection(model?model.matrixWorld:camera.matrixWorld);
+    const socket=model?.getObjectByName(name);
+    if(socket)socket.getWorldPosition(point.position);
+    else point.position.set(...fallback).applyMatrix4(camera.matrixWorld);
+    return point;
+  }
+  remoteFlash(event) {
+    const view=this.weaponView?.third?.get(event.shooter);if(!view?.model?.visible)return;
+    const now=performance.now(),model=view.model,point=this.remotePointScratch??={position:new THREE.Vector3(),direction:new THREE.Vector3()};
+    point.direction.set(0,0,-1).transformDirection(model.matrixWorld);
+    const socket=model.getObjectByName('muzzle_socket');
+    if(socket){socket.getWorldPosition(point.position);this.gunEffects.muzzle(point.position,point.direction,now);}
+    const port=model.getObjectByName('ejection_port');
+    if(port){port.getWorldPosition(point.position);this.gunEffects.casing(point.position,now);}
   }
   sound() {
     // Original short synthesized report: no external recording, bounded voices.
@@ -195,5 +218,5 @@ export class Shooter {
       gain.gain.setValueAtTime(.12,now);gain.gain.exponentialRampToValueAtTime(.001,now+.12);oscillator.connect(gain);gain.connect(this.audio.destination);oscillator.start();oscillator.stop(now+.13);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
     }catch{}
   }
-  dispose(){this.ballistics.dispose();this.weaponView.dispose();this.reset();this.controls.speedProvider=null;this.events.abort();this.actions.dispose();for(const target of this.rangeTargets.values())target.userData.label?.remove();this.range.removeFromParent();for(const e of this.effects)e.mesh.removeFromParent();for(const resource of this.resources)resource.dispose();this.audio?.close();}
+  dispose(){this.ballistics.dispose();this.gunEffects.dispose();this.weaponView.dispose();this.reset();this.controls.speedProvider=null;this.events.abort();this.actions.dispose();for(const target of this.rangeTargets.values())target.userData.label?.remove();this.range.removeFromParent();for(const e of this.effects)e.mesh.removeFromParent();for(const resource of this.resources)resource.dispose();this.audio?.close();}
 }

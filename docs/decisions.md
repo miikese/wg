@@ -671,3 +671,16 @@ Source art and hardware performance remain explicit production gates.
   sprint→run drop and gate sending on cadence, so no client change was needed.
   New `TestFiringWhileSprintingLandsShotAndDropsToRun` pins first-shot and
   follow-up behaviour inside the recovery window.
+
+- 2026-12-20: gun effects — shell-casing and muzzle timing derive from
+  server-accepted shots (own `state.shots` increments and `shot` events) rather
+  than a new `combat.eject` protocol message: the acceptance already carries the
+  authoritative timing, the effect is cosmetic-only, and no client field becomes
+  trusted. Both clients pool the FX (8 flashes, 3 muzzle lights, 20 smoke puffs,
+  16 casings in the browser; 8/2/20/16 in Godot) with zero allocation per shot
+  (reused scratch vectors in `shooter.js`); flash 50 ms, light 70 ms, casing
+  lifetime 2.2 s with ground bounce and shrink-out. Positions come from the
+  baked GLB `muzzle_socket` / `ejection_port` nodes with authored camera-space
+  fallbacks before the asset loads. This deviates from the `EjectEvent` message
+  sketched in docs/master-build-design.md §1.2/§2 and is recorded here as the
+  implemented contract.

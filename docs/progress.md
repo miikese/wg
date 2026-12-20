@@ -449,3 +449,8 @@ report and open production/device gates are in docs/upgrade-report.md.
   immediately from sprint/tactical, mode drops to run, fire_recovery only delays
   re-entry; protocol.md + decisions.md updated, sprint-fire regression test
   passes.
+2026-12-20: gun effects milestone — muzzle flash + light + smoke at baked
+  muzzle_socket and shell casings from ejection_port in both clients (pooled,
+  allocation-free per shot), remote players' weapons flash too; 206 browser
+  tests + new gun_effects_test.gd pass, editor compile OK. Casing timing derives
+  from accepted shots (no new protocol message).

@@ -16,9 +16,12 @@ var build := ""
 var third_views: Dictionary = {}
 var grip_profiles: Dictionary = {}
 var weapon_catalog: Array = []
+var view_camera: Camera3D
+var own_id := ""
 
 
 func configure(zone: Dictionary, definitions: Dictionary, camera: Camera3D) -> void:
+	view_camera = camera
 	profiles = definitions
 	attachments = zone.get("training", {}).get("attachments", [])
 	weapon_catalog = zone.get("training", {}).get("weapons", [])
@@ -128,6 +131,7 @@ func receive(state: Dictionary) -> void:
 		if reports.has(state.weapon):
 			report_audio.stream = reports[state.weapon]
 			report_audio.play()
+		_own_fire_fx()
 	last_shots = int(state.shots)
 	for id in targets:
 		var material: StandardMaterial3D = targets[id].material
@@ -164,6 +168,7 @@ func _exit_tree() -> void:
 func update_actors(
 	actors: Dictionary, entities: Dictionary, self_id: String, state: Dictionary, first: bool
 ) -> void:
+	own_id = self_id
 	for id in actors:
 		var equipment: Dictionary = (
 			state.get("loadout", {"weapon": "ar4"})
@@ -220,14 +225,66 @@ func update_actors(
 
 
 func receive_shot(event: Dictionary) -> void:
-	var effects := get_node_or_null("BallisticEffects")
-	if effects == null:
-		effects = preload("res://scripts/ballistic_effects.gd").new()
-		effects.name = "BallisticEffects"
-		add_child(effects)
+	var effects := _effects()
 	effects.shot(event)
+	var shooter := str(event.get("shooter", ""))
+	if shooter != "" and shooter != own_id and third_views.has(shooter):
+		var view: Dictionary = third_views[shooter]
+		var model: Node3D = view.node
+		if is_instance_valid(model) and model.visible:
+			var socket := model.find_child("muzzle_socket", true, false)
+			if socket != null:
+				effects.muzzle(socket.global_position, -model.global_transform.basis.z)
+			var port := model.find_child("ejection_port", true, false)
+			if port != null and view_camera != null:
+				effects.casing(port.global_position, view_camera.global_transform.basis.x)
 	for surface in event.get("surfaces", []):
 		if surface.get("broken", false):
 			report_audio.stream = _report({"id": "glass", "interval_ms": 300, "recoil": -20})
 			report_audio.play()
 			break
+
+
+func _effects() -> Node3D:
+	var effects := get_node_or_null("BallisticEffects")
+	if effects == null:
+		effects = preload("res://scripts/ballistic_effects.gd").new()
+		effects.name = "BallisticEffects"
+		add_child(effects)
+	return effects
+
+
+## Self shot: flash and casing from the real sockets of whichever weapon model
+## is on screen (third-person rig when visible, else the first-person
+## viewmodel), with authored camera-space offsets before the GLB loads.
+func _own_fire_fx() -> void:
+	if view_camera == null:
+		return
+	var effects := _effects()
+	var model := _self_weapon_model()
+	var forward := -view_camera.global_transform.basis.z
+	var muzzle := view_camera.global_transform * Vector3(0.24, -0.208, -1.2)
+	var shell := view_camera.global_transform * Vector3(0.28, -0.215, -0.85)
+	if model != null:
+		var socket := model.find_child("muzzle_socket", true, false)
+		if socket != null:
+			muzzle = socket.global_position
+			forward = -model.global_transform.basis.z
+		var port := model.find_child("ejection_port", true, false)
+		if port != null:
+			shell = port.global_position
+	effects.muzzle(muzzle, forward)
+	effects.casing(shell, view_camera.global_transform.basis.x)
+
+
+func _self_weapon_model() -> Node3D:
+	if third_views.has(own_id):
+		var view: Dictionary = third_views[own_id]
+		var rig_view: Node3D = view.node
+		if is_instance_valid(rig_view) and rig_view.visible:
+			return rig_view
+	if weapon_root != null and weapon_root.visible and weapons.has(active_weapon):
+		var model: Node3D = weapons[active_weapon]
+		if is_instance_valid(model):
+			return model
+	return null

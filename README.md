@@ -462,6 +462,19 @@ cartridge damage is divided among the rays; one trigger consumes one round.
 Damage readouts sum actual target/player contacts and solid cover still blocks
 the shot. Rifle behavior retains its existing single-ray contract.
 
+### Gun effects (2026-12-20)
+
+Firing shows a muzzle flash and drifting smoke at the weapon's real muzzle
+socket and ejects tumbling shell casings from the ejection port, with a short
+muzzle light. Effects follow the visible weapon (first-person viewmodel or
+third-person rig) and also play for other players' shots. Everything is pooled
+and bounded for mobile (8 flashes, 3 lights, 20 smoke puffs, 16 casings) with
+no allocation per shot, and is spawned only from server-accepted shots, so
+there is no protocol change.
+
+Focused checks: `node --test server/internal/launcher/web/play/tests/gun-effects.test.mjs`
+and native `tests/gun_effects_test.gd` through `client/tools/check.py`.
+
 ### Health and shooting direction
 
 Both clients show authoritative HP, recent `-HP` loss, a trailing damage bar and a

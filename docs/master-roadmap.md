@@ -45,6 +45,8 @@ but device gate open · `[ ]` not started.
 - [x] Server-authoritative fire rate, ammo, reserve, reload transfer, recoil timing
 - [x] Shotgun pellet patterns (8 pellets, one cartridge)
 - [x] Hit zones (head/body/limb), material penetration, glass destruction
+- [x] Muzzle flash/light/smoke at baked `muzzle_socket` + shell casings from
+      `ejection_port`, pooled and allocation-free in both clients
 - [ ] Weapon-specific handling feel tuning per class (data-driven polish)
 - [ ] More weapon variants per class (content expansion)
 
