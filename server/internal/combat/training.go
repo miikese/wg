@@ -14,6 +14,7 @@ type Weapon struct {
 	ID           string   `json:"id"`
 	Name         string   `json:"name"`
 	Class        string   `json:"class"`
+	Asset        string   `json:"asset,omitempty"`
 	Penetration  float64  `json:"penetration,omitempty"`
 	Spread       float64  `json:"spread,omitempty"`
 	MoveSpread   float64  `json:"move_spread,omitempty"`

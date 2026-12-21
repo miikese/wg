@@ -682,7 +682,8 @@
               "auto",
               "semi"
             ],
-            "reserve": 120
+            "reserve": 120,
+            "asset": "ar4"
           },
           {
             "id": "p9",

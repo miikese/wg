@@ -504,6 +504,18 @@ are server-owned. Hold Shift to sprint, or tap the touch Sprint button; movement
 continues while firing. R reloads in combat missions. Shotguns fire eight pellets
 per cartridge and accepted damage is displayed by the crosshair.
 
+Weapon replacements enter through `tools/assets/import_weapon.py <source folder>`:
+provide a GLB/glTF/OBJ/static FBX, `sockets.json`, and a `LICENSE.txt` with source,
+author and license. The importer normalizes to metres (Y up, -Z muzzle, origin at
+`right_grip`), merges materials, writes LOD0 12k-18k / LOD1 mid / LOD2 <=3k GLBs to
+both client asset trees, validates sockets/budgets/scale/orientation, updates the
+registry, and renders `docs/weapons/<asset>-turntable.png`. Candidates stay behind
+the shipped fallback until imported with `--approve` after visual review.
+`docs/asset-licenses.md` lists every model and its license. The current AR-4
+candidate is an unapproved synthetic pipeline test fixture; its three LODs total
+15,120 / 7,498 / 2,813 triangles with one shared PBR texture. Imported assets use
+LOD0 in first person, previews and menus and LOD2 on third-person avatars.
+
 Open `http://127.0.0.1:8080/play` and refresh for current assets, or run the Godot
 client. Native package locations and device limitations are in
 [docs/client-exports.md](docs/client-exports.md); current evidence and remaining

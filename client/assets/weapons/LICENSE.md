@@ -22,6 +22,11 @@ remain authoritative content; model identity does not change damage or rewards.
 CC0: https://creativecommons.org/publicdomain/zero/1.0/
 CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
 
+New pipeline candidates: ar4_lod0.glb / ar4_lod1.glb / ar4_lod2.glb are an
+unapproved synthetic AR-4 pipeline test fixture (Project Mission, CC0-1.0; see
+assets_src/weapons/ar4/LICENSE.txt). The shipped ar4.glb remains active until
+approval. Full model attribution is in docs/asset-licenses.md.
+
 Reproduce with tools/assets/import_firearms.py in Blender, using the source
 archives recorded in content/weapon_art.json. Asset downloads remain local in
 .devdata/licensed-assets/firearms. Project Mission's original fallback contour

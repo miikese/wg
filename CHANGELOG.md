@@ -6,6 +6,25 @@ without explicit permission).
 
 ## 2026-12-21
 
+### Weapon import pipeline with synthetic AR-4 test fixture
+
+- Added `tools/assets/import_weapon.py`: reads GLB/glTF/OBJ/static FBX sources
+  with `sockets.json` and `LICENSE.txt`, normalizes to metres (Y up, -Z muzzle,
+  origin at `right_grip`), merges materials into one embedded-PNG PBR finish,
+  decimates to LOD0 12k-18k / LOD1 mid / LOD2 <=3k, validates budgets, sockets,
+  scale, orientation and license, writes byte-identical GLBs to both client asset
+  trees, updates the weapon registry, and renders an 8-view turntable.
+- Registered the temporary synthetic AR-4 fixture (Project Mission, CC0-1.0;
+  25,024 source triangles -> 15,120 / 7,498 / 2,813 LOD triangles) as an
+  unapproved candidate behind shipped `ar4.glb`; world weapon entries gain an
+  optional `asset` link. Both clients use approved LOD0 for first-person/preview
+  and LOD2 for third-person avatars, with legacy/procedural fallback preserved.
+  Active shipped scene geometry, draw calls and stats are unchanged until
+  approval (`approved` remains false).
+- Added `docs/asset-licenses.md`, `docs/weapons/ar4-turntable.png`, Python
+  importer/validator unit tests, browser `weapon-pipeline.test.mjs`, and Godot
+  `weapon_pipeline_test.gd` / `weapon_pipeline_render.gd`.
+
 ### Issue 1 — reload no longer turns the character around
 
 - Root cause: the retargeted operator clips (`reload`, `switch`, `melee`,

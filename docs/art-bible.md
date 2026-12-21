@@ -3,7 +3,7 @@
 Short art bible plus the full asset list with triangle budgets. Governs all
 new military assets; original, fictional content only — no real brands,
 trademarks or copied game assets. Companion documents: `docs/asset-manifest.md`
-(third-party licenses), `docs/asset-needs.md` (specs code cannot produce),
+(third-party and original model licenses), `docs/asset-needs.md` (specs code cannot produce),
 `docs/art-spec.md` (browser mascot/wardrobe rules).
 
 ## 1. Visual direction
@@ -88,14 +88,23 @@ First-person arms get their own weapon-handling clips.
 | Marksman | 1 | bu30 | (bonus class, keep or fold into sniper) |
 | Launcher | 0 | — | class not started |
 
-- All 13 current weapons are generated GLBs from `tools/assets/build_weapons.py`
-  and are written to **both** `client/assets/weapons/` and
-  `server/internal/launcher/web/play/assets/weapons/`. New weapons go through
-  the same generator so both clients stay in sync.
-- Every weapon GLB already bakes `muzzle_socket`, `optic_socket`, `right_grip`,
-  `left_grip` nodes plus an `ejection_port` mesh — muzzle flash and shell-eject
-  FX, attachment snapping and grips must read these sockets, not hardcoded
-  offsets.
+- The 13 shipped weapon GLBs are licensed artist models written to **both**
+  `client/assets/weapons/` and
+  `server/internal/launcher/web/play/assets/weapons/`. The procedural contour
+  generator (`tools/assets/build_weapons.py`) remains the fallback. New models
+  enter through `tools/assets/import_weapon.py` from `assets_src/weapons/<id>/`
+  with GLB/FBX/OBJ, `sockets.json` and `LICENSE.txt`; it normalizes to metres,
+  Y-up/-Z muzzle with the origin at the right grip, merges materials, emits
+  LOD0 12k–18k / LOD1 mid / LOD2 ≤3k, validates and writes both trees.
+- Approved replacements bake all seven sockets — `muzzle_socket`,
+  `ejection_port`, `optic_socket`, `right_grip`, `left_grip`, `magazine` and
+  `underbarrel` — as named nodes. Muzzle flash and shell-eject FX, attachment
+  snapping and grips must read these sockets, not hardcoded offsets; older
+  models without `ejection_port` keep the authored camera-space FX fallback
+  until their approved replacement ships.
+- LOD selection is registry-driven: first-person and previews use LOD0,
+  third-person avatars use LOD2; unapproved candidates stay behind the shipped
+  fallback (or the procedural contour when no fallback exists).
 - Per weapon animation set: idle, draw, reload (empty + tactical), inspect,
   sprint, fire, ADS. Attachments (optics 1×/4×/8×, muzzles, grips, magazines,
   stocks, lasers) snap to sockets and change stats via `content` data.
@@ -150,7 +159,7 @@ positional audio, menu/match-end music: all original/licensed only.
    device and record FPS in `docs/performance-acceptance.md`; anything below
    30 FPS is fixed before the next batch. Device numbers must come from an
    actual device run — never claim a measurement that was not performed.
-4. Every batch updates `docs/asset-manifest.md` (origin + license) and the
+4. Every batch updates `docs/asset-licenses.md` (source + author + license) and the
    changelog/README import section.
 
 ## 5. Build order (agreed)

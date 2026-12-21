@@ -693,3 +693,28 @@ Source art and hardware performance remain explicit production gates.
   the clip. Retargeted frames now pin `origin` to the authored idle root
   rotation. No runtime rotation hack; both Warden and the derived Ranger GLBs
   were regenerated in the Godot and browser asset trees.
+
+- 2026-12-21: weapon import pipeline — `tools/assets/import_weapon.py` is a
+  pure-Python glTF/GLB/OBJ/static-FBX importer and validator (the workspace has
+  no Blender or mesh Python libraries). Source `sockets.json` defines the
+  muzzle/grip basis, so arbitrary source units and axes normalise to metres,
+  Y-up, -Z muzzle, origin at `right_grip` and muzzle at `-length`. Materials
+  merge into one embedded-PNG PBR material; voxel clustering decimates to LOD0
+  12k–18k, LOD1 mid and LOD2 ≤3k while retaining named sockets and animated
+  `magazine`/`bolt`/`slide`/`pump` parts. Both client asset trees receive
+  byte-identical GLBs. The validator rejects over-budget exports, missing
+  sockets, wrong scale, flipped orientation, non-embedded images and missing
+  or malformed `LICENSE.txt`.
+- 2026-12-21: LOD registry and approval gate — `content/world.json` gains an
+  optional weapon `asset` cross-reference (accepted by the Go `Weapon` struct)
+  and `client_hub.json` weapon entries gain `lods`, `approved`, `fallback` and
+  candidate provenance. Clients load a LOD only when `approved: true`
+  (first-person/preview LOD0, third-person avatar LOD2); otherwise they keep
+  the existing `browser_model`/`native_model` fallback, or the procedural
+  contour when a new candidate has no legacy model. The current AR-4 entry is
+  an explicitly unapproved synthetic test fixture (CC0-1.0, 15,120 / 7,498 /
+  2,813 triangles) so shipped models, stats, attachments, FX sockets and saved
+  loadouts stay unchanged until the user approves the visual replacement.
+- 2026-12-21: each import writes `docs/weapons/<asset>-turntable.png` with
+  eight rotating software-rendered views for user approval; `docs/asset-licenses.md`
+  is the authoritative model/source/author/license inventory.

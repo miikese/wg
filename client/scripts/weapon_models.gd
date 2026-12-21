@@ -2,8 +2,27 @@ extends RefCounted
 ## Shared preview/gameplay construction from authored weapon and part contours.
 
 
+static func asset_path(definition: Dictionary, detail: String = "first") -> String:
+	if definition.is_empty():
+		return ""
+	var lods: Variant = definition.get("lods", [])
+	if bool(definition.get("approved", false)) and lods is Array and not lods.is_empty():
+		var wanted := 2 if detail == "third" else 0
+		for lod in lods:
+			if lod is Dictionary and int(lod.get("level", -1)) == wanted:
+				return str(lod.get("native_model", ""))
+		var first: Variant = lods[0]
+		if first is Dictionary:
+			return str(first.get("native_model", ""))
+	return str(definition.get("native_model", ""))
+
+
 static func create(
-	profiles: Dictionary, attachments: Array, kind: String, loadout: Dictionary
+	profiles: Dictionary,
+	attachments: Array,
+	kind: String,
+	loadout: Dictionary,
+	detail: String = "first"
 ) -> Node3D:
 	var root := Node3D.new()
 	var definitions: Dictionary = (
@@ -17,15 +36,19 @@ static func create(
 	metal.metallic = 0.72
 	metal.roughness = 0.42
 	var length := float(definition.get("length", 0))
-	if not definition.is_empty():
-		var asset = load(definition.native_model)
+	var model_path := asset_path(definition, detail)
+	var loaded_model := false
+	if not model_path.is_empty() and ResourceLoader.exists(model_path):
+		var asset = load(model_path)
 		if asset is PackedScene:
 			root.add_child(asset.instantiate())
-	else:
+			loaded_model = true
+	if not loaded_model:
 		var polygon := PackedVector2Array()
 		for point in profiles.get(kind, profiles.rifle):
 			polygon.append(Vector2(point[0], point[1]))
-			length = maxf(length, point[0])
+			if definition.is_empty():
+				length = maxf(length, point[0])
 		var receiver := CSGPolygon3D.new()
 		receiver.polygon = polygon
 		receiver.depth = 0.065

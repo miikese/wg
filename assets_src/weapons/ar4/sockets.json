@@ -1,0 +1,40 @@
+{
+  "coordinate_space": "source model units: centimetres, +X muzzle, +Z up",
+  "sockets": {
+    "muzzle_socket": [
+      86.0,
+      0.0,
+      5.0
+    ],
+    "ejection_port": [
+      30.0,
+      -3.6,
+      5.8
+    ],
+    "optic_socket": [
+      22.0,
+      0.0,
+      10.0
+    ],
+    "right_grip": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "left_grip": [
+      48.0,
+      0.0,
+      2.2
+    ],
+    "magazine": [
+      18.0,
+      0.0,
+      -6.0
+    ],
+    "underbarrel": [
+      52.0,
+      0.0,
+      0.4
+    ]
+  }
+}

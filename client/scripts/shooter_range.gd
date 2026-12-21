@@ -190,7 +190,7 @@ func update_actors(
 		if not third_views.has(id) or third_views[id].key != key or third_views[id].rig != rig:
 			if third_views.has(id) and is_instance_valid(third_views[id].node):
 				third_views[id].node.queue_free()
-			var node := WeaponModels.create(profiles, attachments, kind, equipment)
+			var node := WeaponModels.create(profiles, attachments, kind, equipment, "third")
 			rig.add_child(node)
 			third_views[id] = {"key": key, "rig": rig, "node": node}
 		var node: Node3D = third_views[id].node

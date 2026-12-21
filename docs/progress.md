@@ -461,3 +461,17 @@ report and open production/device gates are in docs/upgrade-report.md.
   across 7 weapon classes x stand/crouch/run/sprint) and Godot
   reload_facing_test.gd both fail at 180° on the old assets and pass now; 24
   scoped browser tests + Godot leg/reload tests pass.
+2026-12-21: realistic-weapon import pipeline milestone — added pure-Python
+  `tools/assets/import_weapon.py` (glTF/GLB/OBJ/static ASCII+binary FBX reader,
+  socket-based normalisation to metres/Y-up/-Z, material merge, voxel decimation,
+  GLB writer, validator, 8-angle turntable, registry updater) plus synthetic AR-4
+  test fixture `assets_src/weapons/ar4/` and `make_test_weapon_fixture.py`.
+  AR-4 candidate registered unapproved behind `weapons/ar4.glb` with LODs
+  15,120/7,498/2,813 tris (one embedded PBR texture) written identically to both
+  asset trees; clients pick approved LOD0 for FP/preview and LOD2 for avatars,
+  keeping fallback/procedural guns otherwise. New Python unittest suite, browser
+  `weapon-pipeline.test.mjs`, Godot `weapon_pipeline_test.gd` and graphical
+  `weapon_pipeline_render.gd` pass; docs/asset-licenses.md + turntable + art
+  bible/decisions/README updated. Synthetic fixture is temporary/unapproved and
+  not production art; await user visual approval or real licensed source models,
+  then resume Issue 2 and WG Build Tasks 2-14.

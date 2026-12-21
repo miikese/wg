@@ -844,7 +844,36 @@
       "native_model": "res://assets/weapons/ar4.glb",
       "reload_kind": "modular",
       "triangles": 13526,
-      "source_license": "CC0-1.0"
+      "source_license": "CC0-1.0",
+      "fallback": {
+        "browser_model": "weapons/ar4.glb",
+        "native_model": "res://assets/weapons/ar4.glb",
+        "triangles": 13526,
+        "source_license": "CC0-1.0"
+      },
+      "source": "assets_src/weapons/ar4",
+      "candidate_license": "CC0-1.0",
+      "approved": false,
+      "lods": [
+        {
+          "level": 0,
+          "browser_model": "weapons/ar4_lod0.glb",
+          "native_model": "res://assets/weapons/ar4_lod0.glb",
+          "triangles": 15120
+        },
+        {
+          "level": 1,
+          "browser_model": "weapons/ar4_lod1.glb",
+          "native_model": "res://assets/weapons/ar4_lod1.glb",
+          "triangles": 7498
+        },
+        {
+          "level": 2,
+          "browser_model": "weapons/ar4_lod2.glb",
+          "native_model": "res://assets/weapons/ar4_lod2.glb",
+          "triangles": 2813
+        }
+      ]
     },
     "p9": {
       "length": 0.23500000000000001,
