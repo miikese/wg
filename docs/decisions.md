@@ -684,3 +684,12 @@ Source art and hardware performance remain explicit production gates.
   fallbacks before the asset loads. This deviates from the `EjectEvent` message
   sketched in docs/master-build-design.md §1.2/§2 and is recorded here as the
   implemented contract.
+
+- 2026-12-21: operator retargeting roots legacy-derived clips at the IQE
+  animation root orientation. The IQE source's rest bind rotation for `origin`
+  is 180 degrees yawed from every authored clip; `import_operator.py` used the
+  rest rotation for retargeted clips (reload, switch, melee, slide, wave, sit,
+  dodge, vault, mantle), spinning the character's back to the aim direction for
+  the clip. Retargeted frames now pin `origin` to the authored idle root
+  rotation. No runtime rotation hack; both Warden and the derived Ranger GLBs
+  were regenerated in the Godot and browser asset trees.

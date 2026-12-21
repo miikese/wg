@@ -108,7 +108,11 @@ def slerp(a,b,t):
  if dot>.9995:return normalized(tuple(x+(y-x)*t for x,y in zip(a,b)))
  theta=math.acos(max(-1,min(1,dot)));den=math.sin(theta);return tuple((x*math.sin((1-t)*theta)+y*math.sin(t*theta))/den for x,y in zip(a,b))
 
-def retarget(joints,rest,height_scale):
+def retarget(joints,rest,height_scale,root_rotation):
+ # The IQE clips keep `origin` at the authored animation root rotation; the
+ # rest bind rotation faces the opposite way (180 deg yaw). Retargeted clips
+ # must be rooted at the same orientation or the character turns around.
+ root_index=next(i for i,(name,parent) in enumerate(joints) if name=='origin' and parent<0)
  legacy,blob=read_glb(ROOT/'client/assets/operators/outrider.glb');old_nodes=legacy['nodes'];old_joints=[(n['name'],-1) for n in old_nodes if n.get('name') in ['root','pelvis','spine','head'] or n.get('name','').startswith(('arm_','forearm_','hand_','thigh_','calf_','foot_'))]
  old_count=len(old_joints)
  for parent,n in enumerate(old_nodes[:old_count]):
@@ -161,6 +165,7 @@ def retarget(joints,rest,height_scale):
     else:p=scale(rotate(inv(BASIS),p),1/height_scale);q=mul(inv(BASIS),q)
     # Convert local axes back to the IQE hierarchy (basis conjugation).
     if parent>=0:p=scale(p,1/height_scale)
+    if i==root_index:q=root_rotation
     frame.append((*p,*normalized(q)))
    frames.append(frame)
   retargeted.append((animation['name'],frames,fps))
@@ -209,7 +214,9 @@ def build():
  for frame in a['frames']:
   frames.append([carry[i] if n.startswith(('shoulder.','upper_arm.','forearm.','hand.','finger_','thumb.','IKhand.','elbow.','IKfinger','IKthumb','tag_weapon')) else pose for i,((n,_),pose) in enumerate(zip(joints,frame))])
  clips.append(g.animation('tactical',frames,a['fps'],joints))
- for name,frames,fps in retarget(joints,rest,height_scale):clips.append(g.animation(name,frames,fps,joints))
+ root_index=next(i for i,(name,parent) in enumerate(joints) if name=='origin' and parent<0)
+ root_rotation=normalized(next(a for a in animations if a['name']=='idle')['frames'][0][root_index][3:7])
+ for name,frames,fps in retarget(joints,rest,height_scale,root_rotation):clips.append(g.animation(name,frames,fps,joints))
  children=[i for i,(_,parent) in enumerate(joints) if parent<0]+list(range(len(joints),len(nodes)))
  scene_root=len(nodes);nodes.append({'name':'Warden licensed operator','translation':[0,-min_z*height_scale,0],'rotation':list(BASIS),'scale':[height_scale]*3,'children':children})
  asset={'asset':{'version':'2.0','generator':'Project Mission IQE/PBR/animation importer','copyright':'Unvanquished contributors — CC BY-SA 2.5; see LICENSE.md'},'scene':0,'scenes':[{'nodes':[scene_root]}],'nodes':nodes,'meshes':gltf_meshes,'skins':[{'name':'Warden facial/finger rig','joints':list(range(len(joints))),'inverseBindMatrices':ibm}],'animations':clips,'materials':g.materials,'textures':g.textures,'images':g.images,'samplers':[{'magFilter':9729,'minFilter':9987,'wrapS':10497,'wrapT':10497}],'accessors':g.accessors,'bufferViews':g.views,'buffers':[{'byteLength':len(g.binary)}]}

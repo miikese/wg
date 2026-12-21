@@ -454,3 +454,10 @@ report and open production/device gates are in docs/upgrade-report.md.
   allocation-free per shot), remote players' weapons flash too; 206 browser
   tests + new gun_effects_test.gd pass, editor compile OK. Casing timing derives
   from accepted shots (no new protocol message).
+2026-12-21: Issue 1 reload facing — retargeted operator clips used the IQE
+  rest-bind root rotation (180° yaw from authored clips); import_operator.py
+  now pins origin to the authored animation root, Warden + Ranger rebuilt in
+  both asset trees. New reload-facing.test.mjs (GLB root yaw + runtime rig
+  across 7 weapon classes x stand/crouch/run/sprint) and Godot
+  reload_facing_test.gd both fail at 180° on the old assets and pass now; 24
+  scoped browser tests + Godot leg/reload tests pass.
