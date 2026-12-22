@@ -21,9 +21,9 @@ function measuredFootSpeed(clip) {
   const scene=cloneRig(asset.scene);
   const mixer=new THREE.AnimationMixer(scene);
   mixer.clipAction(clip).play();
-  const step=1/120,rows=[];
-  for(let frame=0;frame<=Math.ceil(clip.duration/step);frame++){
-    mixer.update(frame===0?0:step);
+  const n=120,step=clip.duration/n,rows=[];
+  for(let frame=0;frame<n;frame++){
+    mixer.setTime(clip.duration*frame/n);
     scene.updateMatrixWorld(true);
     const row={};
     for(const side of ['left','right']){
@@ -33,23 +33,34 @@ function measuredFootSpeed(clip) {
     rows.push(row);
   }
   // Stance = the lowest part of the arc; its world travel equals capsule travel.
+  // Runs can cross the loop boundary (the two feet are half a cycle apart), so
+  // measure the longest circular low segment instead of only linear runs.
   const samples=['left','right'].map(side=>{
-    const points=rows.map(row=>row[side]).filter(Boolean);
-    if(points.length<10)return null;
+    const points=rows.map(row=>row[side]);
+    if(points.some(point=>!point))return null;
     const low=Math.min(...points.map(p=>p.y)),high=Math.max(...points.map(p=>p.y));
     const threshold=low+(high-low)*.15;
-    let best=null,start=-1;
-    for(let i=0;i<=points.length;i++){
-      const down=i<points.length&&points[i].y<=threshold;
-      if(down&&start<0)start=i;
-      if(!down&&start>=0){
-        if(!best||i-1-start>best[1]-best[0])best=[start,i-1];
-        start=-1;
+    const down=points.map(p=>p.y<=threshold);
+    if(down.every(Boolean)||!down.some(Boolean))return null;
+    // Start just after a swing frame so circular stance runs stay contiguous.
+    let start=down.findIndex(value=>!value);
+    let best=null,runStart=-1;
+    for(let offset=0;offset<=n;offset++){
+      const index=(start+offset)%n;
+      const planted=down[index];
+      if(planted&&runStart<0)runStart=offset;
+      if(!planted&&runStart>=0){
+        if(!best||offset-1-runStart>best[1]-best[0])best=[runStart,offset-1];
+        runStart=-1;
       }
     }
     if(!best||best[1]<=best[0])return null;
-    let distance=0;
-    for(let i=best[0]+1;i<=best[1];i++)distance+=points[i].distanceTo(points[i-1]);
+    let distance=0,previous=null;
+    for(let offset=best[0];offset<=best[1];offset++){
+      const point=points[(start+offset)%n];
+      if(previous)distance+=point.distanceTo(previous);
+      previous=point;
+    }
     const span=(best[1]-best[0])*step;
     return span>0?{speed:distance/span,span}:null;
   }).filter(Boolean);
@@ -58,10 +69,6 @@ function measuredFootSpeed(clip) {
   return samples.reduce((sum,s)=>sum+s.speed*s.span,0)/total;
 }
 
-// Clips with a symmetric contact phase tolerate more measurement noise; the
-// run family is measured consistently by both feet and must be tight.
-const TIGHT=new Set(['run','jog','sprint','tactical']);
-
 test('configured gait rates match the real foot speed of each shipped clip',()=>{
   for(const [gait,configured] of Object.entries(hub.animation_speeds)){
     const clip=clips.get(gait);
@@ -69,7 +76,7 @@ test('configured gait rates match the real foot speed of each shipped clip',()=>
     assert.ok(configured>0,gait+' must have a positive nominal speed');
     const measured=measuredFootSpeed(clip);
     const error=Math.abs(configured-measured)/measured;
-    const tolerance=TIGHT.has(gait)?.12:.25;
+    const tolerance=.05;
     assert.ok(error<=tolerance,
       `${gait}: animation_speeds=${configured} but the clip moves feet at ${measured.toFixed(2)} m/s (${(error*100).toFixed(1)}% off, tolerance ${(tolerance*100).toFixed(0)}%)`);
   }

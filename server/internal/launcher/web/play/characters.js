@@ -155,8 +155,15 @@ export class CharacterRig {
     const carryClip=asset.animations.find(c=>c.name==='idle');const carryAction=carryClip&&carryPrefixes.length?mixer.clipAction(new THREE.AnimationClip('carry_idle',carryClip.duration,carryClip.tracks.filter(isCarry))):null;
     if(carryAction)for(const name of ['slide','dodge']){const clip=asset.animations.find(c=>c.name===name);if(clip)actions[name]=mixer.clipAction(new THREE.AnimationClip(name,clip.duration,clip.tracks.filter(track=>!isCarry(track))));}
     const lowerActions=Object.fromEntries(asset.animations.filter(clip=>['idle','walk','jog','run','sprint','tactical','crouch','crouch_idle','backward','strafe_left','strafe_right','forward_left','forward_right','backward_left','backward_right'].includes(clip.name)).map(clip=>[clip.name,mixer.clipAction(new THREE.AnimationClip('lower_'+clip.name,clip.duration,clip.tracks.filter(track=>(this.library.profile.lower_body||['thigh_','calf_','foot_']).some(name=>track.name.includes(name.replace(/[.:]/g,''))))))]));
+    // Layered actions (aim/fire/reload/wave) must not carry lower-body tracks
+    // while a gait clip is underneath them: two full-weight clips on the same
+    // leg bones normalize to a 50/50 blend, halving the stride and pulling the
+    // legs into the static aim stance. Keep only upper-body tracks here.
+    const isLowerTrack=track=>(this.library.profile.lower_body||['thigh_','calf_','foot_']).some(name=>track.name.includes(name.replace(/[.:]/g,'')));
+    const upperActions=Object.fromEntries(asset.animations.filter(clip=>['aim','fire','reload','wave'].includes(clip.name)).map(clip=>[clip.name,mixer.clipAction(new THREE.AnimationClip('upper_'+clip.name,clip.duration,clip.tracks.filter(track=>!isLowerTrack(track))))]));
     for(const name of ['jump','land','vault','mantle','slide','dodge','reload','switch'])if(actions[name]){actions[name].setLoop(THREE.LoopOnce,1);actions[name].clampWhenFinished=true;}
-    actions.idle?.play();this.actions.push({mixer,actions,lowerActions,carryAction,carrying:false,lowerCurrent:'',current:'idle',fullBody:slot==='full_skin',operator:key===this.library.operator,object,bindPosition:object.position.clone(),arm:object.getObjectByName('arm_right'),armBindZ:object.getObjectByName('arm_right')?.rotation.z||0});this.root.userData.asset=key;this.root.userData.triangles=triangleCount(this.root);
+    if(upperActions.reload){upperActions.reload.setLoop(THREE.LoopOnce,1);upperActions.reload.clampWhenFinished=true;}
+    actions.idle?.play();this.actions.push({mixer,actions,upperActions,lowerActions,carryAction,carrying:false,lowerCurrent:'',current:'idle',playKey:'idle',playingAction:actions.idle,fullBody:slot==='full_skin',operator:key===this.library.operator,object,bindPosition:object.position.clone(),arm:object.getObjectByName('arm_right'),armBindZ:object.getObjectByName('arm_right')?.rotation.z||0});this.root.userData.asset=key;this.root.userData.triangles=triangleCount(this.root);
     this.library.prepareAsset?.(object);
   }
   paintOperator(object) {
@@ -228,10 +235,13 @@ export class CharacterRig {
       if(this.operatorState?.dead)name=entry.actions.death?'death':entry.actions.fall?'fall':'idle';
       if(!entry.actions[name])name=this.resolveGait(GAIT_CLIPS.has(name)?name:basicGait,entry.actions);
       if(entry.fullBody){const fallback=sitting&&!entry.actions.sit||wave&&!entry.actions.wave&&!entry.arm||entry.object.userData.shadersReady===false;entry.object.visible=!fallback;this.body.visible=fallback;if(entry.arm&&!wave)entry.arm.rotation.z=entry.armBindZ;}
-      if(entry.current!==name){entry.actions[entry.current]?.fadeOut(.18);entry.actions[name]?.reset().fadeIn(.18).play();entry.current=name;}const layered=entry.fullBody&&this.operatorState&&!sitting&&!jumping&&['aim','fire','reload','wave'].includes(name);
+      const layered=entry.fullBody&&this.operatorState&&!sitting&&!jumping&&['aim','fire','reload','wave'].includes(name)&&!!entry.upperActions?.[name];
       const lower=layered?(this.operatorState.crouch?(moving?'crouch':'crouch_idle'):gait):'';
+      const playKey=layered?'upper:'+name:name,playing=layered?entry.upperActions[name]:entry.actions[name];
+      if(entry.playKey!==playKey){entry.playingAction?.fadeOut(.18);playing?.reset().fadeIn(.18).play();entry.playKey=playKey;entry.playingAction=playing;}
+      entry.current=name;
       if(entry.lowerCurrent!==lower){entry.lowerActions[entry.lowerCurrent]?.fadeOut(.18);entry.lowerActions[lower]?.reset().fadeIn(.18).play();entry.lowerCurrent=lower;}
-      const active=entry.lowerActions[lower]||entry.actions[name];const nominal=this.library.gaitSpeeds?.[lower||name];if(nominal)active?.setEffectiveTimeScale(Math.max(.35,Math.min(this.library.profile.max_animation_rate||1.8,this.speed/nominal)));
+      const active=entry.lowerActions[lower]||playing;const nominal=this.library.gaitSpeeds?.[lower||name];if(nominal)active?.setEffectiveTimeScale(Math.max(.35,Math.min(this.library.profile.max_animation_rate||1.8,this.speed/nominal)));
       if(hanging){entry.actions[name]?.setEffectiveTimeScale(0);entry.actions[name].time=.08;}else if(traversal){const progress=this.operatorState?.traversal?.elapsed;const routeDuration=traversal==='vault'||traversal==='climb'?.9:.7;entry.actions[name]?.setEffectiveTimeScale(0);if(Number.isFinite(progress))entry.actions[name].time=Math.min(entry.actions[name].getClip().duration-.001,progress/routeDuration*entry.actions[name].getClip().duration);}else if(!nominal)active?.setEffectiveTimeScale(1);
       const carrying=!!entry.carryAction&&['slide','dodge'].includes(name);if(carrying!==entry.carrying){carrying?entry.carryAction.reset().fadeIn(.18).play():entry.carryAction.fadeOut(.18);entry.carrying=carrying;}
       entry.mixer.update(dt);captureAuthoredPose(entry.object,this.library.profile,this.library.footIK?.legs);if(hanging)solveLedge(this,this.operatorState.ledge);else if(!traversal&&this.library.weaponGrips?.[this.operatorState?.weaponClass])solveWeapon(this,this.library.weaponGrips[this.operatorState.weaponClass],this.operatorState.weaponClass);if(entry.fullBody){entry.object.position.z=entry.bindPosition.z+(sitting?this.body.position.z:0);entry.object.position.y=entry.bindPosition.y+(sitting?this.body.position.y-(entry.operator ? .29 : 0):0)-(this.library.profile.procedural_offsets===false?0:this.operatorState?.slide ? .2 : this.operatorState?.crouch ? .22 : 0);}if(wave&&entry.fullBody&&!entry.actions.wave&&entry.arm)entry.arm.rotation.z=entry.armBindZ-2.25+Math.sin(now*.018)*.25;}

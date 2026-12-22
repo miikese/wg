@@ -475,3 +475,5 @@ report and open production/device gates are in docs/upgrade-report.md.
   bible/decisions/README updated. Synthetic fixture is temporary/unapproved and
   not production art; await user visual approval or real licensed source models,
   then resume Issue 2 and WG Build Tasks 2-14.
+
+2026-12-22: Issue 2 complete — symmetric operator locomotion rebuilt in both GLB trees (fixed-pivot directional clips), browser upper/lower action layering, foot IK swing release/reach guard/moving stride, measured animation_speeds + rate cap; browser symmetry/IK/gait-rate and Godot symmetry/leg/reload/locomotion tests pass; next resume remaining design/gun roadmap work.

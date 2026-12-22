@@ -4,6 +4,36 @@ All notable changes to Project Mission. Newest first. Dates are local commit
 dates; every entry corresponds to a local commit (nothing is pushed to GitHub
 without explicit permission).
 
+## 2026-12-22
+
+### Issue 2 — symmetric locomotion, layered upper body and foot IK
+
+- Root cause: the authored walk/run/backward/strafe cycles had asymmetric
+  left/right stride phase and amplitude; the browser layered full
+  `aim/fire/reload` clips at equal weight over the gait clip (halving/skewing
+  lower-body motion); and both clients' foot IK treated most of the walk swing
+  range as planted, pinning feet until a toe-off snap.
+- `tools/assets/import_operator.py` now symmetrizes walk/run/walk_back/crouch
+  by mirroring the left leg half a cycle later, including helper bones and
+  left/right bind-frame correction, and rotates strafe/diagonal lower bodies
+  around one fixed mean-hip pivot. Warden and Ranger GLBs were rebuilt in both
+  asset trees (byte-identical copies).
+- `characters.js` adds lower-body-filtered `upperActions` and lower-body-only
+  `lowerActions`; layered aim/fire/reload/wave playback keeps the gait clip
+  underneath instead of blending two full-body clips. `content/client_hub.json`
+  `animation_speeds` now matches the measured symmetric clip foot speeds
+  (walk family 1.05, run family 3.03, backward family 0.80) and
+  `max_animation_rate` is 4.0.
+- Both clients' foot IK uses `plant_height` 0.02 m separate from `lift_height`,
+  releases swing feet, eases the vertical correction out at liftoff, drops
+  unreachable plant targets, and preserves authored horizontal stride while
+  moving so world-locked feet cannot snap at toe-off.
+- Tests: new `server/internal/launcher/web/play/tests/locomotion-symmetry.test.mjs`
+  (raw clip phase/amplitude/offset, byte-identical asset copies, live layered
+  IK locomotion, toe-off snap) and `client/tests/locomotion_symmetry_test.gd`;
+  `gait-rate.test.mjs` now measures wrapped circular stance spans with a 5%
+  tolerance. Both symmetry tests fail on the old GLBs.
+
 ## 2026-12-21
 
 ### Weapon import pipeline with synthetic AR-4 test fixture

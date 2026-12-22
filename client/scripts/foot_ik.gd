@@ -13,6 +13,13 @@ func _process_modification() -> void:
 		plants.clear()
 		return
 	var rig := get_skeleton()
+	# World-locking a moving foot makes it stick through toe-off and snap when
+	# the swing threshold releases it. While moving, keep the authored
+	# (symmetric) horizontal stride and only correct ground height; stationary
+	# feet still lock to one plant.
+	var moving := float(character.get("current_speed")) > 0.3
+	if moving:
+		plants.clear()
 	# A collinear knee has no bend plane of its own, so hand the solver the
 	# direction the character faces (in skeleton space) to keep the knee
 	# pointing forward instead of snapping sideways for a frame.
@@ -35,14 +42,27 @@ func _process_modification() -> void:
 		if not contact.is_empty():
 			height = contact.position.y
 		var target := point
-		target.y = height + float(config.get("sole_height", 0.08))
-		if (
-			point.y > target.y + float(config.get("lift_height", 0.22))
-			or absf(target.y - point.y) > float(config.get("max_adjust", 0.3))
-		):
+		var support := height + float(config.get("sole_height", 0.08))
+		var above := point.y - support
+		var lift := float(config.get("lift_height", 0.22))
+		var plant_height := float(config.get("plant_height", 0.02))
+		if above > lift or absf(support - point.y) > float(config.get("max_adjust", 0.3)):
 			plants.erase(side)
 			continue
-		if point.y <= target.y + float(config.get("plant_height", 0.08)):
+		# Above the small contact tolerance the foot is swinging: release its
+		# plant and leave the authored pose alone instead of pinning it down.
+		if above > plant_height:
+			plants.erase(side)
+			continue
+		# Ease the vertical correction to zero as the foot lifts off, so the
+		# handoff from support to authored swing has no height pop.
+		target.y = support
+		if above > 0.0:
+			target.y = point.y + (support - point.y) * (1.0 - above / maxf(0.0001, plant_height))
+		if moving:
+			target.x = point.x
+			target.z = point.z
+		else:
 			if (
 				not plants.has(side)
 				or point.distance_to(plants[side]) > float(config.get("max_step", 0.4))
@@ -50,9 +70,19 @@ func _process_modification() -> void:
 				plants[side] = target
 			target.x = plants[side].x
 			target.z = plants[side].z
-		else:
-			plants.erase(side)
-			target.y = maxf(point.y, target.y)
+		var upper := rig.find_bone(legs[0])
+		var lower := rig.find_bone(legs[1])
+		var ankle := rig.get_bone_parent(foot)
+		if upper >= 0 and lower >= 0 and ankle >= 0:
+			var a := rig.get_bone_global_pose(upper).origin
+			var b := rig.get_bone_global_pose(lower).origin
+			var c := rig.get_bone_global_pose(ankle).origin
+			var f := rig.get_bone_global_pose(foot).origin
+			var adjusted := rig.to_local(target) - (f - c)
+			var reach := a.distance_to(b) + b.distance_to(c)
+			if a.distance_to(adjusted) > reach - 0.01:
+				plants.erase(side)
+				continue
 		var profile := {
 			"bones": {"arm_" + side: legs[0], "forearm_" + side: legs[1], "hand_" + side: legs[2]},
 			"grip_bones": {side: legs[2]}

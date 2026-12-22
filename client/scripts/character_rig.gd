@@ -51,6 +51,7 @@ var locomotion := ""
 var was_airborne := false
 var landing_remaining := 0.0
 var speed_gait := "idle"
+var current_speed := 0.0
 var operator_skeleton: Skeleton3D
 var upper_body
 var foot_ik
@@ -200,6 +201,7 @@ func _process(delta: float) -> void:
 
 
 func animate(speed: float, airborne: bool, state: Dictionary = {}, clearance: float = -1.0) -> void:
+	current_speed = speed
 	if not is_instance_valid(animator):
 		return
 	# Stairs and ramps wobble the capsule by a centimetre; a 1 cm gap must not

@@ -718,3 +718,36 @@ Source art and hardware performance remain explicit production gates.
 - 2026-12-21: each import writes `docs/weapons/<asset>-turntable.png` with
   eight rotating software-rendered views for user approval; `docs/asset-licenses.md`
   is the authoritative model/source/author/license inventory.
+
+- 2026-12-22: Issue 2 locomotion symmetry — the licensed walk/run/walk_back
+  clips were authored with different left/right stride length, phase and
+  lateral offset (run was ~15% shorter on the right). `import_operator.py` now
+  rebuilds symmetric locomotion by averaging the left leg at phase `p` with
+  the mirrored right leg at `p+0.5` and deriving the right leg as the mirror of
+  the left at `p+0.5`, including `thigh/shin/ankle/foot/toe/knee/IKankle` and
+  their differing left/right bind frames. Directional strafe/diagonal clips
+  rotate lower-body bones around one fixed mean-hip pivot rather than the
+  per-frame hip position, removing the residual asymmetric sway. Warden and
+  Ranger GLBs were regenerated in both asset trees and are byte-identical.
+
+- 2026-12-22: measured the rebuilt symmetric clips' planted-foot speeds and set
+  `animation_speeds` to walk/crouch/directional 1.05 m/s, run/jog/sprint/
+  tactical 3.03 m/s and backward family 0.80 m/s; `max_animation_rate` rose
+  from 3.5 to 4.0 so aiming backward at 2.88 m/s stays under the cap (3.6x on
+  the 0.80 m/s clip). The gait-rate test now measures circular stance spans
+  (the feet are half a cycle apart so one stance wraps the loop boundary) with
+  a 5% tolerance.
+
+- 2026-12-22: browser layering and foot IK fixes — full `aim/fire/reload/wave`
+  clips were played at equal weight over the gait clip on the same leg bones,
+  which normalizes to a 50/50 blend and halves/skews the stride. `characters.js`
+  now creates upper-body-only `upperActions` (lower-body tracks filtered out)
+  and lower-body-only `lowerActions`; layered playback drives the upper action
+  and the gait action underneath. Foot IK in both clients uses a separate
+  `plant_height` (0.02 m) from `lift_height`, releases swing feet instead of
+  pinning the whole swing range, eases vertical correction out at liftoff, and
+  drops unreachable plant targets; while moving, horizontal stride remains
+  authored so world-locking cannot snap the foot at toe-off. New browser
+  `locomotion-symmetry.test.mjs` and Godot `locomotion_symmetry_test.gd` cover
+  raw clips, live layered locomotion with IK, and the toe-off snap; both fail
+  on the old asymmetric GLBs.

@@ -108,6 +108,59 @@ def slerp(a,b,t):
  if dot>.9995:return normalized(tuple(x+(y-x)*t for x,y in zip(a,b)))
  theta=math.acos(max(-1,min(1,dot)));den=math.sin(theta);return tuple((x*math.sin((1-t)*theta)+y*math.sin(t*theta))/den for x,y in zip(a,b))
 
+LEG_SYMMETRY_BASES=('thigh','shin','ankle','foot','toe','knee','IKankle')
+
+def _lerp(a,b,t):return tuple(x+(y-x)*t for x,y in zip(a,b))
+def _sample_frames(frames,phase):
+ period=len(frames)-1;x=(phase%1.0)*period;i=int(math.floor(x))%period;u=x-math.floor(x);j=(i+1)%period
+ a,b=frames[i],frames[j]
+ return [(*_lerp(p[:3],q[:3],u),*slerp(p[3:7],q[3:7],u)) for p,q in zip(a,b)]
+def _mirror_quat(q):return (-q[0],q[1],-q[2],q[3])
+def _mirror_rotation(q,rest_source,rest_target):
+ # Reflection across source y=0 is improper, so mirroring a bone's world
+ # orientation needs its rest-frame correction; left/right ankle and foot
+ # bind frames differ by ~180 degrees even though their rest geometry mirrors.
+ return normalized(mul(mul(_mirror_quat(q),inv(_mirror_quat(rest_source))),rest_target))
+def _mirror_world(pose,rest_source,rest_target):
+ p,q=pose
+ return ((p[0],-p[1],p[2]),_mirror_rotation(q,rest_source,rest_target))
+def _average_world(a,b):
+ return (tuple((x+y)/2 for x,y in zip(a[0],b[0])),normalized(slerp(a[1],b[1],.5)))
+def symmetrize_locomotion(joints,rest,frames,fps):
+ # The licensed walk/run/walk_back cycles were authored with slightly
+ # different left/right stride lengths, phase and lateral offsets (run is
+ # ~15% shorter on the right). Build each frame from the average of the left
+ # leg at phase p and the mirrored right leg at p+0.5, then derive the right
+ # leg as the mirror of the left at p+0.5. The result satisfies
+ # R(p) = mirror(L(p+0.5)) exactly, including IK helper bones, while keeping
+ # the source's average stride speed and duration. Export at ~30 Hz with an
+ # even number of intervals so the half-cycle partner lands on a keyframe.
+ period=len(frames)-1;duration=period/fps
+ out_period=max(2,2*int(round(duration*30/2)));out_fps=out_period/duration
+ names=[n for n,_ in joints];index={n:i for i,n in enumerate(names)}
+ rest_world=globals_for(joints,rest)
+ pairs=[(base+'.L',base+'.R') for base in LEG_SYMMETRY_BASES if base+'.L' in index and base+'.R' in index]
+ result=[]
+ for frame_index in range(out_period):
+  phase=frame_index/out_period
+  base=_sample_frames(frames,phase);shifted=_sample_frames(frames,phase+.5)
+  g=globals_for(joints,base);gs=globals_for(joints,shifted);desired={}
+  for left,right in pairs:
+   li,ri=index[left],index[right]
+   desired[li]=_average_world(g[li],_mirror_world(gs[ri],rest_world[ri][1],rest_world[li][1]))
+   desired[ri]=_average_world(_mirror_world(gs[li],rest_world[li][1],rest_world[ri][1]),g[ri])
+  pose=list(base)
+  for left,right in pairs:
+   for name in (left,right):
+    i=index[name];p,q=desired[i];parent=joints[i][1]
+    if parent>=0:
+     P,Q=desired[parent] if parent in desired else g[parent]
+     p=rotate(inv(Q),sub(p,P));q=mul(inv(Q),q)
+    pose[i]=(*p,*normalized(q))
+  result.append(pose)
+ result.append(list(result[0]))
+ return result,out_fps
+
 def retarget(joints,rest,height_scale,root_rotation):
  # The IQE clips keep `origin` at the authored animation root rotation; the
  # rest bind rotation faces the opposite way (180 deg yaw). Retargeted clips
@@ -194,14 +247,23 @@ def build():
  clips=[]
  aliases={'idle':'idle','walk':'walk','run':'run','sprint':'run','backward':'walk_back','jump':'jump','fall':'drop','land':'land','crouch':'crouch_forward','crouch_idle':'crouch','aim':'rifle_delta','fire':'attack','jog':'run'}
  by_name={a['name']:a for a in animations}
- for name,source_name in aliases.items():a=by_name[source_name];clips.append(g.animation(name,a['frames'],a['fps'],joints))
+ symmetrized={name:symmetrize_locomotion(joints,rest,by_name[name]['frames'],by_name[name]['fps']) for name in ['walk','run','walk_back','crouch_forward']}
+ def clip_data(name):return symmetrized.get(name,(by_name[name]['frames'],by_name[name]['fps']))
+ for name,source_name in aliases.items():
+  frames,fps=clip_data(source_name);clips.append(g.animation(name,frames,fps,joints))
  # Directional lower-body motions reuse the licensed walk trajectories, with
  # authored upper-body poses retained. All changes are baked, not runtime limb swings.
  lower=lambda n:n=='hips' or n.startswith(('thigh.','shin.','ankle.','foot.','toe.','knee.'))
  for name,source_name,angle in [('strafe_left','walk',90),('strafe_right','walk',-90),('forward_left','walk',45),('forward_right','walk',-45),('backward_left','walk_back',-45),('backward_right','walk_back',45)]:
-  a=by_name[source_name];frames=[];q=(0,0,math.sin(math.radians(angle)/2),math.cos(math.radians(angle)/2));hip=next(i for i,(n,_) in enumerate(joints) if n=='hips')
-  for frame in a['frames']:
-   global_pose=globals_for(joints,frame);pivot=global_pose[hip][0];desired=[]
+  source_frames,source_fps=clip_data(source_name);frames=[];q=(0,0,math.sin(math.radians(angle)/2),math.cos(math.radians(angle)/2));hip=next(i for i,(n,_) in enumerate(joints) if n=='hips')
+  cycle=source_frames[:-1] if len(source_frames)>1 else source_frames
+  hip_positions=[globals_for(joints,frame)[hip][0] for frame in cycle]
+  # Rotate around one fixed vertical axis. A per-frame hip pivot adds the
+  # hip's sway to the rotated coordinates at a different phase for each leg
+  # and reintroduces the very left/right asymmetry we just removed.
+  pivot=tuple(sum(p[k] for p in hip_positions)/len(hip_positions) for k in range(3))
+  for frame in source_frames:
+   global_pose=globals_for(joints,frame);desired=[]
    for (bone,_),(position,rotation) in zip(joints,global_pose):desired.append((add(pivot,rotate(q,sub(position,pivot))),mul(q,rotation)) if lower(bone) else (position,rotation))
    result=[]
    for i,(_,parent) in enumerate(joints):
@@ -209,11 +271,11 @@ def build():
     if parent>=0:P,Q=desired[parent];position=rotate(inv(Q),sub(position,P));rotation=mul(inv(Q),rotation)
     result.append((*position,*rotation))
    frames.append(result)
-  clips.append(g.animation(name,frames,a['fps'],joints))
- a=by_name['run'];carry=by_name['raise']['frames'][0];frames=[]
- for frame in a['frames']:
+  clips.append(g.animation(name,frames,source_fps,joints))
+ carry=by_name['raise']['frames'][0];run_frames,run_fps=clip_data('run');frames=[]
+ for frame in run_frames:
   frames.append([carry[i] if n.startswith(('shoulder.','upper_arm.','forearm.','hand.','finger_','thumb.','IKhand.','elbow.','IKfinger','IKthumb','tag_weapon')) else pose for i,((n,_),pose) in enumerate(zip(joints,frame))])
- clips.append(g.animation('tactical',frames,a['fps'],joints))
+ clips.append(g.animation('tactical',frames,run_fps,joints))
  root_index=next(i for i,(name,parent) in enumerate(joints) if name=='origin' and parent<0)
  root_rotation=normalized(next(a for a in animations if a['name']=='idle')['frames'][0][root_index][3:7])
  for name,frames,fps in retarget(joints,rest,height_scale,root_rotation):clips.append(g.animation(name,frames,fps,joints))
