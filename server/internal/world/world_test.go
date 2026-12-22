@@ -381,3 +381,46 @@ func TestContentRejectsInvalidSnapshotCadence(t *testing.T) {
 		}
 	}
 }
+
+func TestWeaponContentAuthorsDistinctHandlingProfiles(t *testing.T) {
+	c, err := LoadContent("../../../content/world.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	weapons := c.Zones[0].Training.Weapons
+	classes := map[string]bool{}
+	profiles := map[string][6]float64{}
+	for _, w := range weapons {
+		classes[w.Class] = true
+		if w.SwitchMS == 0 || w.AimSpreadMultiplier == 0 || w.RecoilRecoveryMS == 0 || w.MoveSpread == 0 || w.AirSpread == 0 || w.Spread == 0 {
+			t.Fatalf("weapon %s missing explicit handling profile: %+v", w.ID, w)
+		}
+		profiles[w.ID] = [6]float64{w.Spread, w.MoveSpread, w.AirSpread, w.AimSpreadMultiplier, float64(w.SwitchMS), float64(w.RecoilRecoveryMS)}
+	}
+	if len(classes) != 7 {
+		t.Fatalf("weapon classes = %d, want 7", len(classes))
+	}
+	// Each class's average profile must be distinct so tuning is class-driven.
+	totals := map[string][6]float64{}
+	counts := map[string]int{}
+	for _, w := range weapons {
+		p := profiles[w.ID]
+		sum := totals[w.Class]
+		for i := range p {
+			sum[i] += p[i]
+		}
+		totals[w.Class] = sum
+		counts[w.Class]++
+	}
+	seen := map[[6]float64]string{}
+	for class, sum := range totals {
+		var avg [6]float64
+		for i := range sum {
+			avg[i] = math.Round(sum[i]/float64(counts[class])*1e6) / 1e6
+		}
+		if other, ok := seen[avg]; ok {
+			t.Fatalf("classes %s and %s share a handling profile %v", class, other, avg)
+		}
+		seen[avg] = class
+	}
+}

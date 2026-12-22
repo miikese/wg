@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {warmAsset} from './quality-budget.js';
+import {switchLower,viewmodelRecoil,weaponHandling} from './weapon-handling.js';
 
 // Select an active model path. Imported candidates stay dormant behind their
 // shipped fallback (or procedural contour) until the asset is approved; once
@@ -43,12 +44,13 @@ export class WeaponView {
   constructor(renderer,profiles) {
     this.renderer=renderer;this.factory=new WeaponModels(profiles,renderer.model.content.world.zones[0].training?.attachments,renderer.model.content.hub.weapon_models,object=>warmAsset(renderer.webgl,object,renderer.camera,renderer.root));this.third=new Map();this.active=null;this.last=null;renderer.root.add(renderer.camera);renderer.weaponView=this;
   }
-  update(kind,first,aiming,now,shotAt,loadout={}) {this.last={kind,first,aiming,now,shotAt,loadout};}
+  update(kind,first,aiming,now,shotAt,loadout={},readyUntil=0) {this.last={kind,first,aiming,now,shotAt,loadout,readyUntil};}
   refresh() {
-    if(!this.last)return;const {kind,first,aiming,now,shotAt,loadout}=this.last,key=JSON.stringify([kind,loadout]);
+    if(!this.last)return;const {kind,first,aiming,now,shotAt,loadout,readyUntil}=this.last,key=JSON.stringify([kind,loadout]);
     if(!this.active||this.active.userData.key!==key){this.active?.removeFromParent();this.active=this.factory.create(kind,loadout,'first');this.active.userData.key=key;this.renderer.camera.add(this.active);}
-    const recoil=Math.max(0,1-(now-shotAt)/130)*.05;this.active.visible=first&&!this.renderer.model.entities.get(this.renderer.model.selfID)?.health?.dead&&!this.renderer.topDown&&!(aiming&&(this.renderer.scopeMagnification||1)>1);this.active.position.set(aiming?0:.24,aiming?-.1:-.25,-.48+recoil);
-    const seen=new Set(),training=this.renderer.model.content.world.zones[0].training;
+    const training=this.renderer.model.content.world.zones[0].training,definition=training?.weapons.find(w=>w.id===loadout.weapon),handling=weaponHandling(definition),recoil=viewmodelRecoil(definition,now-shotAt),lower=switchLower((readyUntil||0)-now,handling.switchMS);
+    this.active.visible=first&&!this.renderer.model.entities.get(this.renderer.model.selfID)?.health?.dead&&!this.renderer.topDown&&!(aiming&&(this.renderer.scopeMagnification||1)>1);this.active.position.set(aiming?0:.24,(aiming?-.1:-.25)-lower,-.48+recoil);this.active.rotation.x=lower*.9;
+    const seen=new Set();
     for(const [id,entry] of this.renderer.avatars) {
       seen.add(id);const entity=this.renderer.model.entities.get(id),equipment=id===this.renderer.model.selfID?loadout:entity?.equipment;
       if(!equipment?.weapon)continue;

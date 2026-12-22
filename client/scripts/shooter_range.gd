@@ -1,5 +1,6 @@
 extends Node3D
 const WeaponModels = preload("res://scripts/weapon_models.gd")
+const WeaponHandling = preload("res://scripts/weapon_handling.gd")
 ## Original practice silhouettes and weapon contours share authoritative content.
 var targets: Dictionary = {}
 var last_state: Dictionary = {}
@@ -18,6 +19,8 @@ var grip_profiles: Dictionary = {}
 var weapon_catalog: Array = []
 var view_camera: Camera3D
 var own_id := ""
+var recoil_kick := 0.0
+var recoil_recovery_ms := 120.0
 
 
 func configure(zone: Dictionary, definitions: Dictionary, camera: Camera3D) -> void:
@@ -124,10 +127,33 @@ func _report(weapon: Dictionary) -> AudioStreamWAV:
 	return stream
 
 
+func _weapon_definition(id: String) -> Dictionary:
+	for weapon in weapon_catalog:
+		if str(weapon.get("id", "")) == id:
+			return weapon
+	return {}
+
+
+func _process(delta: float) -> void:
+	if recoil_kick == 0.0:
+		return
+	recoil_kick *= exp(-delta * 1000.0 / maxf(40.0, recoil_recovery_ms))
+	if absf(recoil_kick) < 0.00001:
+		recoil_kick = 0.0
+
+
+func camera_recoil() -> float:
+	return recoil_kick
+
+
 func receive(state: Dictionary) -> void:
 	last_state = state
 	if int(state.shots) > last_shots:
 		shot_at = Time.get_ticks_msec()
+		var definition := _weapon_definition(str(state.get("weapon", "")))
+		var handling := WeaponHandling.profile(definition)
+		recoil_recovery_ms = float(handling.recoil_recovery_ms)
+		recoil_kick = float(state.get("recoil", definition.get("recoil", 1.0))) * 0.008
 		if reports.has(state.weapon):
 			report_audio.stream = reports[state.weapon]
 			report_audio.play()
@@ -139,7 +165,13 @@ func receive(state: Dictionary) -> void:
 		material.emission = Color("d6aa68")
 
 
-func update_view(kind: String, first: bool, aiming: bool, loadout: Dictionary = {}) -> void:
+func update_view(
+	kind: String,
+	first: bool,
+	aiming: bool,
+	loadout: Dictionary = {},
+	ready_remaining_ms: float = 0.0
+) -> void:
 	if not profiles.has(kind):
 		kind = "rifle"
 	var build_key := JSON.stringify(loadout)
@@ -156,8 +188,16 @@ func update_view(kind: String, first: bool, aiming: bool, loadout: Dictionary = 
 		for key in weapons:
 			weapons[key].visible = key == kind
 		active_weapon = kind
-	var recoil := maxf(0, 1 - float(Time.get_ticks_msec() - shot_at) / 130.0) * 0.05
-	weapon_root.position = Vector3(0 if aiming else 0.24, -0.1 if aiming else -0.25, -0.48 + recoil)
+	var definition := _weapon_definition(str(loadout.get("weapon", "")))
+	var handling := WeaponHandling.profile(definition)
+	var recoil := WeaponHandling.viewmodel_recoil(
+		definition, float(Time.get_ticks_msec() - shot_at)
+	)
+	var lower := WeaponHandling.switch_lower(ready_remaining_ms, float(handling.switch_ms))
+	weapon_root.position = Vector3(
+		0.0 if aiming else 0.24, (-0.1 if aiming else -0.25) - lower, -0.48 + recoil
+	)
+	weapon_root.rotation.x = lower * 0.9
 
 
 func _exit_tree() -> void:

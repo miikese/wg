@@ -751,3 +751,12 @@ Source art and hardware performance remain explicit production gates.
   `locomotion-symmetry.test.mjs` and Godot `locomotion_symmetry_test.gd` cover
   raw clips, live layered locomotion with IK, and the toe-off snap; both fail
   on the old asymmetric GLBs.
+
+- 2026-12-22: weapon handling profiles are content-authored per weapon/class
+  (`spread`, `move_spread`, `air_spread`, `aim_spread_multiplier`, `switch_ms`,
+  `recoil_recovery_ms`). Omitted/zero values retain legacy defaults (300 ms
+  switch, 0.4 aim spread scale, 120 ms recovery) so older content stays valid;
+  validation bounds each field. The server enforces `switch_ms` through
+  `ready_ms` and computes spread with `Weapon.SpreadFor`; clients mirror the
+  same math for previews and use `ready_ms`/`recoil_recovery_ms` for viewmodel
+  dip and camera recovery. Protocol messages are unchanged.

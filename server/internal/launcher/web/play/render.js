@@ -180,7 +180,7 @@ export class Renderer {
     for(const entry of this.avatars.values())entry.seen=false;for(const entity of entities)this.avatar(entity,this.model.renderPosition(entity),dt,now);
     for(const [id,entry] of this.avatars)if(!entry.seen){entry.rig.dispose();this.drop(entry.group);this.avatars.delete(id);}
     if(this.shooterSettings){
-      const settings=this.shooterSettings;this.recoilKick=(this.recoilKick||0)*Math.exp(-dt*17);
+      const settings=this.shooterSettings;this.recoilKick=(this.recoilKick||0)*Math.exp(-dt*(this.recoilRecovery||17));
       this.camera.fov=THREE.MathUtils.lerp(this.camera.fov,this.aiming?(2*Math.atan(Math.tan(settings.fov*Math.PI/360)/(1.4*(this.scopeMagnification||1)))*180/Math.PI):this.operatorState?.sprint?Math.min(100,settings.fov+8):settings.fov,1-Math.exp(-dt*14));this.camera.updateProjectionMatrix();
       const first=settings.perspective==='first'&&!this.topDown&&!this.model.movement.traversal?.route_id&&!this.model.movement.ledge?.id;const local=this.avatars.get(this.model.selfID);if(local)local.group.visible=!first;
       if(first){this.camera.position.set(p.x,1.65+(this.model.flight?.height||0)-(this.operatorState?.slide ? .7 : this.operatorState?.crouch ? .28 : 0),p.z);this.camera.lookAt(p.x-Math.sin(this.yaw)*10,this.camera.position.y-Math.tan(this.pitch-this.recoilKick)*10,p.z-Math.cos(this.yaw)*10);}

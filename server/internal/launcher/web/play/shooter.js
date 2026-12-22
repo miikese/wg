@@ -8,6 +8,7 @@ import {bindPressAction} from './press-action.js';
 import {isTextInput,cameraDirection} from './model.js';
 import {movementRequest,presentation} from './tactical.js';
 import {CombatFeedback} from './combat-feedback.js';
+import {recoilRecoveryRate} from './weapon-handling.js';
 
 const $=id=>document.getElementById(id);
 export function movementScale(actions,config) {
@@ -75,7 +76,7 @@ export class Shooter {
     const previous=this.state;this.state=state;
     this.feedback.receive(state,now);
     this.reloadUntil=now+state.reload_ms;this.readyUntil=now+(state.ready_ms||0);
-    if(state.shots>(previous?.shots||0)){this.shotAt=now;this.renderer.recoilKick=(this.renderer.recoilKick||0)+(state.recoil??this.weapon.recoil)*.008;this.flash(now);this.sound();}
+    if(state.shots>(previous?.shots||0)){this.shotAt=now;this.renderer.recoilKick=(this.renderer.recoilKick||0)+(state.recoil??this.weapon.recoil)*.008;this.renderer.recoilRecovery=recoilRecoveryRate(this.weapon);this.flash(now);this.sound();}
     if(state.hit){this.hitUntil=now+180;const target=this.rangeTargets.get(state.hit);if(target)target.userData.hitUntil=now+180;}
   }
   receiveShot(event) {
@@ -94,7 +95,7 @@ export class Shooter {
     const pad=this.controls.pad.previous;
     this.actions.set('fire','pad',!blocked&&!!pad?.has(7));this.actions.set('aim','pad',!blocked&&!!pad?.has(6));this.actions.set('sprint','pad',!blocked&&!!pad?.has(10));
     this.renderer.scopeMagnification=this.state?.magnification||1;
-    const aiming=this.actions.held('aim');this.weaponView.update(this.weapon.class,this.settings.perspective==='first',aiming,now,this.shotAt,this.state?.loadout||{weapon:this.weapon.id});
+    const aiming=this.actions.held('aim');this.weaponView.update(this.weapon.class,this.settings.perspective==='first',aiming,now,this.shotAt,this.state?.loadout||{weapon:this.weapon.id},this.readyUntil||0);
     this.controls.speedScale=blocked?1:movementScale(this.actions,this.model.content.hub.movement);
     this.renderer.aiming=aiming;
     const intent=this.model.intent||{x:0,z:0};

@@ -140,13 +140,10 @@ func (w *World) traceShot(z *zone, p *player, intent combat.Intent, state combat
 	if z.cfg.Movement != nil {
 		runSpeed *= z.cfg.Movement.Run
 	}
-	spread := weapon.Spread + math.Min(1, math.Hypot(p.entity.Movement.Velocity.X, p.entity.Movement.Velocity.Z)/runSpeed)*weapon.MoveSpread
-	if p.movement != nil && p.movement.Aim {
-		spread *= .4
-	}
-	if p.entity.Flight.Height > p.entity.Flight.Ground+.05 {
-		spread += weapon.AirSpread
-	}
+	speedFraction := math.Hypot(p.entity.Movement.Velocity.X, p.entity.Movement.Velocity.Z) / runSpeed
+	aiming := p.movement != nil && p.movement.Aim
+	airborne := p.entity.Flight.Height > p.entity.Flight.Ground+.05
+	spread := weapon.SpreadFor(speedFraction, aiming, airborne)
 	seed := float64(state.Shots) * 2.399963229728653
 	yaw := intent.Yaw + math.Sin(seed)*spread
 	pitch := intent.Pitch + math.Cos(seed*1.7)*spread

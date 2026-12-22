@@ -10,6 +10,7 @@ var actors: Dictionary = {}
 var city
 var practice_range
 var combat_state: Dictionary = {}
+var combat_ready_at := 0
 var camera_focus := Vector3.ZERO
 var camera_focus_ready := false
 var camera: Camera3D
@@ -300,7 +301,8 @@ func _process(delta: float) -> void:
 			kind,
 			first_person and not traversing,
 			operator_state.get("aim", false),
-			combat_state.get("loadout", {})
+			combat_state.get("loadout", {}),
+			maxf(0.0, float(combat_ready_at - Time.get_ticks_msec()))
 		)
 	if is_instance_valid(practice_range):
 		practice_range.update_actors(
@@ -353,8 +355,12 @@ func _process(delta: float) -> void:
 			),
 			visual_position.y
 		)
+		var view_pitch := pitch
+		if is_instance_valid(practice_range):
+			view_pitch = clampf(pitch + practice_range.camera_recoil(), -1.4, 1.4)
 		camera.look_at(
-			camera.position + Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
+			camera.position
+			+ Vector3(-sin(yaw) * cos(view_pitch), sin(view_pitch), -cos(yaw) * cos(view_pitch))
 		)
 
 
@@ -454,5 +460,6 @@ func look(relative: Vector2) -> void:
 
 func receive_combat(state: Dictionary) -> void:
 	combat_state = state
+	combat_ready_at = Time.get_ticks_msec() + int(state.get("ready_ms", 0))
 	if is_instance_valid(practice_range):
 		practice_range.receive(state)

@@ -86,3 +86,57 @@ func TestAnglesWeaponSwitchAndValidation(t *testing.T) {
 		t.Fatal("zero cooldown accepted")
 	}
 }
+
+func TestWeaponHandlingProfilesDriveSwitchAimAndSpread(t *testing.T) {
+	w := Weapon{Spread: .002, MoveSpread: .008, AirSpread: .02}
+	if w.SwitchDelay() != 300*time.Millisecond || math.Abs(w.AimSpreadScale()-.4) > 1e-9 || w.RecoilRecovery() != 120*time.Millisecond {
+		t.Fatalf("legacy defaults changed: %v %v %v", w.SwitchDelay(), w.AimSpreadScale(), w.RecoilRecovery())
+	}
+	w.SwitchMS, w.AimSpreadMultiplier, w.RecoilRecoveryMS = 450, .2, 175
+	if w.SwitchDelay() != 450*time.Millisecond || math.Abs(w.AimSpreadScale()-.2) > 1e-9 || w.RecoilRecovery() != 175*time.Millisecond {
+		t.Fatal("authored handling ignored")
+	}
+	if got, want := w.SpreadFor(.5, false, false), .006; math.Abs(got-want) > 1e-9 {
+		t.Fatalf("moving spread = %v, want %v", got, want)
+	}
+	if got, want := w.SpreadFor(.5, true, false), .006*.2; math.Abs(got-want) > 1e-9 {
+		t.Fatalf("aim spread = %v, want %v", got, want)
+	}
+	if got, want := w.SpreadFor(2, false, true), .010+.02; math.Abs(got-want) > 1e-9 {
+		t.Fatalf("air spread = %v, want %v", got, want)
+	}
+	c := fixture()
+	c.Weapons[1].SwitchMS = 450
+	c.Weapons[1].AimSpreadMultiplier = .2
+	c.Weapons[1].RecoilRecoveryMS = 175
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	s := New(c)
+	now := time.Unix(100, 0)
+	clear := func(float64, float64, float64, float64) bool { return true }
+	state, err := s.Apply(c, Intent{Action: "switch", Weapon: "pistol"}, 0, 0, 0, now, clear)
+	if err != nil || state.ReadyMS != 450 {
+		t.Fatalf("switch delay = %d (%v), want 450", state.ReadyMS, err)
+	}
+	if state, _ = s.Apply(c, Intent{Action: "fire"}, 0, 0, 0, now.Add(449*time.Millisecond), clear); state.Shots != 0 {
+		t.Fatal("custom switch delay ended early")
+	}
+	if state, _ = s.Apply(c, Intent{Action: "fire"}, 0, 0, 0, now.Add(450*time.Millisecond), clear); state.Shots != 1 {
+		t.Fatal("custom switch delay did not end")
+	}
+	for _, mutate := range []func(*Weapon){
+		func(w *Weapon) { w.SwitchMS = 50 },
+		func(w *Weapon) { w.SwitchMS = 2000 },
+		func(w *Weapon) { w.AimSpreadMultiplier = .01 },
+		func(w *Weapon) { w.AimSpreadMultiplier = 1.5 },
+		func(w *Weapon) { w.RecoilRecoveryMS = 10 },
+		func(w *Weapon) { w.RecoilRecoveryMS = 2000 },
+	} {
+		bad := fixture()
+		mutate(&bad.Weapons[0])
+		if bad.Validate() == nil {
+			t.Fatal("invalid handling accepted")
+		}
+	}
+}

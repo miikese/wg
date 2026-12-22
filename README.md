@@ -475,6 +475,20 @@ there is no protocol change.
 Focused checks: `node --test server/internal/launcher/web/play/tests/gun-effects.test.mjs`
 and native `tests/gun_effects_test.gd` through `client/tools/check.py`.
 
+### Weapon handling feel (2026-12-22)
+
+Each weapon class now has data-authored handling in `content/world.json`:
+base/moving/airborne spread, aim spread multiplier, switch delay and recoil
+recovery. The Go server validates the profiles, enforces each weapon's switch
+delay in `ready_ms`, and computes spread from authoritative movement, aim and
+airborne state. Both clients mirror the spread math and use `ready_ms` for a
+viewmodel switch dip and each weapon's recovery window for camera/viewmodel
+recoil. No protocol message changed.
+
+Focused checks: `go test ./server/internal/combat ./server/internal/world`,
+`node --test server/internal/launcher/web/play/tests/weapon-handling.test.mjs`,
+and native `tests/weapon_handling_test.gd` through `client/tools/check.py`.
+
 ### Health and shooting direction
 
 Both clients show authoritative HP, recent `-HP` loss, a trailing damage bar and a

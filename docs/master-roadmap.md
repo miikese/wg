@@ -47,7 +47,7 @@ but device gate open · `[ ]` not started.
 - [x] Hit zones (head/body/limb), material penetration, glass destruction
 - [x] Muzzle flash/light/smoke at baked `muzzle_socket` + shell casings from
       `ejection_port`, pooled and allocation-free in both clients
-- [ ] Weapon-specific handling feel tuning per class (data-driven polish)
+- [x] Weapon-specific handling feel tuning per class (data-driven spread/aim/switch/recoil profiles)
 - [ ] More weapon variants per class (content expansion)
 
 ## 4. Gunsmith and loadouts

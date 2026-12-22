@@ -6,6 +6,28 @@ without explicit permission).
 
 ## 2026-12-22
 
+### Data-driven per-class weapon handling
+
+- `content/world.json` and synced `client/data/world.json` now author explicit
+  `spread`, `move_spread`, `air_spread`, `aim_spread_multiplier`, `switch_ms`
+  and `recoil_recovery_ms` for all 13 weapons across 7 classes; every class has
+  a distinct handling profile (e.g. snipers draw slower and aim tighter than
+  SMGs).
+- Go `combat.Weapon` validates these fields and uses `SwitchDelay()` for the
+  server-enforced draw/ready window (reflected in `ready_ms`) and `SpreadFor()`
+  for authoritative shot spread in `world/shooting.go`, replacing the
+  hardcoded 300 ms switch and 0.4 aim multiplier. Omitted/zero values retain
+  those legacy defaults. No protocol message shape changed.
+- Browser `weapon-handling.js` and Godot `weapon_handling.gd` mirror the server
+  spread math and drive viewmodel switch dips from `ready_ms` plus data-authored
+  recoil amplitude and recovery windows in both clients' first-person camera
+  and weapon viewmodels.
+- Tests: Go `TestWeaponHandlingProfilesDriveSwitchAimAndSpread` and
+  `TestWeaponContentAuthorsDistinctHandlingProfiles`; browser
+  `weapon-handling.test.mjs` (defaults, 13 profiles, curves, viewmodel switch
+  and recoil); Godot `weapon_handling_test.gd` (helper + `ShooterRange`
+  integration).
+
 ### Issue 2 — symmetric locomotion, layered upper body and foot IK
 
 - Root cause: the authored walk/run/backward/strafe cycles had asymmetric

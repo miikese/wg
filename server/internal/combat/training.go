@@ -10,24 +10,72 @@ import (
 
 // Weapon defines distinct handling characteristics in world content.
 type Weapon struct {
-	Reserve      int      `json:"reserve,omitempty"`
-	ID           string   `json:"id"`
-	Name         string   `json:"name"`
-	Class        string   `json:"class"`
-	Asset        string   `json:"asset,omitempty"`
-	Penetration  float64  `json:"penetration,omitempty"`
-	Spread       float64  `json:"spread,omitempty"`
-	MoveSpread   float64  `json:"move_spread,omitempty"`
-	AirSpread    float64  `json:"air_spread,omitempty"`
-	Pellets      int      `json:"pellets,omitempty"`
-	PelletSpread float64  `json:"pellet_spread,omitempty"`
-	FireModes    []string `json:"fire_modes,omitempty"`
-	Magazine     int      `json:"magazine"`
-	IntervalMS   int      `json:"interval_ms"`
-	ReloadMS     int      `json:"reload_ms"`
-	Damage       int      `json:"damage"`
-	Range        float64  `json:"range"`
-	Recoil       float64  `json:"recoil"`
+	Reserve             int      `json:"reserve,omitempty"`
+	ID                  string   `json:"id"`
+	Name                string   `json:"name"`
+	Class               string   `json:"class"`
+	Asset               string   `json:"asset,omitempty"`
+	Penetration         float64  `json:"penetration,omitempty"`
+	Spread              float64  `json:"spread,omitempty"`
+	MoveSpread          float64  `json:"move_spread,omitempty"`
+	AirSpread           float64  `json:"air_spread,omitempty"`
+	AimSpreadMultiplier float64  `json:"aim_spread_multiplier,omitempty"`
+	Pellets             int      `json:"pellets,omitempty"`
+	PelletSpread        float64  `json:"pellet_spread,omitempty"`
+	FireModes           []string `json:"fire_modes,omitempty"`
+	Magazine            int      `json:"magazine"`
+	IntervalMS          int      `json:"interval_ms"`
+	ReloadMS            int      `json:"reload_ms"`
+	SwitchMS            int      `json:"switch_ms,omitempty"`
+	RecoilRecoveryMS    int      `json:"recoil_recovery_ms,omitempty"`
+	Damage              int      `json:"damage"`
+	Range               float64  `json:"range"`
+	Recoil              float64  `json:"recoil"`
+}
+
+const (
+	defaultSwitchMS         = 300
+	defaultAimSpreadScale   = .4
+	defaultRecoilRecoveryMS = 120
+)
+
+// SwitchDelay is the server-enforced draw/ready window for this weapon.
+func (w Weapon) SwitchDelay() time.Duration {
+	ms := w.SwitchMS
+	if ms == 0 {
+		ms = defaultSwitchMS
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// AimSpreadScale multiplies movement/base spread while aiming.
+func (w Weapon) AimSpreadScale() float64 {
+	if w.AimSpreadMultiplier == 0 {
+		return defaultAimSpreadScale
+	}
+	return w.AimSpreadMultiplier
+}
+
+// RecoilRecovery is the client presentation recovery constant in milliseconds.
+func (w Weapon) RecoilRecovery() time.Duration {
+	ms := w.RecoilRecoveryMS
+	if ms == 0 {
+		ms = defaultRecoilRecoveryMS
+	}
+	return time.Duration(ms) * time.Millisecond
+}
+
+// SpreadFor derives shot cone radius from authoritative movement state.
+func (w Weapon) SpreadFor(speedFraction float64, aiming, airborne bool) float64 {
+	speedFraction = math.Max(0, math.Min(1, speedFraction))
+	spread := w.Spread + speedFraction*w.MoveSpread
+	if aiming {
+		spread *= w.AimSpreadScale()
+	}
+	if airborne {
+		spread += w.AirSpread
+	}
+	return spread
 }
 
 // Target is an authored practice silhouette; clients never supply hits.
@@ -78,8 +126,11 @@ func (c *Config) Validate() error {
 		if w.ID == "" || seen[w.ID] || w.Reserve < 0 || w.Reserve > 600 || w.Magazine < 1 || w.Magazine > 100 || w.IntervalMS < 80 || w.IntervalMS > 3000 || w.ReloadMS < 300 || w.ReloadMS > 10000 || w.Damage < 1 || w.Damage > 100 || !finite(w.Range, w.Recoil) || w.Range <= 0 || w.Range > 200 || w.Recoil < 0 || w.Recoil > 10 {
 			return fmt.Errorf("invalid weapon %q", w.ID)
 		}
-		if !finite(w.Penetration, w.Spread, w.MoveSpread, w.AirSpread, w.PelletSpread) || w.Penetration < 0 || w.Penetration > 10 || w.Spread < 0 || w.MoveSpread < 0 || w.AirSpread < 0 || w.Spread+w.MoveSpread+w.AirSpread > .15 || w.Pellets < 0 || w.Pellets > 12 || w.PelletSpread < 0 || w.PelletSpread > .12 || w.Pellets > 1 && (w.PelletSpread == 0 || w.Pellets > w.Damage) {
+		if !finite(w.Penetration, w.Spread, w.MoveSpread, w.AirSpread, w.AimSpreadMultiplier, w.PelletSpread) || w.Penetration < 0 || w.Penetration > 10 || w.Spread < 0 || w.MoveSpread < 0 || w.AirSpread < 0 || w.Spread+w.MoveSpread+w.AirSpread > .15 || w.Pellets < 0 || w.Pellets > 12 || w.PelletSpread < 0 || w.PelletSpread > .12 || w.Pellets > 1 && (w.PelletSpread == 0 || w.Pellets > w.Damage) {
 			return errors.New("invalid weapon ballistics")
+		}
+		if w.SwitchMS != 0 && (w.SwitchMS < 100 || w.SwitchMS > 1500) || w.AimSpreadMultiplier != 0 && (w.AimSpreadMultiplier < .05 || w.AimSpreadMultiplier > 1) || w.RecoilRecoveryMS != 0 && (w.RecoilRecoveryMS < 40 || w.RecoilRecoveryMS > 1000) {
+			return errors.New("invalid weapon handling")
 		}
 		for _, mode := range w.FireModes {
 			if mode != "semi" && mode != "auto" {
@@ -233,8 +284,9 @@ func (s *Session) Apply(c *Config, i Intent, x, y, z float64, now time.Time, cle
 		s.state.Loadout = *i.Loadout
 		s.state.Weapon = i.Loadout.Weapon
 		s.state.Ammo = s.ammo[s.state.Weapon]
-		s.switchUntil = now.Add(300 * time.Millisecond)
+		s.switchUntil = now.Add(selected.SwitchDelay())
 		s.handling(c)
+		s.state.ReadyMS = max(0, s.nextShot.Sub(now).Milliseconds(), s.switchUntil.Sub(now).Milliseconds())
 		return s.state, nil
 	}
 	if i.Action == "switch" {
@@ -252,7 +304,8 @@ func (s *Session) Apply(c *Config, i Intent, x, y, z float64, now time.Time, cle
 				s.state.Loadout = Loadout{Weapon: w.ID}
 				s.handling(c)
 				s.state.Ammo = s.ammo[w.ID]
-				s.switchUntil = now.Add(300 * time.Millisecond)
+				s.switchUntil = now.Add(w.SwitchDelay())
+				s.state.ReadyMS = max(0, s.nextShot.Sub(now).Milliseconds(), s.switchUntil.Sub(now).Milliseconds())
 				return s.state, nil
 			}
 		}
