@@ -28,11 +28,11 @@ type Point struct {
 // Agent is one live, server-owned actor. Exported fields marked "owner-write"
 // are set by the simulation owner after each Step; the rest are owned here.
 type Agent struct {
-	ID    string
-	Name  string
-	Kind  string // "guard" engages hostiles, "civilian" flees them.
-	X, Z  float64
-	Yaw   float64
+	ID          string
+	Name        string
+	Kind        string // "guard" engages hostiles, "civilian" flees them.
+	X, Z        float64
+	Yaw         float64
 	Health, Max int
 
 	Brain   *brain.Brain
@@ -43,23 +43,23 @@ type Agent struct {
 	Route   []Point        // content-authored patrol waypoints
 
 	// Per-tick intent, consumed by the owner after Step returns.
-	Moving      bool
-	MoveX, MoveZ float64 // unit horizontal direction when Moving
-	Speed       float64  // desired metres/second the owner applies
-	Firing      bool
+	Moving           bool
+	MoveX, MoveZ     float64 // unit horizontal direction when Moving
+	Speed            float64 // desired metres/second the owner applies
+	Firing           bool
 	AimYaw, AimPitch float64
-	State       string // latest FSM state name, for replication
+	State            string // latest FSM state name, for replication
 
 	// Internal decision state; do not touch from the owner.
-	Target     string
-	Shots      uint64 // cartridge count, deterministic seed for spread
-	hasKnown   bool
+	Target         string
+	Shots          uint64 // cartridge count, deterministic seed for spread
+	hasKnown       bool
 	knownX, knownZ float64
-	knownAt    time.Time
-	reactionID string
-	reactionAt time.Time
-	routeIdx   int
-	memories   perception.Memories
+	knownAt        time.Time
+	reactionID     string
+	reactionAt     time.Time
+	routeIdx       int
+	memories       perception.Memories
 }
 
 // SetPosition lets the owner write the collision-clamped position back so the

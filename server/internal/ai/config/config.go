@@ -16,8 +16,8 @@ import (
 type Profile struct {
 	ID          string        `json:"id"`
 	Reaction    time.Duration `json:"reaction_ms"`
-	Accuracy    float64       `json:"accuracy"`      // 0..1 effective hit scale
-	DamageMult  float64       `json:"damage_mult"`   // applied to weapon damage
+	Accuracy    float64       `json:"accuracy"`    // 0..1 effective hit scale
+	DamageMult  float64       `json:"damage_mult"` // applied to weapon damage
 	Health      int           `json:"health"`
 	VisionRange float64       `json:"vision_range_m"`
 	VisionCone  float64       `json:"vision_cone_deg"` // full cone width, degrees

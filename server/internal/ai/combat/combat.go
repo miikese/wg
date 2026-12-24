@@ -14,12 +14,12 @@ import (
 // copies values from its own validated definitions so this package stays free
 // of any combat dependency and remains unit-testable in isolation.
 type Weapon struct {
-	ID         string
-	Interval   time.Duration
-	Reload     time.Duration
-	Mag        int
-	Damage     int
-	Range      float64
+	ID          string
+	Interval    time.Duration
+	Reload      time.Duration
+	Mag         int
+	Damage      int
+	Range       float64
 	Penetration float64
 }
 

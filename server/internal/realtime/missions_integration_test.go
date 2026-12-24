@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -51,7 +52,10 @@ func TestMissionGatewayAuthorityAndBoard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clock, err := world.NewClock(time.Now(), 24*time.Minute, content.Clock)
+	// Pin the clock to midday ("day" phase) so the board is deterministic
+	// regardless of wall clock: half the day length before now, and the 24 min
+	// day makes the current fraction 0.5, inside [day, dusk).
+	clock, err := world.NewClock(time.Now().Add(-12*time.Minute), 24*time.Minute, content.Clock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +109,17 @@ func TestMissionGatewayAuthorityAndBoard(t *testing.T) {
 			var board struct {
 				Missions []missions.Definition `json:"missions"`
 			}
-			if err := json.NewDecoder(res.Body).Decode(&board); err != nil || len(board.Missions) != len(ds) {
+			// The board is filtered by character level and the current world
+			// phase; expect exactly the runnable definitions for the pinned day phase.
+			day := 0
+			for _, d := range ds {
+				if d.Type == "solo" || d.Partner != nil || d.Group != nil {
+					if slices.Contains(d.TimeOfDay, "day") {
+						day++
+					}
+				}
+			}
+			if err := json.NewDecoder(res.Body).Decode(&board); err != nil || len(board.Missions) != day {
 				t.Fatal(board, err)
 			}
 		}

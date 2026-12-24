@@ -7,9 +7,9 @@ import (
 	"slices"
 	"time"
 
+	aicombat "github.com/project-mission/project-mission/server/internal/ai/combat"
 	"github.com/project-mission/project-mission/server/internal/ai/host"
 	"github.com/project-mission/project-mission/server/internal/ai/perception"
-	aicombat "github.com/project-mission/project-mission/server/internal/ai/combat"
 	"github.com/project-mission/project-mission/server/internal/combat"
 	"github.com/project-mission/project-mission/server/internal/locomotion"
 	"github.com/project-mission/project-mission/server/internal/protocol"
@@ -18,18 +18,18 @@ import (
 
 // GuardDefinition is immutable mission content, not a client-controlled actor.
 type GuardDefinition struct {
-	ID             string          `json:"id"`
-	Name           string          `json:"name"`
-	Position       protocol.Vector `json:"position"`
-	Weapon         string          `json:"weapon"`
-	Health         int             `json:"health"`
-	Damage         int             `json:"damage"`
-	Speed          float64         `json:"speed"`
-	Range          float64         `json:"range"`
-	EngageDistance float64         `json:"engage_distance"`
-	IntervalMS     int             `json:"interval_ms"`
-	Profile        string          `json:"profile,omitempty"` // ai difficulty id; "normal" when empty
-	Route          []protocol.Vector `json:"route,omitempty"` // optional patrol waypoints
+	ID             string            `json:"id"`
+	Name           string            `json:"name"`
+	Position       protocol.Vector   `json:"position"`
+	Weapon         string            `json:"weapon"`
+	Health         int               `json:"health"`
+	Damage         int               `json:"damage"`
+	Speed          float64           `json:"speed"`
+	Range          float64           `json:"range"`
+	EngageDistance float64           `json:"engage_distance"`
+	IntervalMS     int               `json:"interval_ms"`
+	Profile        string            `json:"profile,omitempty"` // ai difficulty id; "normal" when empty
+	Route          []protocol.Vector `json:"route,omitempty"`   // optional patrol waypoints
 }
 
 type guard struct {
@@ -117,7 +117,9 @@ func newEncounter(d Definition) *encounter {
 	// Host engine: perception + FSM + fire discipline for every guard. The owner
 	// (this encounter) resolves all ballistics through its own combat path.
 	ai := host.NewSystem(host.Host{
-		LOS:      func(ax, az, bx, bz float64) bool { return e.grid.LineOfSight(protocol.Vector{X: ax, Z: az}, protocol.Vector{X: bx, Z: bz}) },
+		LOS: func(ax, az, bx, bz float64) bool {
+			return e.grid.LineOfSight(protocol.Vector{X: ax, Z: az}, protocol.Vector{X: bx, Z: bz})
+		},
 		Occupied: func(x, z float64) bool { return !e.grid.Clear(protocol.Vector{X: x, Z: z}, .4) },
 		OnFire:   e.agentFire,
 	})

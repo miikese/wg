@@ -18,7 +18,7 @@ func testWeapon() *combat.Weapon {
 func guardAgent(id string, x, z float64, profile config.Profile, w *combat.Weapon) *Agent {
 	a := &Agent{
 		ID: id, Name: "Guard " + id, Kind: "guard", X: x, Z: z,
-		Yaw: 3.141592653589793, // face +Z so a hostile at (x, z+10) is in the cone
+		Yaw:    3.141592653589793, // face +Z so a hostile at (x, z+10) is in the cone
 		Health: 100, Max: 100, Profile: profile, Weapon: w, Engage: 8,
 	}
 	return a
@@ -170,4 +170,3 @@ func TestNavigationBlockAndPath(t *testing.T) {
 	}
 	defer navigation.NewGrid(0, 0, 1, 1, .5).Block(100, 100, 1) // keep the import referenced
 }
-
