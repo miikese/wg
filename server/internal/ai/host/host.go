@@ -1,0 +1,355 @@
+// Package host wires the pure ai sub-packages (brain, perception, combat,
+// config) into a single fixed-rate tick that a simulation owner — a mission
+// instance or a world zone — drives.
+//
+// The owner stays authoritative: this package only decides what an agent
+// wants (where to walk, whether to fire, where to aim). The owner resolves
+// collision and ballistics through its own combat path and writes true
+// positions back with SetPosition, so a wall can never give an agent a free
+// shot or a bad one. The engine adds no goroutines and trusts nothing from
+// clients.
+package host
+
+import (
+	"math"
+	"time"
+
+	"github.com/project-mission/project-mission/server/internal/ai/brain"
+	"github.com/project-mission/project-mission/server/internal/ai/combat"
+	"github.com/project-mission/project-mission/server/internal/ai/config"
+	"github.com/project-mission/project-mission/server/internal/ai/perception"
+)
+
+// Point is a horizontal world-space position used for patrol routes.
+type Point struct {
+	X, Z float64
+}
+
+// Agent is one live, server-owned actor. Exported fields marked "owner-write"
+// are set by the simulation owner after each Step; the rest are owned here.
+type Agent struct {
+	ID    string
+	Name  string
+	Kind  string // "guard" engages hostiles, "civilian" flees them.
+	X, Z  float64
+	Yaw   float64
+	Health, Max int
+
+	Brain   *brain.Brain
+	Fire    combat.FireState
+	Profile config.Profile
+	Weapon  *combat.Weapon // guard weapon stats; nil for unarmed civilians
+	Engage  float64        // stand-and-fire range in metres
+	Route   []Point        // content-authored patrol waypoints
+
+	// Per-tick intent, consumed by the owner after Step returns.
+	Moving      bool
+	MoveX, MoveZ float64 // unit horizontal direction when Moving
+	Speed       float64  // desired metres/second the owner applies
+	Firing      bool
+	AimYaw, AimPitch float64
+	State       string // latest FSM state name, for replication
+
+	// Internal decision state; do not touch from the owner.
+	Target     string
+	Shots      uint64 // cartridge count, deterministic seed for spread
+	hasKnown   bool
+	knownX, knownZ float64
+	knownAt    time.Time
+	reactionID string
+	reactionAt time.Time
+	routeIdx   int
+	memories   perception.Memories
+}
+
+// SetPosition lets the owner write the collision-clamped position back so the
+// next tick decides from true geometry, never a pre-collision estimate.
+func (a *Agent) SetPosition(x, z float64) { a.X, a.Z = x, z }
+
+// StartRecall asks the agent to investigate a recent observations position.
+func (a *Agent) StartRecall(x, z float64, now time.Time) {
+	a.hasKnown = true
+	a.knownX, a.knownZ, a.knownAt = x, z, now
+}
+
+// Host carries the narrow service surfaces the owner supplies, so this package
+// stays free of world/combat imports.
+type Host struct {
+	// LOS reports whether the horizontal segment is unobstructed by geometry.
+	LOS func(ax, az, bx, bz float64) bool
+	// Occupied reports whether the point is inside blocking geometry (agent
+	// clearance). When nil, agents move in straight lines.
+	Occupied func(x, z float64) bool
+	// OnFire is called when an agent's shot passes cadence and magazine checks.
+	// The owner resolves ballistics through its authoritative combat path using
+	// the agent's position, AimYaw and AimPitch. The cartridge is consumed
+	// inside Step so the next decision sees the new magazine.
+	OnFire func(a *Agent)
+}
+
+// System advances a population on one fixed tick.
+type System struct {
+	agents map[string]*Agent
+	host   Host
+	now    time.Time
+}
+
+// NewSystem builds an engine calling the provided narrow services.
+func NewSystem(host Host) *System {
+	return &System{agents: make(map[string]*Agent), host: host}
+}
+
+// Add registers a live agent; Profile and Weapon must be set before the first
+// Step. A guard's magazine is primed from its weapon here.
+func (s *System) Add(a *Agent) {
+	if a.Brain == nil {
+		a.Brain = brain.New()
+	}
+	if a.memories == nil {
+		a.memories = perception.Memories{}
+	}
+	if a.Weapon != nil {
+		a.Fire.Init(a.Weapon)
+	}
+	s.agents[a.ID] = a
+}
+
+// Remove drops an agent by id and returns it, or nil.
+func (s *System) Remove(id string) *Agent {
+	a, ok := s.agents[id]
+	if !ok {
+		return nil
+	}
+	delete(s.agents, id)
+	return a
+}
+
+// Agent returns a live agent by id, or nil.
+func (s *System) Agent(id string) *Agent { return s.agents[id] }
+
+// Agents returns the live population in no particular order.
+func (s *System) Agents() []*Agent {
+	all := make([]*Agent, 0, len(s.agents))
+	for _, a := range s.agents {
+		all = append(all, a)
+	}
+	return all
+}
+
+// Step advances every agent one fixed dt. hostiles are server-derived
+// perception targets (the player entity), noises are server-authored gunshots.
+// Dead hostiles must be filtered by the caller before Step.
+func (s *System) Step(now time.Time, dt float64, hostiles []perception.Target, noises []perception.Noise) {
+	s.now = now
+	for _, a := range s.Agents() {
+		if a.Health <= 0 {
+			a.State, a.Moving, a.Firing = "dead", false, false
+			a.MoveX, a.MoveZ = 0, 0
+			continue
+		}
+		a.Fire.Refresh(now, a.Weapon)
+		a.Moving, a.Firing = false, false
+		a.MoveX, a.MoveZ = 0, 0
+
+		vis, visD := s.sense(a, hostiles, now)
+		gunfire := s.heardGunfire(a, noises)
+
+		in := brain.Input{
+			Gunfire:    gunfire,
+			HasRoute:   len(a.Route) > 0,
+			Aggressive: a.Kind == "guard",
+			HealthFrac: float64(a.Health) / float64(a.Max),
+			LastKnown:  a.hasKnown && now.Sub(a.knownAt) <= a.Profile.Memory,
+		}
+		if vis != nil {
+			in.HostileRange = visD
+		}
+		state := a.Brain.Step(now, in)
+		a.State = state.String()
+
+		switch state {
+		case brain.Dead:
+			continue
+		case brain.Flee:
+			if vis != nil {
+				s.steer(a, a.X-vis.X, a.Z-vis.Z, a.Profile.Speed*1.2)
+			}
+		case brain.Attack:
+			if vis == nil {
+				if a.hasKnown {
+					s.steer(a, a.knownX-a.X, a.knownZ-a.Z, a.Profile.Speed*1.1)
+				}
+				break
+			}
+			a.aimAt(vis.X, vis.Z)
+			if visD > a.Engage {
+				s.steer(a, vis.X-a.X, vis.Z-a.Z, a.Profile.Speed*1.25)
+			} else {
+				a.Moving = false
+			}
+			if visD <= a.weaponRange() {
+				s.decideFire(a, now, visD, vis)
+			}
+		case brain.Chase:
+			x, z := a.knownX, a.knownZ
+			if vis != nil {
+				x, z = vis.X, vis.Z
+			}
+			s.steer(a, x-a.X, z-a.Z, a.Profile.Speed*1.3)
+			if vis != nil {
+				a.aimAt(x, z)
+			}
+		case brain.Investigate:
+			if !a.hasKnown {
+				break
+			}
+			s.steer(a, a.knownX-a.X, a.knownZ-a.Z, a.Profile.Speed)
+			if math.Hypot(a.knownX-a.X, a.knownZ-a.Z) <= a.Profile.Speed*dt+.05 {
+				a.hasKnown = false
+			}
+		case brain.Patrol:
+			if len(a.Route) == 0 {
+				break
+			}
+			wp := a.Route[a.routeIdx]
+			s.steer(a, wp.X-a.X, wp.Z-a.Z, a.Profile.Speed*.7)
+			if math.Hypot(wp.X-a.X, wp.Z-a.Z) <= .5 {
+				a.routeIdx = (a.routeIdx + 1) % len(a.Route)
+			}
+		}
+
+		// Integrate the intent into a new position. The owner may override by
+		// writing SetPosition after Step; without one, the engine applies
+		// straight-line movement with an optional obstacle callback clamping
+		// agent motion out of geometry.
+		if a.Moving {
+			dx, dz := a.MoveX, a.MoveZ
+			step := a.Speed * dt
+			nx, nz := a.X+dx*step, a.Z+dz*step
+			if s.host.Occupied == nil || !s.host.Occupied(nx, nz) {
+				a.X, a.Z = nx, nz
+			}
+		}
+	}
+}
+
+// sense finds the nearest visible hostile, records a fresh memory, and returns
+// it with its distance.
+func (s *System) sense(a *Agent, hostiles []perception.Target, now time.Time) (*perception.Target, float64) {
+	los := s.host.LOS
+	if los == nil {
+		los = func(float64, float64, float64, float64) bool { return true }
+	}
+	var vis *perception.Target
+	var visD float64
+	for i := range hostiles {
+		h := hostiles[i]
+		if !perception.Visible(a.X, a.Z, a.Yaw, a.Profile.VisionCone/2, a.Profile.VisionRange, h, los) {
+			continue
+		}
+		d := distance(a.X, a.Z, h.X, h.Z)
+		if vis == nil || d < visD {
+			vis, visD = &hostiles[i], d
+		}
+	}
+	if vis != nil {
+		a.memories.Remember(now, *vis)
+		a.Target = vis.ID
+		a.hasKnown = true
+		a.knownX, a.knownZ, a.knownAt = vis.X, vis.Z, now
+	} else if a.Target != "" {
+		a.Target = ""
+	}
+	a.memories.Forget(now, a.Profile.Memory)
+	return vis, visD
+}
+
+// heardGunfire reports whether any current gunshot is within the profile's
+// hearing range of the agent (bounded by the noise's own radius). Noises the
+// owner passes are already server-authored for this tick; future noises are
+// skipped so a stale event cannot be heard.
+func (s *System) heardGunfire(a *Agent, noises []perception.Noise) bool {
+	for _, n := range noises {
+		if n.At.After(s.now) {
+			continue
+		}
+		if distance(a.X, a.Z, n.X, n.Z) <= min(a.Profile.Hearing, n.Radius) {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *Agent) weaponRange() float64 {
+	if a.Weapon == nil {
+		return 0
+	}
+	return a.Weapon.Range
+}
+
+// aimAt points the agent at an absolute world position. Eye height is 1.5 m
+// above ground; the chest hit box sits at ~1.0 m, matching the authoritative
+// combat model used for player shots.
+func (a *Agent) aimAt(x, z float64) {
+	dx, dz := x-a.X, z-a.Z
+	d := math.Hypot(dx, dz)
+	if d < 1e-9 {
+		return
+	}
+	a.Yaw = math.Atan2(-dx, -dz)
+	a.AimYaw = a.Yaw
+	a.AimPitch = math.Atan2(-.5, d)
+}
+
+// decideFire applies the profile reaction delay once per new target, then the
+// weapon's cadence/magazine discipline and accuracy. A legal shot notifies the
+// owner and consumes one cartridge so the next tick reflects the new mag.
+func (s *System) decideFire(a *Agent, now time.Time, visD float64, vis *perception.Target) {
+	if a.reactionID != vis.ID {
+		a.reactionID = vis.ID
+		a.reactionAt = now
+	}
+	if now.Sub(a.reactionAt) < a.Profile.Reaction {
+		return
+	}
+	w := a.Weapon
+	if w == nil {
+		return
+	}
+	if a.Fire.NeedsReload(w) {
+		a.Fire.StartReload(now, w)
+		a.Firing = false
+		return
+	}
+	if !a.Fire.CanShoot(now, w) {
+		return
+	}
+	spread := combat.Spread(a.Profile.Accuracy, visD, vis.Moving)
+	if spread > 0 {
+		seed := float64(a.Shots) * 2.399963229728653
+		a.AimYaw += math.Sin(seed) * spread
+		a.AimPitch += math.Cos(seed*1.7) * spread
+	}
+	a.Fire.Track(now, w)
+	a.Shots++
+	a.Firing = true
+	if s.host.OnFire != nil {
+		s.host.OnFire(a)
+	}
+}
+
+// steer points the walk intent at a horizontal displacement and flags the
+// agent as moving.
+func (s *System) steer(a *Agent, dx, dz, speed float64) {
+	d := math.Hypot(dx, dz)
+	if d < 1e-9 {
+		a.Moving = false
+		return
+	}
+	a.Moving = true
+	a.MoveX, a.MoveZ = dx/d, dz/d
+	a.Speed = speed
+	a.Yaw = math.Atan2(-dx, -dz)
+}
+
+func distance(ax, az, bx, bz float64) float64 { return math.Hypot(ax-bx, az-bz) }

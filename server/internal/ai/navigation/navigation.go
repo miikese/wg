@@ -85,8 +85,8 @@ func (g *Grid) Block(x, z, radius float64) {
 			if c < 0 || c >= g.cols || r < 0 || r >= g.rows {
 				continue
 			}
-			cx, cz := g.cellCenter(c, r)
-			if math.Hypot(cx-x, cz-z) <= radius {
+			center := g.cellCenter(c, r)
+			if math.Hypot(center.X-x, center.Z-z) <= radius {
 				g.blocked[r*g.cols+c] = true
 			}
 		}
