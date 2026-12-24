@@ -13,7 +13,15 @@ func delivery(t *testing.T) Definition {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return ds[0]
+	// Select by ID rather than catalog order: mission content is order
+	// independent and new missions must not reorder existing tests.
+	for _, d := range ds {
+		if d.ID == "first_delivery" {
+			return d
+		}
+	}
+	t.Fatal("first_delivery missing from mission catalog")
+	return Definition{}
 }
 
 func TestMissionContentValidation(t *testing.T) {

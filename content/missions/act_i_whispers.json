@@ -1,0 +1,127 @@
+{
+  "id": "act_i_whispers",
+  "title": "Whispers in the Waterfront",
+  "type": "solo",
+  "min_players": 1,
+  "max_players": 1,
+  "min_level": 1,
+  "time_of_day": ["day", "night"],
+  "roles": ["runner"],
+  "briefing_ms": 500,
+  "cleanup_ms": 30000,
+  "zone": {
+    "movement": {"run":0.8,"walk":0.45,"sprint":1,"tactical":1.2,"crouch":0.32,"prone":0.22,"prone_recovery":0.45,"aim":0.48,"acceleration":32,"braking":40,"air_control":0.3,"dodge_speed":1.7,"dodge_duration":0.35,"dodge_cooldown":1.2,"dodge_cost":24,"slide_speed":1.35,"slide_duration":0.75,"slide_friction":7,"slide_cooldown":1.5,"slide_cost":15,"stamina":100,"recovery":20,"sprint_drain":14,"tactical_drain":24},
+    "jump": {"speed": 6, "gravity": 20},
+    "bounds": {"min": {"x": -20, "z": -20}, "max": {"x": 20, "z": 20}},
+    "spawn": {"x": 0, "z": 12},
+    "speed": 5,
+    "training": {
+      "weapons": [
+        {
+          "id": "ar4",
+          "name": "AR-4 OUTRIDER",
+          "class": "rifle",
+          "magazine": 30,
+          "interval_ms": 110,
+          "reload_ms": 1800,
+          "damage": 25,
+          "range": 100,
+          "recoil": 0.65,
+          "penetration": 1.5,
+          "spread": 0.0012,
+          "move_spread": 0.0085,
+          "air_spread": 0.022,
+          "fire_modes": ["auto", "semi"],
+          "reserve": 120,
+          "asset": "ar4",
+          "aim_spread_multiplier": 0.38,
+          "switch_ms": 300,
+          "recoil_recovery_ms": 85
+        }
+      ],
+      "targets": [
+        {"id": "alpha", "x": -2, "y": 1.5, "z": -18, "radius": 0.42}
+      ],
+      "attachments": [
+        {
+          "id": "reflex",
+          "name": "Reflex 1x",
+          "slot": "optic",
+          "classes": ["rifle", "pistol", "shotgun", "sniper", "smg", "marksman", "lmg"],
+          "magnification": 1,
+          "recoil_multiplier": 1,
+          "range_multiplier": 1,
+          "position": [0, 0.12, -0.43],
+          "size": [0.07, 0.09, 0.1]
+        }
+      ],
+      "rules": {
+        "max_health": 100,
+        "head_multiplier": 2,
+        "limb_multiplier": 0.65,
+        "respawn_seconds": 3,
+        "protection_seconds": 2,
+        "materials": [
+          {"id": "glass", "resistance": 1, "penetrable": true, "health": 70},
+          {"id": "wood", "resistance": 3, "penetrable": true},
+          {"id": "metal", "resistance": 24, "penetrable": true},
+          {"id": "concrete", "resistance": 100, "penetrable": false}
+        ],
+        "arena": {
+          "min": {"x": -18, "y": 0, "z": -18},
+          "max": {"x": 18, "y": 0, "z": 8},
+          "spawns": [{"x": 0, "y": 0, "z": 4}]
+        }
+      }
+    },
+    "colliders": [
+      {"id": "crate_a", "kind": "crate", "shape": "box", "position": {"x": -4, "z": -8}, "size": {"x": 2.4, "z": 2.4}, "height": 1.2, "color": "6c7256"},
+      {"id": "crate_b", "kind": "crate", "shape": "box", "position": {"x": 4, "z": -12}, "size": {"x": 2.4, "z": 2.4}, "height": 1.2, "color": "6c7256"}
+    ]
+  },
+  "guards": [
+    {
+      "id": "guard_1",
+      "name": "Veridian Sentry",
+      "position": {"x": -6, "z": -4},
+      "weapon": "ar4",
+      "health": 100,
+      "damage": 12,
+      "speed": 1.5,
+      "range": 40,
+      "engage_distance": 30,
+      "interval_ms": 900
+    },
+    {
+      "id": "guard_2",
+      "name": "Veridian Sentry",
+      "position": {"x": 5, "z": -2},
+      "weapon": "ar4",
+      "health": 100,
+      "damage": 12,
+      "speed": 1.5,
+      "range": 40,
+      "engage_distance": 30,
+      "interval_ms": 900
+    },
+    {
+      "id": "guard_3",
+      "name": "Veridian Watcher",
+      "position": {"x": 0, "z": -14},
+      "weapon": "ar4",
+      "health": 120,
+      "damage": 15,
+      "speed": 1.4,
+      "range": 45,
+      "engage_distance": 34,
+      "interval_ms": 750
+    }
+  ],
+  "steps": [
+    {"id": "infiltrate", "title": "Breach the warehouse yard", "kind": "reach", "dependencies": [], "roles": ["runner"], "position": {"x": 0, "z": -2}, "radius": 1.0},
+    {"id": "clear_patrol", "title": "Neutralize the Veridian guards", "kind": "eliminate", "dependencies": ["infiltrate"], "roles": ["runner"], "targets": ["guard_1", "guard_2", "guard_3"], "position": {"x": 0, "z": -2}, "radius": 6.0},
+    {"id": "extract", "title": "Grab the ledger and escape", "kind": "reach", "dependencies": ["clear_patrol"], "roles": ["runner"], "position": {"x": 0, "z": 14}, "radius": 1.0}
+  ],
+  "rewards": {"xp": 200, "coins": 80, "item_drops": []},
+  "fail_conditions": {"time_limit_ms": 300000, "lobby_timeout_ms": 30000, "disconnect_grace_ms": 30000}
+}

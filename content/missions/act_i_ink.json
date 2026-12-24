@@ -1,0 +1,28 @@
+{
+  "id": "act_i_ink",
+  "title": "Fresh Ink",
+  "type": "solo",
+  "min_players": 1,
+  "max_players": 1,
+  "min_level": 1,
+  "time_of_day": ["day", "dusk"],
+  "roles": ["runner"],
+  "briefing_ms": 400,
+  "cleanup_ms": 30000,
+  "zone": {
+    "movement": {"run":0.8,"walk":0.45,"sprint":1,"tactical":1.2,"crouch":0.32,"prone":0.22,"prone_recovery":0.45,"aim":0.48,"acceleration":32,"braking":40,"air_control":0.3,"dodge_speed":1.7,"dodge_duration":0.35,"dodge_cooldown":1.2,"dodge_cost":24,"slide_speed":1.35,"slide_duration":0.75,"slide_friction":7,"slide_cooldown":1.5,"slide_cost":15,"stamina":100,"recovery":20,"sprint_drain":14,"tactical_drain":24},
+    "jump": {"speed": 6, "gravity": 20},
+    "bounds": {"min": {"x": -12, "z": -12}, "max": {"x": 12, "z": 12}},
+    "spawn": {"x": 0, "z": 0},
+    "speed": 4
+  },
+  "steps": [
+    {"id": "tattoo", "title": "Meet Masie at the tattoo parlor", "kind": "interact", "dependencies": [], "roles": ["runner"], "position": {"x": 0, "z": 2}, "radius": 1.0},
+    {"id": "parcel", "title": "Collect the first client parcel", "kind": "interact", "dependencies": ["tattoo"], "roles": ["runner"], "position": {"x": 4, "z": 4}, "radius": 0.9},
+    {"id": "rooftop", "title": "Cut across the warehouse rooftops", "kind": "reach", "dependencies": ["parcel"], "roles": ["runner"], "position": {"x": -5, "z": -6}, "radius": 1.2},
+    {"id": "dropoff", "title": "Deliver to the café owner", "kind": "interact", "dependencies": ["rooftop"], "roles": ["runner"], "position": {"x": 8, "z": -4}, "radius": 0.9},
+    {"id": "return", "title": "Return to Masie", "kind": "reach", "dependencies": ["dropoff"], "roles": ["runner"], "position": {"x": 0, "z": 2}, "radius": 1.0}
+  ],
+  "rewards": {"xp": 120, "coins": 40, "item_drops": []},
+  "fail_conditions": {"time_limit_ms": 180000, "lobby_timeout_ms": 30000, "disconnect_grace_ms": 30000}
+}

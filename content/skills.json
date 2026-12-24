@@ -1,0 +1,99 @@
+{
+  "categories": [
+    "combat",
+    "mobility",
+    "utility"
+  ],
+  "skills": [
+    {
+      "id": "steady_hands",
+      "category": "combat",
+      "name": "Steady Hands",
+      "description": "Reduces weapon sway and spread while aiming.",
+      "max_level": 5,
+      "unlock_level": 1,
+      "effect": "aim_spread_multiplier",
+      "per_level": 0.03
+    },
+    {
+      "id": "quick_hands",
+      "category": "combat",
+      "name": "Quick Hands",
+      "description": "Faster weapon switch and reload.",
+      "max_level": 5,
+      "unlock_level": 1,
+      "effect": "switch_reload_multiplier",
+      "per_level": 0.04
+    },
+    {
+      "id": "margin_of_life",
+      "category": "combat",
+      "name": "Margin of Life",
+      "description": "Increases maximum hit points.",
+      "max_level": 5,
+      "unlock_level": 2,
+      "effect": "max_health_add",
+      "per_level": 6
+    },
+    {
+      "id": "spring_step",
+      "category": "mobility",
+      "name": "Spring Step",
+      "description": "Faster run and tactical movement.",
+      "max_level": 5,
+      "unlock_level": 1,
+      "effect": "speed_multiplier",
+      "per_level": 0.02
+    },
+    {
+      "id": "stamina_reserve",
+      "category": "mobility",
+      "name": "Stamina Reserve",
+      "description": "Increases maximum stamina.",
+      "max_level": 5,
+      "unlock_level": 1,
+      "effect": "stamina_max_add",
+      "per_level": 10
+    },
+    {
+      "id": "silent_step",
+      "category": "mobility",
+      "name": "Silent Step",
+      "description": "Reduces noise emitted while moving.",
+      "max_level": 3,
+      "unlock_level": 2,
+      "effect": "noise_multiplier",
+      "per_level": 0.1
+    },
+    {
+      "id": "lucky_pickup",
+      "category": "utility",
+      "name": "Lucky Pickup",
+      "description": "Increases mission coin rewards.",
+      "max_level": 5,
+      "unlock_level": 1,
+      "effect": "coin_multiplier",
+      "per_level": 0.05
+    },
+    {
+      "id": "hasty_recovery",
+      "category": "utility",
+      "name": "Hasty Recovery",
+      "description": "Faster health recovery after damage.",
+      "max_level": 3,
+      "unlock_level": 1,
+      "effect": "regen_multiplier",
+      "per_level": 0.15
+    },
+    {
+      "id": "ghost_running",
+      "category": "utility",
+      "name": "Ghost Running",
+      "description": "Heat decays faster and wanted levels last shorter.",
+      "max_level": 3,
+      "unlock_level": 3,
+      "effect": "heat_decay_multiplier",
+      "per_level": 0.1
+    }
+  ]
+}
