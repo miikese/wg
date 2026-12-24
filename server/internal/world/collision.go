@@ -10,6 +10,7 @@ import (
 )
 
 const defaultPlayerRadius = 0.4
+const defaultAIClearance = 0.15
 const collisionEpsilon = 1e-8
 
 // Collider is both authoritative geometry and the browser's solid-object source.
@@ -229,10 +230,22 @@ func (g *CollisionGrid) Clear(p protocol.Vector, radius float64) bool {
 	return true
 }
 
-func (g *CollisionGrid) axis(start, end protocol.Vector) protocol.Vector {
+// LineOfSight reports whether the segment from start to end is unobstructed by
+// solid geometry (used by server-side AI perception; never fed by clients).
+// A thin clearance radius keeps dodging around a corner from counting as a
+// line of sight.
+func (g *CollisionGrid) LineOfSight(start, end protocol.Vector) bool {
+	if g == nil {
+		return true
+	}
+	contact := g.axis(start, end, defaultAIClearance)
+	return math.Hypot(contact.X-start.X, contact.Z-start.Z) >= math.Hypot(end.X-start.X, end.Z-start.Z)-collisionEpsilon
+}
+
+func (g *CollisionGrid) axis(start, end protocol.Vector, radius float64) protocol.Vector {
 	t := 1.0
-	for _, i := range g.query(start, end, g.radius) {
-		t = min(t, g.parts[i].contact(start, end, g.radius))
+	for _, i := range g.query(start, end, max(g.radius, radius)) {
+		t = min(t, g.parts[i].contact(start, end, radius))
 	}
 	dx, dz := end.X-start.X, end.Z-start.Z
 	if t < 1 {
@@ -257,8 +270,8 @@ func (g *CollisionGrid) Move(p, move protocol.Vector, distance float64, bounds B
 	}
 	steps := max(1, int(math.Ceil(math.Max(math.Abs(dx), math.Abs(dz))/(g.radius*.5))))
 	for i := 0; i < steps; i++ {
-		p = g.axis(p, protocol.Vector{X: max(bounds.Min.X, min(bounds.Max.X, p.X+dx/float64(steps))), Z: p.Z})
-		p = g.axis(p, protocol.Vector{X: p.X, Z: max(bounds.Min.Z, min(bounds.Max.Z, p.Z+dz/float64(steps)))})
+		p = g.axis(p, protocol.Vector{X: max(bounds.Min.X, min(bounds.Max.X, p.X+dx/float64(steps))), Z: p.Z}, g.radius)
+		p = g.axis(p, protocol.Vector{X: p.X, Z: max(bounds.Min.Z, min(bounds.Max.Z, p.Z+dz/float64(steps)))}, g.radius)
 	}
 	return p
 }

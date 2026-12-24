@@ -87,6 +87,25 @@ type Host struct {
 	OnFire func(a *Agent)
 }
 
+// DefaultProfile returns the built-in difficulty profile with the given id,
+// falling back to normal when unknown so legacy content stays playable.
+func DefaultProfile(id string) config.Profile {
+	if id == "" {
+		id = "normal"
+	}
+	for _, p := range config.Defaults {
+		if p.ID == id {
+			return p
+		}
+	}
+	for _, p := range config.Defaults {
+		if p.ID == "normal" {
+			return p
+		}
+	}
+	return config.Defaults[0]
+}
+
 // System advances a population on one fixed tick.
 type System struct {
 	agents map[string]*Agent

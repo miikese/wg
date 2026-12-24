@@ -2,10 +2,14 @@ package missions
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 	"time"
 
+	"github.com/project-mission/project-mission/server/internal/ai/host"
+	"github.com/project-mission/project-mission/server/internal/ai/perception"
+	aicombat "github.com/project-mission/project-mission/server/internal/ai/combat"
 	"github.com/project-mission/project-mission/server/internal/combat"
 	"github.com/project-mission/project-mission/server/internal/locomotion"
 	"github.com/project-mission/project-mission/server/internal/protocol"
@@ -24,23 +28,28 @@ type GuardDefinition struct {
 	Range          float64         `json:"range"`
 	EngageDistance float64         `json:"engage_distance"`
 	IntervalMS     int             `json:"interval_ms"`
+	Profile        string          `json:"profile,omitempty"` // ai difficulty id; "normal" when empty
+	Route          []protocol.Vector `json:"route,omitempty"` // optional patrol waypoints
 }
 
 type guard struct {
 	definition GuardDefinition
 	entity     protocol.Entity
-	shot       uint64
-	next       time.Time
+	agent      *host.Agent
 }
 
 // encounter lives on its mission owner's fixed tick; it starts no goroutines.
 type encounter struct {
-	zone    Zone
-	guards  []*guard
-	session *combat.Session
-	health  combat.Health
-	events  []combat.ShotEvent
-	grid    *world.CollisionGrid
+	zone           Zone
+	guards         []*guard
+	session        *combat.Session
+	health         combat.Health
+	events         []combat.ShotEvent
+	grid           *world.CollisionGrid
+	ai             *host.System
+	playerID       string             // set by fire/advance from trusted membership
+	playerPosition protocol.Vector    // authoritative player position for guard ballistics
+	shots          []perception.Noise // gunfire events for AI hearing this tick
 }
 
 func validateGuards(d Definition) error {
@@ -65,6 +74,17 @@ func validateGuards(d Definition) error {
 	for _, g := range d.Guards {
 		if g.ID == "" || len(g.ID) > 64 || ids[g.ID] || g.Name == "" || len(g.Name) > 80 || !contains(d.Zone.Bounds, g.Position) || g.Health < 1 || g.Health > 1000 || g.Damage < 1 || g.Damage > 100 || !finiteRange(g.Speed, .1, 5) || !finiteRange(g.Range, 2, 100) || !finiteRange(g.EngageDistance, 1, g.Range) || g.IntervalMS < 300 || g.IntervalMS > 5000 {
 			return errors.New("invalid mission guard")
+		}
+		if g.Profile != "" && len(g.Profile) > 32 {
+			return errors.New("invalid mission guard profile")
+		}
+		seenRoute := map[string]bool{}
+		for n, wp := range g.Route {
+			key := fmt.Sprintf("%.3f,%.3f", wp.X, wp.Z)
+			if len(g.Route) > 32 || !contains(d.Zone.Bounds, wp) || seenRoute[key] {
+				return fmt.Errorf("invalid mission guard patrol waypoint %d", n)
+			}
+			seenRoute[key] = true
 		}
 		if _, _, err := d.Zone.Training.Resolve(combat.Loadout{Weapon: g.Weapon}); err != nil {
 			return err
@@ -94,11 +114,41 @@ func newEncounter(d Definition) *encounter {
 		return nil
 	}
 	e := &encounter{zone: d.Zone, session: combat.New(d.Zone.Training), health: combat.Health{HP: d.Zone.Training.Rules.MaxHealth, Maximum: d.Zone.Training.Rules.MaxHealth, Active: true}, grid: world.NewCollisionGrid(d.Zone.Colliders, .4, 4)}
+	// Host engine: perception + FSM + fire discipline for every guard. The owner
+	// (this encounter) resolves all ballistics through its own combat path.
+	ai := host.NewSystem(host.Host{
+		LOS:      func(ax, az, bx, bz float64) bool { return e.grid.LineOfSight(protocol.Vector{X: ax, Z: az}, protocol.Vector{X: bx, Z: bz}) },
+		Occupied: func(x, z float64) bool { return !e.grid.Clear(protocol.Vector{X: x, Z: z}, .4) },
+		OnFire:   e.agentFire,
+	})
 	for _, g := range d.Guards {
 		loadout := combat.Loadout{Weapon: g.Weapon}
-		e.guards = append(e.guards, &guard{definition: g, entity: protocol.Entity{ID: "enemy:" + g.ID, Name: g.Name, Kind: "guard", Position: g.Position, Health: combat.Health{HP: g.Health, Maximum: g.Health, Active: true}, Equipment: &loadout}})
+		w, _, _ := d.Zone.Training.Resolve(loadout)
+		profile := host.DefaultProfile(g.Profile)
+		// Authoritative damage stays the authored guard damage, not the shared
+		// weapon damage, so existing mission tuning is preserved exactly.
+		aw := &aicombat.Weapon{ID: w.ID, Interval: time.Duration(g.IntervalMS) * time.Millisecond, Reload: 3 * time.Second, Mag: w.Magazine, Damage: g.Damage, Range: g.Range}
+		route := make([]host.Point, 0, len(g.Route))
+		for _, p := range g.Route {
+			route = append(route, host.Point{X: p.X, Z: p.Z})
+		}
+		agent := &host.Agent{ID: "enemy:" + g.ID, Name: g.Name, Kind: "guard", X: g.Position.X, Z: g.Position.Z, Health: g.Health, Max: g.Health, Profile: profile, Weapon: aw, Engage: g.EngageDistance, Route: route}
+		if len(route) > 0 {
+			agent.Yaw = facing(agent.X, agent.Z, route[0].X, route[0].Z)
+		} else {
+			agent.Yaw = math.Pi // face +Z by default
+		}
+		ai.Add(agent)
+		e.guards = append(e.guards, &guard{definition: g, entity: protocol.Entity{ID: "enemy:" + g.ID, Name: g.Name, Kind: "guard", Position: g.Position, Health: combat.Health{HP: g.Health, Maximum: g.Health, Active: true}, Equipment: &loadout}, agent: agent})
 	}
+	e.ai = ai
 	return e
+}
+
+// facing returns the world yaw (atan2(-dx,-dz)) from (x,z) toward (tx,tz).
+func facing(x, z, tx, tz float64) float64 {
+	dx, dz := tx-x, tz-z
+	return math.Atan2(-dx, -dz)
 }
 
 func (e *encounter) gridFor(height float64) *world.CollisionGrid {
@@ -166,6 +216,8 @@ func (e *encounter) fire(player string, intent combat.Intent, position protocol.
 	if e.health.Dead || !intent.Valid() || !slices.Contains([]string{"fire", "reload", "switch", "mode", "release"}, intent.Action) {
 		return ErrState
 	}
+	e.playerID = player
+	e.playerPosition = position
 	// Firing lands immediately: sprint drops to a run and arms FireRecovery,
 	// which delays re-entering sprint speed but never withholds the shot.
 	if intent.Action == "fire" && e.zone.Movement != nil && (movement.Mode == "sprint" || movement.Mode == "tactical") {
@@ -214,6 +266,12 @@ func (e *encounter) fire(player string, intent combat.Intent, position protocol.
 			damage += amount
 			hit, zone = impact.ID, impact.Zone
 			g.entity.Health.HP = max(0, g.entity.Health.HP-amount)
+			if g.agent != nil {
+				g.agent.Health = g.entity.Health.HP
+				if g.entity.Health.HP == 0 {
+					g.agent.Brain.SetDead(now)
+				}
+			}
 			if g.entity.Health.HP == 0 {
 				g.entity.Health.Dead = true
 				g.entity.Movement = locomotion.State{Mode: "idle"}
@@ -223,6 +281,9 @@ func (e *encounter) fire(player string, intent combat.Intent, position protocol.
 	}
 	e.session.Confirm(hit, zone, damage, damage, killed)
 	e.appendEvent(combat.ShotEvent{Shooter: player, Weapon: w.ID, Sequence: state.Shots, Origin: origin, Direction: rays[0], Rays: rays, Impacts: impacts})
+	// The shot is audible to nearby AI: guards can investigate the source
+	// without wall-hack vision, and armed guards hold their ground.
+	e.shots = append(e.shots, perception.Noise{X: position.X, Z: position.Z, Radius: 35, At: now})
 	return nil
 }
 
@@ -231,50 +292,66 @@ func (e *encounter) advance(player string, position protocol.Vector, flight loco
 	if e.health.Dead {
 		return
 	}
+	e.playerID = player
+	e.playerPosition = position
+	// AI perception input: the single player as a hostile. Guards are
+	// server-owned; the player's position is authoritative and never client-claimed.
+	targets := []perception.Target{{ID: player, X: position.X, Z: position.Z, Moving: true}}
+	e.ai.Step(now, tickInterval.Seconds(), targets, e.shots)
+	e.shots = e.shots[:0]
+
+	// The owner applies collision and writes true positions back, then syncs
+	// the replicated entity from the agent. Ballistics resolve in agentFire.
 	for _, g := range e.guards {
-		if e.health.Dead {
+		if g.agent == nil || g.entity.Health.Dead {
+			continue
+		}
+		// Collision-clamp the agent's desired motion (MoveX/MoveZ set inside Step).
+		if g.agent.Moving {
+			old := protocol.Vector{X: g.agent.X, Z: g.agent.Z}
+			moved := e.grid.Move(old, protocol.Vector{X: g.agent.MoveX, Z: g.agent.MoveZ}, g.agent.Speed*tickInterval.Seconds(), e.zone.Bounds)
+			g.agent.SetPosition(moved.X, moved.Z)
+			g.agent.Moving = false // owner consumed the intent
+			g.entity.Movement = locomotion.State{Mode: "run", Velocity: locomotion.Vector{X: (g.agent.X - old.X) / tickInterval.Seconds(), Z: (g.agent.Z - old.Z) / tickInterval.Seconds()}}
+		} else {
+			g.entity.Movement = locomotion.State{Mode: "idle"}
+		}
+		g.entity.Yaw = g.agent.Yaw
+		g.entity.Position = protocol.Vector{X: g.agent.X, Z: g.agent.Z}
+		g.entity.Handling.Aim = g.agent.Firing || g.agent.State == "attack"
+		g.entity.Aim = protocol.AimAngles{Yaw: g.agent.AimYaw, Pitch: g.agent.AimPitch}
+		if g.agent.Firing {
+			g.entity.Handling.FireUntil = now.Add(140 * time.Millisecond).UnixMilli()
+		}
+	}
+}
+
+// agentFire resolves one guard shot through the encounter's authoritative
+// ballistics, exactly as the legacy guard loop did: the shot travels from the
+// agent's position along its AI-chosen aim, and any impact on the player is
+// applied to the mission's combat health. The AI cartridge was already consumed
+// by the host, so there is no double-count.
+func (e *encounter) agentFire(agent *host.Agent) {
+	w, _, _ := e.zone.Training.Resolve(combat.Loadout{Weapon: agent.Weapon.ID})
+	w.Damage = agent.Weapon.Damage
+	origin := combat.Point{X: agent.X, Y: 1.5, Z: agent.Z}
+	// Surfaces include the authoritative player hit boxes so a legal shot can
+	// connect, plus cover/world geometry so walls still stop guard fire.
+	position := e.playerPosition
+	rays, impacts := combat.TracePattern(origin, agent.AimYaw, agent.AimPitch, agent.Shots, w, e.surfaces(position, 0, e.playerID, true), e.zone.Training.Rules.Materials)
+	for n := range impacts {
+		impact := &impacts[n]
+		dead := e.health.Dead
+		if impact.Victim == e.playerID {
+			impact.Damage = min(e.health.HP, impact.Damage)
+			e.health.HP -= impact.Damage
+			e.health.Dead = e.health.HP == 0
+		}
+		if dead != e.health.Dead {
 			break
 		}
-		if g.entity.Health.Dead {
-			continue
-		}
-		d := protocol.Vector{X: position.X - g.entity.Position.X, Z: position.Z - g.entity.Position.Z}
-		distance := math.Hypot(d.X, d.Z)
-		if distance < .01 || distance > g.definition.Range {
-			g.entity.Movement = locomotion.State{Mode: "idle"}
-			continue
-		}
-		g.entity.Yaw = math.Atan2(-d.X, -d.Z)
-		if distance > g.definition.EngageDistance {
-			before := g.entity.Position
-			g.entity.Position = e.grid.Move(before, protocol.Vector{X: d.X / distance, Z: d.Z / distance}, g.definition.Speed*tickInterval.Seconds(), e.zone.Bounds)
-			g.entity.Movement = locomotion.State{Mode: "run", Velocity: locomotion.Vector{X: (g.entity.Position.X - before.X) / tickInterval.Seconds(), Z: (g.entity.Position.Z - before.Z) / tickInterval.Seconds()}}
-		} else {
-			g.entity.Movement = locomotion.State{Mode: "aim"}
-		}
-		g.entity.Handling.Aim = true
-		if now.Before(g.next) {
-			continue
-		}
-		g.next = now.Add(time.Duration(g.definition.IntervalMS) * time.Millisecond)
-		g.shot++
-		w, _, _ := e.zone.Training.Resolve(*g.entity.Equipment)
-		w.Damage = g.definition.Damage
-		pitch := math.Atan2(flight.Height-.35, distance)
-		origin := combat.Point{X: g.entity.Position.X, Y: 1.5, Z: g.entity.Position.Z}
-		rays, impacts := combat.TracePattern(origin, g.entity.Yaw, pitch, g.shot, w, e.surfaces(position, flight.Height, player, true), e.zone.Training.Rules.Materials)
-		for n := range impacts {
-			impact := &impacts[n]
-			if impact.Victim == player {
-				impact.Damage = min(e.health.HP, impact.Damage)
-				e.health.HP -= impact.Damage
-				e.health.Dead = e.health.HP == 0
-			}
-		}
-		g.entity.Handling.FireUntil = now.Add(140 * time.Millisecond).UnixMilli()
-		g.entity.Aim = protocol.AimAngles{Yaw: g.entity.Yaw, Pitch: pitch}
-		e.appendEvent(combat.ShotEvent{Shooter: g.entity.ID, Weapon: w.ID, Sequence: g.shot, Origin: origin, Direction: rays[0], Impacts: impacts})
 	}
+	e.appendEvent(combat.ShotEvent{Shooter: agent.ID, Weapon: w.ID, Sequence: agent.Shots, Origin: origin, Direction: rays[0], Impacts: impacts})
 }
 
 func (e *encounter) complete(ids []string) bool {

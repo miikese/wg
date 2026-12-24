@@ -478,3 +478,25 @@ report and open production/device gates are in docs/upgrade-report.md.
 
 2026-12-22: Issue 2 complete — symmetric operator locomotion rebuilt in both GLB trees (fixed-pivot directional clips), browser upper/lower action layering, foot IK swing release/reach guard/moving stride, measured animation_speeds + rate cap; browser symmetry/IK/gait-rate and Godot symmetry/leg/reload/locomotion tests pass; next resume remaining design/gun roadmap work.
 2026-12-22: data-driven weapon handling milestone — content/world.json + client/data/world.json author spread/move_spread/air_spread/aim_spread_multiplier/switch_ms/recoil_recovery_ms for all 13 weapons/7 classes; Go validates/uses SwitchDelay/SpreadFor in combat/world, browser+Godot share handling curves for switch dip and recoil recovery; Go combat/world, browser weapon-handling/view/assets, Godot weapon_handling_test pass; next resume TDM results/statistics and remaining roadmap work.
+
+## AI build session — 2026-12-24
+
+- Added `server/internal/ai/host` engine (FSM, perception, hearing, memory, patrol, fire discipline) with unit tests; fixed pre-existing `navigation.Block` compile bug. Next: wire into mission `encounter` + extend guard content.
+
+## Progression & storyline session — 2026-12-24
+
+- Graphics: replaced flat Lambert character materials with per-part PBR finishes
+  (skin/leather/metal/glass/emissive) in `characters.js`; added soft sun/moon
+  glow to the web sky cycle. Browser character/weapon tests pass under the CI
+  Node-22 ESM mode (local Node 18 needs `--experimental-default-type=module`).
+- Skills/progression: authored `content/skills.json` (9 skills / 3 categories),
+  built `server/internal/skills` (strict loader, XP curve, level/points,
+  CanRank/RankUp, EffectValue with clamping) + tests; docs/skills-design.md.
+- Storyline Act I: authored `content/missions/act_i_ink.json` (narrative 5-beat
+  solo intro) and `act_i_whispers.json` (combat: 3 Veridian guards, eliminate+
+  extract) — both validated by the missions suite. Fixed `content_test.delivery`
+  to select first_delivery by ID instead of catalog order so new missions don't
+  reorder existing tests. Full missions + skills + ai tests pass.
+- Docs: docs/master-design.md (umbrella game design: setting, story, systems,
+  content roadmap). Next: persist skills per account, grant XP at settlement,
+  wire AI host into mission encounters.
