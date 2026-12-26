@@ -90,7 +90,14 @@
       "speed": 1.5,
       "range": 40,
       "engage_distance": 30,
-      "interval_ms": 900
+      "interval_ms": 900,
+      "appearance": {
+        "head": "wardrobe/head/canvas_cap",
+        "top": "wardrobe/top/utility_jacket",
+        "bottom": "wardrobe/bottom/tactical_trousers",
+        "shoes": "wardrobe/shoes/trail_boots",
+        "accessory": "wardrobe/accessory/messenger_bag"
+      }
     },
     {
       "id": "guard_2",
@@ -102,7 +109,14 @@
       "speed": 1.5,
       "range": 40,
       "engage_distance": 30,
-      "interval_ms": 900
+      "interval_ms": 900,
+      "appearance": {
+        "head": "wardrobe/head/pilot_goggles",
+        "top": "wardrobe/top/night_hoodie",
+        "bottom": "wardrobe/bottom/cargo_trousers",
+        "shoes": "wardrobe/shoes/runner_shoes",
+        "accessory": "wardrobe/accessory/signal_watch"
+      }
     },
     {
       "id": "guard_3",
@@ -114,7 +128,14 @@
       "speed": 1.4,
       "range": 45,
       "engage_distance": 34,
-      "interval_ms": 750
+      "interval_ms": 750,
+      "appearance": {
+        "head": "wardrobe/head/crown_visor",
+        "top": "wardrobe/top/neon_coat",
+        "bottom": "wardrobe/bottom/armored_leggings",
+        "shoes": "wardrobe/shoes/magnetic_boots",
+        "accessory": "wardrobe/accessory/hologram_pack"
+      }
     }
   ],
   "steps": [

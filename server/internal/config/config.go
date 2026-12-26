@@ -46,6 +46,8 @@ type Config struct {
 	AuthPasswordWorkers   int
 	Environment           string
 	DevEmbeddedDeps       bool
+	EmbeddedPGPort        uint32
+	EmbeddedRedisAddr     string
 	HTTPAddr              string
 	DatabaseURL           string
 	RedisAddr             string
@@ -113,6 +115,13 @@ func Load() (Config, error) {
 	if cfg.DevEmbeddedDeps, err = boolEnv("DEV_EMBEDDED_DEPS", false); err != nil {
 		return Config{}, err
 	}
+	// Embedded development dependencies default to the standard local ports;
+	// both are overridable so a system Postgres/Redis on the default port
+	// cannot block a local run.
+	if cfg.EmbeddedPGPort, err = uint32Env("DEV_EMBEDDED_PG_PORT", 5432); err != nil {
+		return Config{}, err
+	}
+	cfg.EmbeddedRedisAddr = envOrDefault("DEV_EMBEDDED_REDIS_ADDR", "127.0.0.1:6379")
 	if cfg.RedisDB, err = intEnv("REDIS_DB", 0); err != nil {
 		return Config{}, err
 	}
@@ -233,6 +242,18 @@ func intEnv(key string, fallback int) (int, error) {
 		return 0, fmt.Errorf("%s must be an integer: %w", key, err)
 	}
 	return parsed, nil
+}
+
+func uint32Env(key string, fallback uint32) (uint32, error) {
+	value, ok := os.LookupEnv(key)
+	if !ok {
+		return fallback, nil
+	}
+	parsed, err := strconv.ParseUint(value, 10, 32)
+	if err != nil || parsed < 1 || parsed > 65535 {
+		return 0, fmt.Errorf("%s must be a port (1–65535): %w", key, err)
+	}
+	return uint32(parsed), nil
 }
 
 func durationEnv(key string, fallback time.Duration) (time.Duration, error) {

@@ -77,6 +77,7 @@ func TestMissionGuardCannotShootThroughCover(t *testing.T) {
 	d.Guards = d.Guards[:1]
 	d.Guards[0].Position = protocol.Vector{}
 	d.Guards[0].EngageDistance = 24
+	d.Guards[0].Route = nil // stand in place facing +Z so perception sees the player
 	d.Zone.Colliders = []world.Collider{{ID: "wall", Shape: "box", Kind: "building", Position: protocol.Vector{Z: 6}, Size: protocol.Vector{X: 8, Z: .5}, Height: 3, Material: "concrete"}}
 	e := newEncounter(d)
 	start := time.Now()
@@ -122,6 +123,7 @@ func TestEncounterFeedbackReportsActualHealthLostOnLethalHits(t *testing.T) {
 	d.Guards = d.Guards[:1]
 	d.Guards[0].Position = protocol.Vector{}
 	d.Guards[0].EngageDistance = 24
+	d.Guards[0].Route = nil // face +Z toward the player so perception engages
 	d.Zone.Colliders = nil
 	e = newEncounter(d)
 	e.health.HP = 3

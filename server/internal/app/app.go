@@ -35,8 +35,8 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	if cfg.DevEmbeddedDeps {
 		dependencies, startErr := embeddeddeps.Start(embeddeddeps.Options{
 			BaseDir:      filepath.Clean(".devdata"),
-			PostgresPort: 5432,
-			RedisAddr:    "127.0.0.1:6379",
+			PostgresPort: cfg.EmbeddedPGPort,
+			RedisAddr:    cfg.EmbeddedRedisAddr,
 		})
 		if startErr != nil {
 			return startErr

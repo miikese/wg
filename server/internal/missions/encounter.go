@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"time"
 
@@ -18,18 +19,19 @@ import (
 
 // GuardDefinition is immutable mission content, not a client-controlled actor.
 type GuardDefinition struct {
-	ID             string            `json:"id"`
-	Name           string            `json:"name"`
-	Position       protocol.Vector   `json:"position"`
-	Weapon         string            `json:"weapon"`
-	Health         int               `json:"health"`
-	Damage         int               `json:"damage"`
-	Speed          float64           `json:"speed"`
-	Range          float64           `json:"range"`
-	EngageDistance float64           `json:"engage_distance"`
-	IntervalMS     int               `json:"interval_ms"`
-	Profile        string            `json:"profile,omitempty"` // ai difficulty id; "normal" when empty
-	Route          []protocol.Vector `json:"route,omitempty"`   // optional patrol waypoints
+	ID             string               `json:"id"`
+	Name           string               `json:"name"`
+	Position       protocol.Vector      `json:"position"`
+	Weapon         string               `json:"weapon"`
+	Health         int                  `json:"health"`
+	Damage         int                  `json:"damage"`
+	Speed          float64              `json:"speed"`
+	Range          float64              `json:"range"`
+	EngageDistance float64              `json:"engage_distance"`
+	IntervalMS     int                  `json:"interval_ms"`
+	Profile        string               `json:"profile,omitempty"`    // ai difficulty id; "normal" when empty
+	Route          []protocol.Vector    `json:"route,omitempty"`      // optional patrol waypoints
+	Appearance     *protocol.Appearance `json:"appearance,omitempty"` // server-authored NPC skin, never client-chosen
 }
 
 type guard struct {
@@ -77,6 +79,9 @@ func validateGuards(d Definition) error {
 		}
 		if g.Profile != "" && len(g.Profile) > 32 {
 			return errors.New("invalid mission guard profile")
+		}
+		if err := validateGuardAppearance(g.Appearance); err != nil {
+			return fmt.Errorf("guard %s: %w", g.ID, err)
 		}
 		seenRoute := map[string]bool{}
 		for n, wp := range g.Route {
@@ -141,7 +146,12 @@ func newEncounter(d Definition) *encounter {
 			agent.Yaw = math.Pi // face +Z by default
 		}
 		ai.Add(agent)
-		e.guards = append(e.guards, &guard{definition: g, entity: protocol.Entity{ID: "enemy:" + g.ID, Name: g.Name, Kind: "guard", Position: g.Position, Health: combat.Health{HP: g.Health, Maximum: g.Health, Active: true}, Equipment: &loadout}, agent: agent})
+		entity := protocol.Entity{ID: "enemy:" + g.ID, Name: g.Name, Kind: "guard", Position: g.Position, Health: combat.Health{HP: g.Health, Maximum: g.Health, Active: true}, Equipment: &loadout}
+		if g.Appearance != nil {
+			appearance := *g.Appearance
+			entity.Appearance = &appearance
+		}
+		e.guards = append(e.guards, &guard{definition: g, entity: entity, agent: agent})
 	}
 	e.ai = ai
 	return e
@@ -151,6 +161,22 @@ func newEncounter(d Definition) *encounter {
 func facing(x, z, tx, tz float64) float64 {
 	dx, dz := tx-x, tz-z
 	return math.Atan2(-dx, -dz)
+}
+
+// guardAssetKey mirrors the wardrobe catalog key constraint so a mission can
+// only reference well-formed skin paths, never arbitrary replicates.
+var guardAssetKey = regexp.MustCompile(`^[a-z0-9][a-z0-9_/-]{0,127}$`)
+
+func validateGuardAppearance(a *protocol.Appearance) error {
+	if a == nil {
+		return nil
+	}
+	for _, slot := range []string{a.Head, a.Top, a.Bottom, a.Shoes, a.Accessory, a.FullSkin} {
+		if slot != "" && !guardAssetKey.MatchString(slot) {
+			return errors.New("invalid guard appearance key")
+		}
+	}
+	return nil
 }
 
 func (e *encounter) gridFor(height float64) *world.CollisionGrid {
