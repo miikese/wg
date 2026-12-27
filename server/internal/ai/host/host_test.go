@@ -127,7 +127,7 @@ func TestOnFireCallbackAfterReaction(t *testing.T) {
 	profile := config.Defaults[1]
 	fired := 0
 	s := NewSystem(Host{LOS: func(_, _, _, _ float64) bool { return true },
-		OnFire: func(a *Agent) { fired++ }})
+		OnFire: func(_ *Agent) { fired++ }})
 	s.Add(guardAgent("g1", 0, 0, profile, testWeapon()))
 	now := time.Now()
 	hostile := perception.Target{ID: "player", X: 0, Z: 10}

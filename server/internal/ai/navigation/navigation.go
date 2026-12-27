@@ -148,7 +148,7 @@ func (g *Grid) Path(start, goal Point) ([]Point, bool) {
 	)
 	visited := make([]uint8, g.cols*g.rows)
 	gScore := make([]float64, g.cols*g.rows)
-	came := make([]int32, g.cols*g.rows)
+	came := make([]int, g.cols*g.rows)
 	for i := range gScore {
 		gScore[i] = math.Inf(1)
 		came[i] = -1
@@ -183,7 +183,7 @@ func (g *Grid) Path(start, goal Point) ([]Point, bool) {
 			alt := gc0 + step
 			if visited[ni]&openMask == 0 || alt < gScore[ni] {
 				gScore[ni] = alt
-				came[ni] = int32(cur.idx)
+				came[ni] = cur.idx
 				if visited[ni]&openMask == 0 {
 					visited[ni] |= openMask
 					heap.Push(frontier, aStarNode{idx: ni, f: alt + octile(float64(nc), float64(nr), float64(gc), float64(gr))})
@@ -213,11 +213,11 @@ func (g *Grid) nearestFree(c, r int) (struct{ c, r int }, bool) {
 	return struct{ c, r int }{}, false
 }
 
-func (g *Grid) reconstruct(came []int32, gc, gr, sc, sr int) []Point {
+func (g *Grid) reconstruct(came []int, gc, gr, sc, sr int) []Point {
 	idx := gr*g.cols + gc
 	cells := []Point{g.cellCenter(gc, gr)}
 	for came[idx] >= 0 {
-		idx = int(came[idx])
+		idx = came[idx]
 		c, r := idx%g.cols, idx/g.cols
 		if c == sc && r == sr {
 			break

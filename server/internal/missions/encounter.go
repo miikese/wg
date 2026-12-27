@@ -71,6 +71,10 @@ type encounter struct {
 	armedAt   time.Time
 	nextSpawn time.Time
 	spawned   int
+	// alarmStep is the step that arms a step-triggered alarm when the player
+	// reaches it (e.g. reaching the safe in a heist). Only set when
+	// Alarm.Trigger == "step" and the step exists.
+	alarmStep   *Step
 }
 
 func validateGuards(d Definition) error {
@@ -137,7 +141,15 @@ func newEncounter(d Definition) *encounter {
 	if d.Zone.Training == nil && len(d.Guards) == 0 && len(d.Civilians) == 0 {
 		return nil
 	}
-	e := &encounter{zone: d.Zone, grid: world.NewCollisionGrid(d.Zone.Colliders, .4, 4)}
+	e := &encounter{zone: d.Zone, grid: world.NewCollisionGrid(d.Zone.Colliders, .4, 4), alarm: d.Alarm}
+	if d.Alarm != nil && d.Alarm.Trigger == "step" {
+		for i := range d.Steps {
+			if d.Steps[i].ID == d.Alarm.StepID {
+				e.alarmStep = &d.Steps[i]
+				break
+			}
+		}
+	}
 	if d.Zone.Training != nil {
 		e.session = combat.New(d.Zone.Training)
 		e.health = combat.Health{HP: d.Zone.Training.Rules.MaxHealth, Maximum: d.Zone.Training.Rules.MaxHealth, Active: true}
@@ -383,7 +395,7 @@ func (e *encounter) fire(player string, intent combat.Intent, position protocol.
 	return nil
 }
 
-func (e *encounter) advance(player string, position protocol.Vector, flight locomotion.Flight, now time.Time) {
+func (e *encounter) advance(player string, position protocol.Vector, _ locomotion.Flight, now time.Time) {
 	if e.session != nil {
 		e.session.FinishReload(e.zone.Training, now)
 	}

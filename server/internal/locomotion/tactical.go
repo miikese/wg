@@ -127,6 +127,8 @@ func (c *TacticalConfig) ProneScale() float64 {
 	return c.Prone
 }
 
+// ProneRecoveryDuration returns the prone-exit recovery window, falling back
+// to the authored default when the config does not override it.
 func (c *TacticalConfig) ProneRecoveryDuration() float64 {
 	if c == nil || c.ProneRecovery <= 0 {
 		return DefaultProneRecovery

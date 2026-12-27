@@ -36,7 +36,7 @@ func (f *FireState) Init(w *Weapon) { f.mag = w.Mag }
 
 // CanShoot reports whether the agent may fire now: no reload in flight, the
 // fire interval elapsed, and a round remaining.
-func (f *FireState) CanShoot(now time.Time, w *Weapon) bool {
+func (f *FireState) CanShoot(now time.Time, _ *Weapon) bool {
 	if f.mag <= 0 || f.reloading.After(now) {
 		return false
 	}
@@ -50,7 +50,7 @@ func (f *FireState) Track(now time.Time, w *Weapon) {
 }
 
 // NeedsReload reports an empty magazine when not already reloading.
-func (f *FireState) NeedsReload(w *Weapon) bool { return f.mag <= 0 && f.reloading.IsZero() }
+func (f *FireState) NeedsReload(_ *Weapon) bool { return f.mag <= 0 && f.reloading.IsZero() }
 
 // StartReload begins a reload; Refresh completes it when the timer lapses.
 func (f *FireState) StartReload(now time.Time, w *Weapon) { f.reloading = now.Add(w.Reload) }

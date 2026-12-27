@@ -11,6 +11,8 @@ import "time"
 // State enumerates the FSM states.
 type State uint8
 
+// FSM states: Idle is the resting state; the rest are the actions an agent
+// takes as it reacts to perception and orders.
 const (
 	Idle State = iota
 	Patrol
@@ -83,9 +85,31 @@ func dwell(s State) time.Duration {
 		return 400 * time.Millisecond
 	case TakeCover:
 		return 600 * time.Millisecond
+	case Dead:
+		return 0
 	default:
 		return 0
 	}
+}
+
+// reactToHostile selects the armed fight-or-flight response to a hostile that
+// is currently visible. An armed guard that is actively being shot at and hurt
+// seeks cover instead of standing in the open; a healthy guard presses the
+// attack within range or closes the distance; a civilian flees.
+func (b *Brain) reactToHostile(now time.Time, in Input) {
+	if !in.Aggressive {
+		b.enter(now, Flee)
+		return
+	}
+	if in.UnderFire && in.HealthFrac <= .6 {
+		b.enter(now, TakeCover)
+		return
+	}
+	if in.HostileRange <= 35 {
+		b.enter(now, Attack)
+		return
+	}
+	b.enter(now, Chase)
 }
 
 // Step evaluates the transition table and returns the (possibly new) state.
@@ -105,19 +129,7 @@ func (b *Brain) Step(now time.Time, in Input) State {
 		// Civilian and gunfire: run. Guards hold their ground instead.
 		b.enter(now, Flee)
 	case in.HostileRange > 0:
-		if in.Aggressive {
-			// An armed guard that is actively being shot at and hurt seeks cover
-			// instead of standing in the open; a healthy guard presses the attack.
-			if in.UnderFire && in.HealthFrac <= .6 {
-				b.enter(now, TakeCover)
-			} else if in.HostileRange <= 35 {
-				b.enter(now, Attack)
-			} else {
-				b.enter(now, Chase)
-			}
-		} else {
-			b.enter(now, Flee)
-		}
+		b.reactToHostile(now, in)
 	case in.UnderFire && in.Aggressive && in.HealthFrac <= .6:
 		// A wounded guard under fire with no current sightline still breaks to
 		// cover rather than exposing itself to the next burst.

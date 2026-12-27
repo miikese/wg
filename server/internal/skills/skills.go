@@ -49,6 +49,7 @@ type Skill struct {
 // closed so content can never invent stats the sim does not understand.
 type Effect string
 
+// Effect const values name the closed set of skill effects.
 const (
 	EffectAimSpread    Effect = "aim_spread_multiplier"
 	EffectSwitchReload Effect = "switch_reload_multiplier"
@@ -140,7 +141,8 @@ func LoadTree(path string) (*Tree, error) {
 			if s.PerLevel <= 0 || s.PerLevel > 200 {
 				return nil, fmt.Errorf("skill %q has invalid per-level value %v", s.ID, s.PerLevel)
 			}
-		default:
+		case EffectAimSpread, EffectSwitchReload, EffectSpeed, EffectNoise,
+			EffectCoinMult, EffectRegen, EffectHeatDecay:
 			// Multiplier effects: per level is a fractional change, bounded.
 			if s.PerLevel <= 0 || s.PerLevel > 0.5 {
 				return nil, fmt.Errorf("skill %q has invalid per-level value %v", s.ID, s.PerLevel)

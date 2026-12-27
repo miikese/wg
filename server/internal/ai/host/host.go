@@ -221,6 +221,8 @@ func (s *System) Step(now time.Time, dt float64, hostiles []perception.Target, n
 		switch state {
 		case brain.Dead:
 			continue
+		case brain.Idle:
+			// Resting: stand still and keep the current facing.
 		case brain.Flee:
 			if vis != nil {
 				s.steer(a, a.X-vis.X, a.Z-vis.Z, a.Profile.Speed*1.2)
@@ -412,14 +414,15 @@ func distance(ax, az, bx, bz float64) float64 { return math.Hypot(ax-bx, az-bz) 
 // fires from inside cover. At critical health it backs away from the threat.
 // The owner supplies Occupied/LOS so a cover point can never be inside a wall
 // or leave the agent with an unblocked sightline to the shooter.
-func (s *System) takeCover(a *Agent, vis *perception.Target, visD float64, now time.Time, dt float64) {
+func (s *System) takeCover(a *Agent, vis *perception.Target, visD float64, now time.Time, _ float64) {
 	// Threat position: prefer the visible hostile, else the last known spot.
 	var threat perception.Target
-	if vis != nil {
+	switch {
+	case vis != nil:
 		threat = *vis
-	} else if a.hasKnown {
+	case a.hasKnown:
 		threat = perception.Target{ID: a.Target, X: a.knownX, Z: a.knownZ}
-	} else {
+	default:
 		return
 	}
 	// (Re)select cover against this threat when we have none or the source moved.
@@ -434,19 +437,20 @@ func (s *System) takeCover(a *Agent, vis *perception.Target, visD float64, now t
 	if a.Cover == nil {
 		return
 	}
-	// In extremis, back away from the cover along the threat->cover line.
-	if a.Health <= int(float64(a.Max)*.35) {
+	// At cover: hold position, face and peek-fire at the threat. We only
+	// squeeze the trigger with a live sightline: a hidden guard reloads,
+	// peers, and waits rather than firing blind through the wall.
+	switch {
+	case a.Health <= int(float64(a.Max)*.35):
+		// In extremis, back away from the cover along the threat->cover line.
 		c := *a.Cover
-		away := s.retreat(a, c, threat.X, threat.Z)
+		away := s.retreat(c, threat.X, threat.Z)
 		s.steer(a, away.X, away.Z, a.Profile.Speed*.9)
-	} else if distance(a.X, a.Z, a.Cover.X, a.Cover.Z) > .5 {
+	case distance(a.X, a.Z, a.Cover.X, a.Cover.Z) > .5:
 		// Walk to cover first; face it while moving.
 		c := *a.Cover
 		s.steer(a, c.X-a.X, c.Z-a.Z, a.Profile.Speed*1.4)
-	} else {
-		// At cover: hold position, face and peek-fire at the threat. We only
-		// squeeze the trigger with a live sightline: a hidden guard reloads,
-		// peers, and waits rather than firing blind through the wall.
+	default:
 		a.Moving = false
 		a.aimAt(threat.X, threat.Z)
 		if vis != nil && visD <= a.weaponRange() {
@@ -458,7 +462,7 @@ func (s *System) takeCover(a *Agent, vis *perception.Target, visD float64, now t
 // retreat returns a point half a metre behind cover along the line from the
 // threat, so a wounded agent tucks deeper behind the obstacle instead of
 // crouching into the open.
-func (s *System) retreat(a *Agent, cover Point, tx, tz float64) Point {
+func (s *System) retreat(cover Point, tx, tz float64) Point {
 	dx, dz := cover.X-tx, cover.Z-tz
 	d := math.Hypot(dx, dz)
 	if d < 1e-9 {

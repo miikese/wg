@@ -101,9 +101,6 @@ func newMatchState() *matchState {
 	}
 }
 
-func (z *zone) matchEnabled() bool { return z.cfg.Match != nil && z.match != nil }
-
-// ensureMatch lazily creates state so tests and content reloads stay additive.
 func (z *zone) ensureMatch() *matchState {
 	if z.cfg.Match == nil {
 		return nil
