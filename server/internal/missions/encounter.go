@@ -40,15 +40,23 @@ type guard struct {
 	agent      *host.Agent
 }
 
+type civilian struct {
+	definition CivilianDefinition
+	entity     protocol.Entity
+	agent      *host.Agent
+}
+
 // encounter lives on its mission owner's fixed tick; it starts no goroutines.
 type encounter struct {
 	zone           Zone
 	guards         []*guard
-	session        *combat.Session
-	health         combat.Health
+	civilians      []*civilian
+	session        *combat.Session   // nil when the mission has no combat training
+	health         combat.Health     // Active only when a training block exists
 	events         []combat.ShotEvent
 	grid           *world.CollisionGrid
-	ai             *host.System
+	ai             *host.System // guards: perceive the player as a hostile
+	civAI          *host.System // civilians: hear gunfire, never see the player
 	playerID       string             // set by fire/advance from trusted membership
 	playerPosition protocol.Vector    // authoritative player position for guard ballistics
 	shots          []perception.Noise // gunfire events for AI hearing this tick
@@ -115,45 +123,78 @@ func validateGuards(d Definition) error {
 }
 
 func newEncounter(d Definition) *encounter {
-	if d.Zone.Training == nil {
+	if d.Zone.Training == nil && len(d.Guards) == 0 && len(d.Civilians) == 0 {
 		return nil
 	}
-	e := &encounter{zone: d.Zone, session: combat.New(d.Zone.Training), health: combat.Health{HP: d.Zone.Training.Rules.MaxHealth, Maximum: d.Zone.Training.Rules.MaxHealth, Active: true}, grid: world.NewCollisionGrid(d.Zone.Colliders, .4, 4)}
+	e := &encounter{zone: d.Zone, grid: world.NewCollisionGrid(d.Zone.Colliders, .4, 4)}
+	if d.Zone.Training != nil {
+		e.session = combat.New(d.Zone.Training)
+		e.health = combat.Health{HP: d.Zone.Training.Rules.MaxHealth, Maximum: d.Zone.Training.Rules.MaxHealth, Active: true}
+	}
+	los := func(ax, az, bx, bz float64) bool {
+		return e.grid.LineOfSight(protocol.Vector{X: ax, Z: az}, protocol.Vector{X: bx, Z: bz})
+	}
+	occupied := func(x, z float64) bool { return !e.grid.Clear(protocol.Vector{X: x, Z: z}, .4) }
 	// Host engine: perception + FSM + fire discipline for every guard. The owner
 	// (this encounter) resolves all ballistics through its own combat path.
-	ai := host.NewSystem(host.Host{
-		LOS: func(ax, az, bx, bz float64) bool {
-			return e.grid.LineOfSight(protocol.Vector{X: ax, Z: az}, protocol.Vector{X: bx, Z: bz})
-		},
-		Occupied: func(x, z float64) bool { return !e.grid.Clear(protocol.Vector{X: x, Z: z}, .4) },
-		OnFire:   e.agentFire,
-	})
-	for _, g := range d.Guards {
-		loadout := combat.Loadout{Weapon: g.Weapon}
-		w, _, _ := d.Zone.Training.Resolve(loadout)
-		profile := host.DefaultProfile(g.Profile)
-		// Authoritative damage stays the authored guard damage, not the shared
-		// weapon damage, so existing mission tuning is preserved exactly.
-		aw := &aicombat.Weapon{ID: w.ID, Interval: time.Duration(g.IntervalMS) * time.Millisecond, Reload: 3 * time.Second, Mag: w.Magazine, Damage: g.Damage, Range: g.Range}
-		route := make([]host.Point, 0, len(g.Route))
-		for _, p := range g.Route {
-			route = append(route, host.Point{X: p.X, Z: p.Z})
+	if len(d.Guards) > 0 {
+		e.ai = host.NewSystem(host.Host{LOS: los, Occupied: occupied, OnFire: e.agentFire})
+		for _, g := range d.Guards {
+			loadout := combat.Loadout{Weapon: g.Weapon}
+			w, _, _ := d.Zone.Training.Resolve(loadout)
+			profile := host.DefaultProfile(g.Profile)
+			// Authoritative damage stays the authored guard damage, not the shared
+			// weapon damage, so existing mission tuning is preserved exactly.
+			aw := &aicombat.Weapon{ID: w.ID, Interval: time.Duration(g.IntervalMS) * time.Millisecond, Reload: 3 * time.Second, Mag: w.Magazine, Damage: g.Damage, Range: g.Range}
+			route := make([]host.Point, 0, len(g.Route))
+			for _, p := range g.Route {
+				route = append(route, host.Point{X: p.X, Z: p.Z})
+			}
+			agent := &host.Agent{ID: "enemy:" + g.ID, Name: g.Name, Kind: "guard", X: g.Position.X, Z: g.Position.Z, Health: g.Health, Max: g.Health, Profile: profile, Weapon: aw, Engage: g.EngageDistance, Route: route}
+			if len(route) > 0 {
+				agent.Yaw = facing(agent.X, agent.Z, route[0].X, route[0].Z)
+			} else {
+				agent.Yaw = math.Pi // face +Z by default
+			}
+			e.ai.Add(agent)
+			entity := protocol.Entity{ID: "enemy:" + g.ID, Name: g.Name, Kind: "guard", Position: g.Position, Health: combat.Health{HP: g.Health, Maximum: g.Health, Active: true}, Equipment: &loadout}
+			if g.Appearance != nil {
+				appearance := *g.Appearance
+				entity.Appearance = &appearance
+			}
+			e.guards = append(e.guards, &guard{definition: g, entity: entity, agent: agent})
 		}
-		agent := &host.Agent{ID: "enemy:" + g.ID, Name: g.Name, Kind: "guard", X: g.Position.X, Z: g.Position.Z, Health: g.Health, Max: g.Health, Profile: profile, Weapon: aw, Engage: g.EngageDistance, Route: route}
-		if len(route) > 0 {
-			agent.Yaw = facing(agent.X, agent.Z, route[0].X, route[0].Z)
-		} else {
-			agent.Yaw = math.Pi // face +Z by default
-		}
-		ai.Add(agent)
-		entity := protocol.Entity{ID: "enemy:" + g.ID, Name: g.Name, Kind: "guard", Position: g.Position, Health: combat.Health{HP: g.Health, Maximum: g.Health, Active: true}, Equipment: &loadout}
-		if g.Appearance != nil {
-			appearance := *g.Appearance
-			entity.Appearance = &appearance
-		}
-		e.guards = append(e.guards, &guard{definition: g, entity: entity, agent: agent})
 	}
-	e.ai = ai
+	// Civilian host engine: civilians hear gunfire and flee, but never perceive
+	// the player as a target — they get no hostile list, so they can only be
+	// alarmed by server-authored noise. Their movement is applied by the owner
+	// exactly like guards, so they walk their routes and flee on gunfire.
+	if len(d.Civilians) > 0 {
+		e.civAI = host.NewSystem(host.Host{LOS: los, Occupied: occupied})
+		for _, c := range d.Civilians {
+			profile := host.DefaultProfile(c.Profile)
+			route := make([]host.Point, 0, len(c.Route))
+			for _, p := range c.Route {
+				route = append(route, host.Point{X: p.X, Z: p.Z})
+			}
+			// Civilians never take damage (they are never elimination targets and
+			// guard fire cannot target them), so they keep a nominal full health
+			// for host FSM purposes; their published entity is always alive.
+			agent := &host.Agent{ID: "npc:" + c.ID, Name: c.Name, Kind: "civilian", X: c.Position.X, Z: c.Position.Z, Health: civilianHealth, Max: civilianHealth, Profile: profile, Route: route}
+			if len(route) > 0 {
+				agent.Yaw = facing(agent.X, agent.Z, route[0].X, route[0].Z)
+			} else {
+				agent.Yaw = math.Pi // face +Z by default
+			}
+			e.civAI.Add(agent)
+			entity := protocol.Entity{ID: "npc:" + c.ID, Name: c.Name, Kind: "civilian", Position: c.Position, Health: combat.Health{HP: civilianHealth, Maximum: civilianHealth, Active: true}}
+			if c.Appearance != nil {
+				appearance := *c.Appearance
+				entity.Appearance = &appearance
+			}
+			e.civilians = append(e.civilians, &civilian{definition: c, entity: entity, agent: agent})
+		}
+	}
 	return e
 }
 
@@ -162,6 +203,11 @@ func facing(x, z, tx, tz float64) float64 {
 	dx, dz := tx-x, tz-z
 	return math.Atan2(-dx, -dz)
 }
+
+// civilianHealth is the nominal full health of a civilian NPC: they never take
+// damage in the current design, so the host FSM sees a healthy agent and the
+// published entity stays alive for the whole run.
+const civilianHealth = 100
 
 // guardAssetKey mirrors the wardrobe catalog key constraint so a mission can
 // only reference well-formed skin paths, never arbitrary replicates.
@@ -316,16 +362,26 @@ func (e *encounter) fire(player string, intent combat.Intent, position protocol.
 }
 
 func (e *encounter) advance(player string, position protocol.Vector, flight locomotion.Flight, now time.Time) {
-	e.session.FinishReload(e.zone.Training, now)
-	if e.health.Dead {
+	if e.session != nil {
+		e.session.FinishReload(e.zone.Training, now)
+	}
+	if e.health.Active && e.health.Dead {
 		return
 	}
 	e.playerID = player
 	e.playerPosition = position
 	// AI perception input: the single player as a hostile. Guards are
 	// server-owned; the player's position is authoritative and never client-claimed.
-	targets := []perception.Target{{ID: player, X: position.X, Z: position.Z, Moving: true}}
-	e.ai.Step(now, tickInterval.Seconds(), targets, e.shots)
+	if e.ai != nil {
+		targets := []perception.Target{{ID: player, X: position.X, Z: position.Z, Moving: true}}
+		e.ai.Step(now, tickInterval.Seconds(), targets, e.shots)
+	}
+	// Civilians hear gunfire (server noise) but never see the player; each
+	// civil system steps with the *same* noise list, which the owner clears
+	// after both systems have consumed it.
+	if e.civAI != nil {
+		e.civAI.Step(now, tickInterval.Seconds(), nil, e.shots)
+	}
 	e.shots = e.shots[:0]
 
 	// The owner applies collision and writes true positions back, then syncs
@@ -351,6 +407,26 @@ func (e *encounter) advance(player string, position protocol.Vector, flight loco
 		if g.agent.Firing {
 			g.entity.Handling.FireUntil = now.Add(140 * time.Millisecond).UnixMilli()
 		}
+		e.annotate(g.entity, g.agent, now)
+	}
+	// Civilian NPCs share the same movement/pose replication so clients render
+	// them as live people; they have no aim or fire.
+	for _, c := range e.civilians {
+		if c.agent == nil || c.entity.Health.Dead {
+			continue
+		}
+		if c.agent.Moving {
+			old := protocol.Vector{X: c.agent.X, Z: c.agent.Z}
+			moved := e.grid.Move(old, protocol.Vector{X: c.agent.MoveX, Z: c.agent.MoveZ}, c.agent.Speed*tickInterval.Seconds(), e.zone.Bounds)
+			c.agent.SetPosition(moved.X, moved.Z)
+			c.agent.Moving = false // owner consumed the intent
+			c.entity.Movement = locomotion.State{Mode: "run", Velocity: locomotion.Vector{X: (c.agent.X - old.X) / tickInterval.Seconds(), Z: (c.agent.Z - old.Z) / tickInterval.Seconds()}}
+		} else {
+			c.entity.Movement = locomotion.State{Mode: "idle"}
+		}
+		c.entity.Yaw = c.agent.Yaw
+		c.entity.Position = protocol.Vector{X: c.agent.X, Z: c.agent.Z}
+		e.annotate(c.entity, c.agent, now)
 	}
 }
 
@@ -393,8 +469,36 @@ func (e *encounter) complete(ids []string) bool {
 	return true
 }
 
+// annotate publishes coarse animation and FSM state to clients so they pick a
+// pose without simulating AI (docs/ai-design.md section 12). Movement mode is
+// derived from the FSM state after the agent has decided this tick; the anim
+// hint is a stable, finite, small vocabulary clients already understand.
+func (e *encounter) annotate(entity protocol.Entity, agent *host.Agent, now time.Time) {
+	state := agent.State
+	if state == "" {
+		state = "idle"
+	}
+	switch state {
+	case "dead":
+		entity.AnimHint = "death"
+	case "attack", "investigate":
+		entity.AnimHint = "alert"
+	default:
+		if agent.Moving {
+			entity.AnimHint = "walk"
+		} else {
+			entity.AnimHint = "idle"
+		}
+	}
+	entity.AIState = state
+	if state == "attack" && agent.Firing {
+		entity.Handling.Aim = true
+		entity.Handling.FireUntil = now.Add(140 * time.Millisecond).UnixMilli()
+	}
+}
+
 func (e *encounter) snapshot(now time.Time) (combat.State, combat.Health, []protocol.Entity, []combat.ShotEvent) {
-	entities := make([]protocol.Entity, 0, len(e.guards))
+	entities := make([]protocol.Entity, 0, len(e.guards)+len(e.civilians))
 	for _, g := range e.guards {
 		entity := g.entity
 		if entity.Equipment != nil {
@@ -402,6 +506,12 @@ func (e *encounter) snapshot(now time.Time) (combat.State, combat.Health, []prot
 			entity.Equipment = &equipment
 		}
 		entities = append(entities, entity)
+	}
+	for _, c := range e.civilians {
+		entities = append(entities, c.entity)
+	}
+	if e.session == nil {
+		return combat.State{}, e.health, entities, nil
 	}
 	events := append([]combat.ShotEvent{}, e.events...)
 	for i := range events {

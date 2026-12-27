@@ -384,8 +384,10 @@ func (i *instance) snapshot(now time.Time) State {
 	s := State{Movement: i.locomotion, Flight: i.flight, RunID: i.id, MissionID: i.definition.ID, Lifecycle: i.state, Tick: i.tick, LastSeq: i.seq, Position: i.position, Role: i.definition.Roles[0], Zone: i.definition.Zone, Objectives: make([]ObjectiveState, 0, len(i.definition.Steps)), RemainingMS: remaining, Failure: i.failure, Rewards: i.rewards, Time: i.manager.clock.At(now)}
 	if i.encounter != nil {
 		state, health, enemies, shots := i.encounter.snapshot(now)
-		s.Combat = &state
-		s.Health = &health
+		if i.encounter.session != nil {
+			s.Combat = &state
+			s.Health = &health
+		}
 		s.Enemies = enemies
 		s.Shots = shots
 	}

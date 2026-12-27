@@ -21,23 +21,36 @@ import (
 
 // Definition is the immutable mission graph and simulation configuration.
 type Definition struct {
-	Guards         []GuardDefinition `json:"guards,omitempty"`
-	Group          *GroupRules       `json:"group,omitempty"`
-	Partner        *PartnerRules     `json:"partner,omitempty"`
-	ID             string            `json:"id"`
-	Title          string            `json:"title"`
-	Type           string            `json:"type"`
-	MinPlayers     int               `json:"min_players"`
-	MaxPlayers     int               `json:"max_players"`
-	MinLevel       int               `json:"min_level"`
-	TimeOfDay      []string          `json:"time_of_day"`
-	Roles          []string          `json:"roles"`
-	BriefingMS     int               `json:"briefing_ms"`
-	CleanupMS      int               `json:"cleanup_ms"`
-	Zone           Zone              `json:"zone"`
-	Steps          []Step            `json:"steps"`
-	Rewards        Rewards           `json:"rewards"`
-	FailConditions FailConditions    `json:"fail_conditions"`
+	Guards         []GuardDefinition    `json:"guards,omitempty"`
+	Civilians      []CivilianDefinition `json:"civilians,omitempty"`
+	Group          *GroupRules          `json:"group,omitempty"`
+	Partner        *PartnerRules        `json:"partner,omitempty"`
+	ID             string               `json:"id"`
+	Title          string               `json:"title"`
+	Type           string               `json:"type"`
+	MinPlayers     int                  `json:"min_players"`
+	MaxPlayers     int                  `json:"max_players"`
+	MinLevel       int                  `json:"min_level"`
+	TimeOfDay      []string             `json:"time_of_day"`
+	Roles          []string             `json:"roles"`
+	BriefingMS     int                  `json:"briefing_ms"`
+	CleanupMS      int                  `json:"cleanup_ms"`
+	Zone           Zone                 `json:"zone"`
+	Steps          []Step               `json:"steps"`
+	Rewards        Rewards              `json:"rewards"`
+	FailConditions FailConditions       `json:"fail_conditions"`
+}
+
+// CivilianDefinition is a live, server-owned non-combat NPC: it patrols its
+// route and flees when gunfire or a hostile is perceived, but never fires.
+type CivilianDefinition struct {
+	ID         string             `json:"id"`
+	Name       string             `json:"name"`
+	Position   protocol.Vector    `json:"position"`
+	Speed      float64            `json:"speed"`
+	Profile    string             `json:"profile,omitempty"`    // ai difficulty id; "normal" when empty
+	Route      []protocol.Vector  `json:"route,omitempty"`      // optional patrol waypoints
+	Appearance *protocol.Appearance `json:"appearance,omitempty"` // server-authored NPC skin
 }
 
 // Zone declares private instance geometry and movement speed.
@@ -99,6 +112,9 @@ func contains(b world.Bounds, p protocol.Vector) bool {
 // Validate rejects unsupported mechanics, unsafe numbers, and cyclic graphs.
 func (d Definition) Validate() error {
 	if err := validateGuards(d); err != nil {
+		return err
+	}
+	if err := validateCivilians(d); err != nil {
 		return err
 	}
 	if err := d.Zone.Movement.Validate(); err != nil {
@@ -239,6 +255,49 @@ func (d Definition) Validate() error {
 }
 func finiteRange(v, low, high float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= low && v <= high
+}
+
+// validateCivilians rejects unsafe or contradictory population content. Figure
+// NPCs are additive: a mission may ship civilians with or without a combat
+// training block (a stealth/delivery zone can be strictly civilian).
+func validateCivilians(d Definition) error {
+	if d.Type != "solo" {
+		return nil // civilians are authored for solo missions only today
+	}
+	if len(d.Civilians) > 40 {
+		return errors.New("too many mission civilians")
+	}
+	ids := map[string]bool{}
+	for _, c := range d.Civilians {
+		if c.ID == "" || len(c.ID) > 64 || ids[c.ID] || c.Name == "" || len(c.Name) > 80 || !contains(d.Zone.Bounds, c.Position) || !finiteRange(c.Speed, .1, 5) || (c.Profile != "" && len(c.Profile) > 32) {
+			return errors.New("invalid mission civilian")
+		}
+		if err := validateGuardAppearance(c.Appearance); err != nil {
+			return fmt.Errorf("civilian %s: %w", c.ID, err)
+		}
+		seenRoute := map[string]bool{}
+		for n, wp := range c.Route {
+			key := fmt.Sprintf("%.3f,%.3f", wp.X, wp.Z)
+			if len(c.Route) > 32 || !contains(d.Zone.Bounds, wp) || seenRoute[key] {
+				return fmt.Errorf("invalid mission civilian patrol waypoint %d", n)
+			}
+			seenRoute[key] = true
+		}
+		ids[c.ID] = true
+	}
+	// Non-combat NPCs must never be elimination targets: killing civilians is
+	// not a mission objective and would conflict with the server's complete().
+	for _, s := range d.Steps {
+		if s.Kind != "eliminate" {
+			continue
+		}
+		for _, id := range s.Targets {
+			if ids[id] {
+				return errors.New("elimination target is a civilian")
+			}
+		}
+	}
+	return nil
 }
 
 // Load strictly reads every JSON definition in an operator-selected directory.
