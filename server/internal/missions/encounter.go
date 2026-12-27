@@ -404,6 +404,15 @@ func (e *encounter) advance(player string, position protocol.Vector, _ locomotio
 	}
 	e.playerID = player
 	e.playerPosition = position
+	// A step-triggered alarm arms when the player reaches the named step (e.g.
+	// stepping into the safe room during a heist). The encounter holds the
+	// step's authored geometry; the player position is authoritative.
+	if !e.armed && e.alarmStep != nil {
+		sp := e.alarmStep.Position
+		if math.Hypot(position.X-sp.X, position.Z-sp.Z) <= e.alarmStep.Radius {
+			e.armAlarm(now)
+		}
+	}
 	// AI perception input: the single player as a hostile. Guards are
 	// server-owned; the player's position is authoritative and never client-claimed.
 	if e.ai != nil {
@@ -574,7 +583,13 @@ func (e *encounter) spawnPolice(a *Alarm, now time.Time) {
 		rangeM = float64(a.Range)
 	}
 	speed := 1.6
+	if a.Speed > 0 {
+		speed = float64(a.Speed)
+	}
 	engage := 22.0
+	if a.Engage > 0 {
+		engage = float64(a.Engage)
+	}
 	health := w.Damage * 6
 	if a.Health > 0 {
 		health = a.Health
@@ -585,6 +600,9 @@ func (e *encounter) spawnPolice(a *Alarm, now time.Time) {
 	}
 	aw := &aicombat.Weapon{ID: w.ID, Interval: time.Duration(interval) * time.Millisecond, Reload: 3 * time.Second, Mag: w.Magazine, Damage: damage, Range: rangeM}
 	profile := host.DefaultProfile(a.Profile)
+	if profile.Speed < speed {
+		profile.Speed = speed
+	}
 	agent := &host.Agent{ID: id, Name: "P.D. Response", Kind: "guard", X: entry.X, Z: entry.Z, Health: health, Max: health, Profile: profile, Weapon: aw, Engage: engage}
 	agent.Yaw = facing(agent.X, agent.Z, e.playerPosition.X, e.playerPosition.Z)
 	e.ai.Add(agent)
@@ -596,7 +614,6 @@ func (e *encounter) spawnPolice(a *Alarm, now time.Time) {
 		entity.Appearance = &appearance
 	}
 	e.guards = append(e.guards, &guard{entity: entity, agent: agent})
-	_ = speed
 }
 
 // annotate publishes coarse animation and FSM state to clients so they pick a
