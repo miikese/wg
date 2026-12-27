@@ -138,7 +138,7 @@ configuration below is for development.
 
 ## Prerequisites
 
-- Go 1.26.11+
+- Go 1.26.12+
 - Optional: Docker with the Compose plugin
 - Optional: `golangci-lint`
 
@@ -183,7 +183,7 @@ make security-check
 go test -race -p 1 -timeout 30m ./...
 ```
 
-CI pins Go 1.26.11, golangci-lint 2.15.0, and govulncheck 1.1.4. Race packages run sequentially with a 30-minute package timeout for the embedded integration fixtures. Patched launch dependencies require Go 1.26; automatic Go toolchain selection downloads the pinned compiler when needed. `make security-check` also builds its scanner with the repository's selected compiler so older system Go installations can scan the current dependencies. Configuration is environment-driven; see [`.env.example`](.env.example). The gateway handles SIGINT/SIGTERM and drains HTTP requests before closing PostgreSQL and Redis clients.
+CI pins Go 1.26.12, golangci-lint 2.15.0, and govulncheck 1.1.4. Race packages run sequentially with a 30-minute package timeout for the embedded integration fixtures. Patched launch dependencies require Go 1.26; automatic Go toolchain selection downloads the pinned compiler when needed. `make security-check` also builds its scanner with the repository's selected compiler so older system Go installations can scan the current dependencies. Configuration is environment-driven; see [`.env.example`](.env.example). The gateway handles SIGINT/SIGTERM and drains HTTP requests before closing PostgreSQL and Redis clients.
 
 ## Social systems (Phase 8)
 

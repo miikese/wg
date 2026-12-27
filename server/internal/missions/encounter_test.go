@@ -166,9 +166,19 @@ func TestCivilianOnlyMissionTicksPatrolsAndFlees(t *testing.T) {
 		t.Fatal("civilian-only mission must not create a combat session")
 	}
 	// Advance a few seconds: the courier walks its route (patrol), so it moves.
+	// Sampling the animation hint across the run (rather than only the final
+	// frame) proves the data-driven hint appears while it is walking, even though
+	// the last tick can catch it pausing at a waypoint.
 	before := e.civilians[0].entity.Position
+	// A single monotonic timeline drives both phases so the FSM's dwell checks
+	// (now.Sub(enteredAt)) always see forward-moving wall-clock time.
+	t0 := time.Now()
+	sawWalk := false
 	for i := 0; i < 120; i++ {
-		e.advance("owned", protocol.Vector{X: 0, Z: 15}, locomotion.Flight{}, time.Now().Add(time.Duration(i)*50*time.Millisecond))
+		e.advance("owned", protocol.Vector{X: 0, Z: 15}, locomotion.Flight{}, t0.Add(time.Duration(i)*50*time.Millisecond))
+		if e.civilians[0].entity.AnimHint == "walk" {
+			sawWalk = true
+		}
 	}
 	after := e.civilians[0].entity.Position
 	if math.Hypot(after.X-before.X, after.Z-before.Z) < .1 {
@@ -177,14 +187,20 @@ func TestCivilianOnlyMissionTicksPatrolsAndFlees(t *testing.T) {
 	if e.civilians[0].entity.Movement.Mode != "run" {
 		t.Fatalf("expected running movement, got %q", e.civilians[0].entity.Movement.Mode)
 	}
-	if e.civilians[0].entity.AnimHint != "walk" {
-		t.Fatalf("expected walk hint while patrolling, got %q", e.civilians[0].entity.AnimHint)
+	if !sawWalk {
+		t.Fatalf("never saw a walk animation hint while patrolling, final %q", e.civilians[0].entity.AnimHint)
 	}
-	// Gunfire (the player firing) alarms the civilians: they all flee.
-	start := time.Time{}
-	e.shots = append(e.shots, perception.Noise{X: 0, Z: 0, Radius: 40, At: start})
+	if e.civilians[0].entity.AIState == "" {
+		t.Fatal("courier missing ai_state")
+	}
+	// Gunfire (the player firing) alarms the civilians: they all flee. Keep the
+	// same timeline (tick 120 onward) so the patrol->flee transition fires. The
+	// noise is re-emitted each tick like sustained gunfire, so the FSM can leave
+	// its patrol grace period while the audible event is still present.
 	for i := 0; i < 40; i++ {
-		e.advance("owned", protocol.Vector{X: 0, Z: 15}, locomotion.Flight{}, start.Add(time.Duration(i)*50*time.Millisecond))
+		now := t0.Add(time.Duration(120+i) * 50 * time.Millisecond)
+		e.shots = append(e.shots, perception.Noise{X: 0, Z: 0, Radius: 40, At: now})
+		e.advance("owned", protocol.Vector{X: 0, Z: 15}, locomotion.Flight{}, now)
 	}
 	fled := 0
 	for _, c := range e.civilians {

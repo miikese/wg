@@ -650,11 +650,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		var index := int(event.keycode - KEY_1)
 		if index < weapons.size():
 			NetClient.send("combat", {"combat": {"action": "switch", "weapon": weapons[index].id}})
+	if event.keycode == KEY_F11:
+		var window := get_window()
+		window.mode = (
+			Window.MODE_EXCLUSIVE_FULLSCREEN
+			if window.mode == Window.MODE_WINDOWED
+			else Window.MODE_WINDOWED
+		)
 	match event.keycode:
 		KEY_SPACE:
 			if not is_instance_valid(modal) and not is_instance_valid(wardrobe_ui):
 				jump_queued = model.can_move()
 				get_viewport().set_input_as_handled()
+		KEY_O:
+			_open_modal(SettingsUI)
 		KEY_Q:
 			dodge_queued = Vector2.LEFT
 		KEY_G:

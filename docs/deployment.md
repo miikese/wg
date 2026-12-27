@@ -16,7 +16,7 @@ and tests still require neither sudo nor Docker.
 2. Allow SSH and TCP 80/443 in the host/provider firewall; Caddy needs DNS and
    outbound HTTPS for ACME. Never expose 8080, 5432 or 6379. Restrict SSH access
    according to your host policy. Caddy issues/renews certificates automatically.
-3. Build a versioned release on a Go 1.26.11+ build host, matching the VPS architecture:
+3. Build a versioned release on a Go 1.26.12+ build host, matching the VPS architecture:
 
    ```sh
    mkdir -p .devdata/release

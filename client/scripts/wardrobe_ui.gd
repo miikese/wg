@@ -9,6 +9,7 @@ const CATEGORY_NAMES := [
 	"Trousers",
 	"Boots",
 	"Accessories",
+	"Vests",
 	"Operator skins"
 ]
 var net

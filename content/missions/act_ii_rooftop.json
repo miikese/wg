@@ -139,7 +139,7 @@
       "route": [
         {"x": -8, "z": 6},
         {"x": -8, "z": 0},
-        {"x": -8, "z": 6}
+        {"x": -8, "z": -4}
       ],
       "appearance": {
         "head": "wardrobe/head/pilot_goggles",

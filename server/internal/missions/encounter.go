@@ -51,15 +51,26 @@ type encounter struct {
 	zone           Zone
 	guards         []*guard
 	civilians      []*civilian
-	session        *combat.Session   // nil when the mission has no combat training
-	health         combat.Health     // Active only when a training block exists
+	session        *combat.Session // nil when the mission has no combat training
+	health         combat.Health   // Active only when a training block exists
 	events         []combat.ShotEvent
 	grid           *world.CollisionGrid
-	ai             *host.System // guards: perceive the player as a hostile
-	civAI          *host.System // civilians: hear gunfire, never see the player
+	ai             *host.System       // guards: perceive the player as a hostile
+	civAI          *host.System       // civilians: hear gunfire, never see the player
 	playerID       string             // set by fire/advance from trusted membership
 	playerPosition protocol.Vector    // authoritative player position for guard ballistics
 	shots          []perception.Noise // gunfire events for AI hearing this tick
+
+	// Alarm escalation. alarm is the content-driven police-response rules (nil
+	// when the mission has none). armed tracks whether the call has gone out;
+	// nextSpawn and spawned bound the configured police response. Replicated
+	// police are ordinary guards appended to e.guards, so snapshots and
+	// elimination checks keep working unchanged.
+	alarm     *Alarm
+	armed     bool
+	armedAt   time.Time
+	nextSpawn time.Time
+	spawned   int
 }
 
 func validateGuards(d Definition) error {
@@ -217,7 +228,7 @@ func validateGuardAppearance(a *protocol.Appearance) error {
 	if a == nil {
 		return nil
 	}
-	for _, slot := range []string{a.Head, a.Top, a.Bottom, a.Shoes, a.Accessory, a.FullSkin} {
+	for _, slot := range []string{a.Head, a.Top, a.Bottom, a.Shoes, a.Accessory, a.Vest, a.FullSkin} {
 		if slot != "" && !guardAssetKey.MatchString(slot) {
 			return errors.New("invalid guard appearance key")
 		}
@@ -342,6 +353,10 @@ func (e *encounter) fire(player string, intent combat.Intent, position protocol.
 			g.entity.Health.HP = max(0, g.entity.Health.HP-amount)
 			if g.agent != nil {
 				g.agent.Health = g.entity.Health.HP
+				// The guard is being shot at: it breaks for cover rather than
+				// standing in the open. The player's origin is remembered as the
+				// threat even without a clear sightline (locating incoming fire).
+				g.agent.MarkUnderFire(now, 2500*time.Millisecond, position.X, position.Z)
 				if g.entity.Health.HP == 0 {
 					g.agent.Brain.SetDead(now)
 				}
@@ -350,6 +365,8 @@ func (e *encounter) fire(player string, intent combat.Intent, position protocol.
 				g.entity.Health.Dead = true
 				g.entity.Movement = locomotion.State{Mode: "idle"}
 				killed = true
+				// A defeated guard raises the police alarm on heist missions.
+				e.onGuardDefeated(now)
 			}
 		}
 	}
@@ -407,7 +424,7 @@ func (e *encounter) advance(player string, position protocol.Vector, flight loco
 		if g.agent.Firing {
 			g.entity.Handling.FireUntil = now.Add(140 * time.Millisecond).UnixMilli()
 		}
-		e.annotate(g.entity, g.agent, now)
+		e.annotate(&g.entity, g.agent, now)
 	}
 	// Civilian NPCs share the same movement/pose replication so clients render
 	// them as live people; they have no aim or fire.
@@ -426,7 +443,7 @@ func (e *encounter) advance(player string, position protocol.Vector, flight loco
 		}
 		c.entity.Yaw = c.agent.Yaw
 		c.entity.Position = protocol.Vector{X: c.agent.X, Z: c.agent.Z}
-		e.annotate(c.entity, c.agent, now)
+		e.annotate(&c.entity, c.agent, now)
 	}
 }
 
@@ -469,11 +486,105 @@ func (e *encounter) complete(ids []string) bool {
 	return true
 }
 
+// armAlarm arms the police-response clock once. It is a no-op when no alarm
+// content exists or the alarm already went out. now stamps the response delay.
+func (e *encounter) armAlarm(now time.Time) {
+	if e.zoneAlarm() == nil || e.armed {
+		return
+	}
+	e.armed = true
+	e.armedAt = now
+	e.nextSpawn = now.Add(time.Duration(e.zoneAlarm().ResponseMS) * time.Millisecond)
+}
+
+// onGuardDefeated raises the alarm on heist missions: a guard that drops (the
+// player fired or beat it) is the "rob the bank" moment that calls the cops.
+func (e *encounter) onGuardDefeated(now time.Time) {
+	a := e.zoneAlarm()
+	if a == nil {
+		return
+	}
+	if a.Trigger == "guard_defeated" || a.Trigger == "" {
+		e.armAlarm(now)
+		return
+	}
+	// Step triggers are armed from advance() when the player reaches the step.
+}
+
+// zoneAlarm returns the content alarm rules, or nil.
+func (e *encounter) zoneAlarm() *Alarm {
+	return e.alarm
+}
+
+// advanceAlarm drives the police response each tick after the alarm has armed.
+// It spawns one unit per interval at the next entry, capped by MaxUnits,
+// until the mission ends. Spawned units are ordinary guards, so they flow
+// through the same perception/combat/snapshot path as authored guards.
+func (e *encounter) advanceAlarm(now time.Time) {
+	a := e.zoneAlarm()
+	if a == nil || !e.armed || e.health.Dead || now.Before(e.nextSpawn) || e.spawned >= a.MaxUnits || e.playerID == "" {
+		return
+	}
+	e.spawned++
+	e.nextSpawn = now.Add(time.Duration(a.IntervalMS) * time.Millisecond)
+	e.spawnPolice(a, now)
+}
+
+// spawnPolice creates one police agent at the next entry point facing the
+// player's last known position, added to both the volatile host engine and the
+// replicated guard list. All stats are content-derived; clients never supply
+// them.
+func (e *encounter) spawnPolice(a *Alarm, now time.Time) {
+	if e.ai == nil {
+		return // only missions with a guard host can receive police
+	}
+	entry := a.Entries[e.spawned%len(a.Entries)]
+	id := fmt.Sprintf("enemy:police:%d", e.spawned)
+	w, _, err := e.zone.Training.Resolve(combat.Loadout{Weapon: a.Weapon})
+	if err != nil {
+		return
+	}
+	interval := 1100
+	if a.IntervalMS >= 100 {
+		interval = a.IntervalMS
+	}
+	rangeM := w.Range
+	if a.Range > 0 {
+		rangeM = float64(a.Range)
+	}
+	speed := 1.6
+	engage := 22.0
+	health := w.Damage * 6
+	if a.Health > 0 {
+		health = a.Health
+	}
+	damage := 6
+	if a.Damage > 0 {
+		damage = a.Damage
+	}
+	aw := &aicombat.Weapon{ID: w.ID, Interval: time.Duration(interval) * time.Millisecond, Reload: 3 * time.Second, Mag: w.Magazine, Damage: damage, Range: rangeM}
+	profile := host.DefaultProfile(a.Profile)
+	agent := &host.Agent{ID: id, Name: "P.D. Response", Kind: "guard", X: entry.X, Z: entry.Z, Health: health, Max: health, Profile: profile, Weapon: aw, Engage: engage}
+	agent.Yaw = facing(agent.X, agent.Z, e.playerPosition.X, e.playerPosition.Z)
+	e.ai.Add(agent)
+	// Route to the player's last known position so the unit actually converges.
+	agent.StartRecall(e.playerPosition.X, e.playerPosition.Z, now)
+	entity := protocol.Entity{ID: id, Name: "P.D. Response", Kind: "guard", Position: entry, Health: combat.Health{HP: health, Maximum: health, Active: true}, Equipment: &combat.Loadout{Weapon: a.Weapon}}
+	if a.Appearance != nil {
+		appearance := *a.Appearance
+		entity.Appearance = &appearance
+	}
+	e.guards = append(e.guards, &guard{entity: entity, agent: agent})
+	_ = speed
+}
+
 // annotate publishes coarse animation and FSM state to clients so they pick a
 // pose without simulating AI (docs/ai-design.md section 12). Movement mode is
 // derived from the FSM state after the agent has decided this tick; the anim
-// hint is a stable, finite, small vocabulary clients already understand.
-func (e *encounter) annotate(entity protocol.Entity, agent *host.Agent, now time.Time) {
+// hint is a stable, finite, small vocabulary clients already understand. The
+// entity is taken by pointer because these fields are written in place on the
+// live replicated entity this tick.
+func (e *encounter) annotate(entity *protocol.Entity, agent *host.Agent, now time.Time) {
 	state := agent.State
 	if state == "" {
 		state = "idle"
@@ -484,7 +595,10 @@ func (e *encounter) annotate(entity protocol.Entity, agent *host.Agent, now time
 	case "attack", "investigate":
 		entity.AnimHint = "alert"
 	default:
-		if agent.Moving {
+		// Prefer the freshly-written replicated velocity: the owner consumes
+		// agent.Moving (sets it false) immediately after applying collision, so
+		// the intent flag is not a reliable hint source at annotate time.
+		if agent.Moving || entity.Movement.Velocity.X != 0 || entity.Movement.Velocity.Z != 0 {
 			entity.AnimHint = "walk"
 		} else {
 			entity.AnimHint = "idle"

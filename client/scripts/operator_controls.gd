@@ -81,19 +81,20 @@ func held(action: String) -> bool:
 
 func _process(delta: float) -> void:
 	var screen := get_viewport_rect().size
+	var t := Settings.touch_size
 	buttons = {
-		"fire": Rect2(screen - Vector2(190, 220), Vector2(68, 68)),
-		"aim": Rect2(screen - Vector2(84, 268), Vector2(54, 54)),
-		"reload": Rect2(screen - Vector2(255, 134), Vector2(56, 48)),
-		"crouch": Rect2(screen - Vector2(175, 134), Vector2(56, 48)),
-		"jump": Rect2(screen - Vector2(90, 160), Vector2(56, 48)),
-		"sprint": Rect2(Vector2(48, screen.y - 245), Vector2(56, 48)),
-		"tactical": Rect2(Vector2(115, screen.y - 245), Vector2(56, 48)),
-		"dodge_l": Rect2(screen - Vector2(320, 225), Vector2(62, 46)),
-		"dodge_r": Rect2(screen - Vector2(320, 170), Vector2(62, 46)),
-		"deploy": Rect2(Vector2(screen.x / 2 - 104, 92), Vector2(64, 36)),
-		"leave": Rect2(Vector2(screen.x / 2 - 32, 92), Vector2(64, 36)),
-		"mode": Rect2(Vector2(screen.x / 2 + 40, 92), Vector2(64, 36))
+		"fire": Rect2(screen - Vector2(190, 220) * t, Vector2(68, 68) * t),
+		"aim": Rect2(screen - Vector2(84, 268) * t, Vector2(54, 54) * t),
+		"reload": Rect2(screen - Vector2(255, 134) * t, Vector2(56, 48) * t),
+		"crouch": Rect2(screen - Vector2(175, 134) * t, Vector2(56, 48) * t),
+		"jump": Rect2(screen - Vector2(90, 160) * t, Vector2(56, 48) * t),
+		"sprint": Rect2(Vector2(48, screen.y - 245 * t), Vector2(56, 48) * t),
+		"tactical": Rect2(Vector2(115, screen.y - 245 * t), Vector2(56, 48) * t),
+		"dodge_l": Rect2(screen - Vector2(320, 225) * t, Vector2(62, 46) * t),
+		"dodge_r": Rect2(screen - Vector2(320, 170) * t, Vector2(62, 46) * t),
+		"deploy": Rect2(Vector2(screen.x / 2 - 104, 92), Vector2(64, 36) * t),
+		"leave": Rect2(Vector2(screen.x / 2 - 32, 92), Vector2(64, 36) * t),
+		"mode": Rect2(Vector2(screen.x / 2 + 40, 92), Vector2(64, 36) * t)
 	}
 	visible = enabled
 	if not arena_controls:

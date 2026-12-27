@@ -3,7 +3,7 @@ extends Node3D
 const WeaponPose = preload("res://scripts/weapon_pose.gd")
 const UpperBody = preload("res://scripts/operator_upper_body.gd")
 const FootIK = preload("res://scripts/foot_ik.gd")
-const SLOTS := ["head", "top", "bottom", "shoes", "accessory", "full_skin"]
+const SLOTS := ["head", "top", "bottom", "shoes", "accessory", "vest", "full_skin"]
 ## A clip the shipped model does not carry falls back to the closest one it
 ## does, so playback and rate stay on the clip that is actually on screen.
 const GAIT_FALLBACK := {

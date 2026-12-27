@@ -263,6 +263,7 @@ type Appearance struct {
 	Bottom    string `json:"bottom,omitempty"`
 	Shoes     string `json:"shoes,omitempty"`
 	Accessory string `json:"accessory,omitempty"`
+	Vest      string `json:"vest,omitempty"`
 	FullSkin  string `json:"full_skin,omitempty"`
 }
 

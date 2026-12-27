@@ -36,7 +36,7 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.current = true
 	camera.far = 180
-	Engine.max_fps = 30 if OS.has_feature("mobile") else 60
+	Engine.max_fps = Settings.frame_limit
 	add_child(camera)
 	var actor_fill := DirectionalLight3D.new()
 	actor_fill.light_energy = float(
@@ -241,7 +241,11 @@ func _process(delta: float) -> void:
 			Input.get_joy_axis(pads[0], JOY_AXIS_RIGHT_Y)
 		)
 		if stick.length() > 0.18:
-			look(stick * delta * 300)
+			look(
+				stick * delta * 300,
+				Settings.sensitivity,
+				Settings.invert_look
+			)
 	var traversing: bool = (
 		not model.movement.get("traversal", {}).get("route_id", "").is_empty()
 		or not model.movement.get("ledge", {}).get("id", "").is_empty()
@@ -330,14 +334,14 @@ func _process(delta: float) -> void:
 					2
 					* atan(
 						(
-							tan(deg_to_rad(75.0) / 2)
+							tan(deg_to_rad(Settings.fov) / 2)
 							/ (1.4 * float(combat_state.get("magnification", 1)))
 						)
 					)
 				)
 			)
 			if operator_state.get("aim", false)
-			else 83.0 if operator_state.get("sprint", false) else 75.0
+			else Settings.fov + 8.0 if operator_state.get("sprint", false) else Settings.fov
 		),
 		1 - exp(-delta * 14)
 	)
@@ -364,7 +368,7 @@ func _process(delta: float) -> void:
 		)
 
 
-func orbit(event: InputEvent) -> void:
+func orbit(event: InputEvent, sensitivity: float = 1.0, invert: bool = false) -> void:
 	if (
 		event is InputEventMouseMotion
 		and (
@@ -372,7 +376,7 @@ func orbit(event: InputEvent) -> void:
 			or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 		)
 	):
-		look(event.relative)
+		look(event.relative, sensitivity, invert)
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			distance = maxf(3, distance - 1)
@@ -453,9 +457,10 @@ func _sync_markers() -> void:
 		)
 
 
-func look(relative: Vector2) -> void:
-	yaw -= relative.x * 0.005
-	pitch = clampf(pitch - relative.y * 0.005, -1.25, 0.6)
+func look(relative: Vector2, sensitivity: float = 1.0, invert: bool = false) -> void:
+	var invert_y := -1.0 if invert else 1.0
+	yaw -= relative.x * 0.005 * sensitivity
+	pitch = clampf(pitch + relative.y * 0.005 * sensitivity * invert_y, -1.25, 0.6)
 
 
 func receive_combat(state: Dictionary) -> void:

@@ -20,6 +20,8 @@ func (s State) Appearance() protocol.Appearance {
 			appearance.Shoes = item.AssetKey
 		case "accessory":
 			appearance.Accessory = item.AssetKey
+		case "vest":
+			appearance.Vest = item.AssetKey
 		case "full_skin":
 			appearance.FullSkin = item.AssetKey
 		}

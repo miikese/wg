@@ -24,10 +24,10 @@ type Item struct {
 	Starter      bool   `json:"starter,omitempty"`
 }
 
-// ValidSlot recognizes the six wardrobe slots.
+// ValidSlot recognizes the seven wardrobe slots.
 func ValidSlot(slot string) bool {
 	switch slot {
-	case "head", "top", "bottom", "shoes", "accessory", "full_skin":
+	case "head", "top", "bottom", "shoes", "accessory", "vest", "full_skin":
 		return true
 	}
 	return false

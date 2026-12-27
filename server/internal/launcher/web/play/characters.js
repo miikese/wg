@@ -9,7 +9,7 @@ import {plantFeet} from './foot-ik.js';
 const RANK={common:0,uncommon:0,rare:1,epic:2,legendary:3,mythic:4};
 const RIM={rare:'#38a5ff',epic:'#c354ff',legendary:'#ffc83d',mythic:'#ff334e'};
 const PALETTE=['#ff654a','#248feb','#ffc438','#9359ec','#16ba98','#ef438c'];
-const SLOTS=['head','top','bottom','shoes','accessory','full_skin'];
+const SLOTS=['head','top','bottom','shoes','accessory','vest','full_skin'];
 // A speed sitting on a gait boundary must not re-cross it every frame: each
 // crossing costs a 0.18 s crossfade and an instant playback-rate change.
 const GAIT_HYSTERESIS=.14,GAIT_ORDER={idle:0,walk:1,jog:2,run:3},GAIT_FLOOR={run:4*(1-GAIT_HYSTERESIS),jog:2.6*(1-GAIT_HYSTERESIS),walk:.2*(1-GAIT_HYSTERESIS)};
@@ -145,6 +145,12 @@ export class CharacterRig {
     else if(/hologram|pack/.test(accessory))p(this.mounts.accessory,'holo',[0,.05,.4],[.65,.65,.3],styles.accessory.color,'box',false,'glow');
     else if(/glasses/.test(accessory))for(const side of [-1,1])p(this.parts.head,'glasses',[side*.23,.05,-.55],[.35,.25,.08],styles.accessory.color,'box',false,'glass');
     else if(accessory)p(this.parts.arms[1],'wristband',[0,-.35,0],[.34,.13,.36],styles.accessory.color);
+    const vest=this.appearance.vest||'';
+    if(vest) {
+      const v=p(this.mounts.vest,'vest',[0,.08,.06],[.72,.5,.36],styles.vest.color,'box',true,'leather');
+      if(/plate|steel|armor/.test(vest))p(v,'vest_plate',[0,-.02,-.2],[.5,.36,.08],'#9aa7b4','box',false,'metal');
+      if(/tactical|pouch/.test(vest))p(v,'pouch',[0,.1,-.18],[.4,.14,.08],'#4a514f','box',false,'leather');
+    }
     this.effects();
   }
   effects() {

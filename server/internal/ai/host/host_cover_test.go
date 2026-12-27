@@ -9,26 +9,21 @@ import (
 	"github.com/project-mission/project-mission/server/internal/ai/perception"
 )
 
-// blockedByWall models a horizontal wall lying along the x axis from x=-2..2 at
-// z=0 (half-height .4). LOS is blocked when the horizontal segment between two
-// points passes through that slab.
-func blockedByWall(ax, az, bx, bz float64) bool {
-	// Parametric intersection with the rectangle |x|<=2, 0<=z<=.4.
-	x1, z1, x2, z2 := ax, az, bx, bz
-	for _, t := range []float64{0, 1} {
-		_ = t // placeholder for readability
-	}
-	// Sample the segment finely; if any sample lies inside the slab, it is blocked.
+// clearThroughWall implements the host's LOS contract: true only when the
+// horizontal segment a→b is unobstructed. The map has a single slab wall along
+// the x-axis from x=-2..2 at z∈[0,.4]; a segment that passes through the slab
+// is obstructed (returns false).
+func clearThroughWall(ax, az, bx, bz float64) bool {
 	steps := 24
 	for i := 0; i <= steps; i++ {
 		f := float64(i) / float64(steps)
-		x := x1 + (x2-x1)*f
-		z := z1 + (z2-z1)*f
+		x := ax + (bx-ax)*f
+		z := az + (bz-az)*f
 		if math.Abs(x) <= 2 && z >= 0 && z <= .4 {
-			return true
+			return false // any sample inside the slab blocks the line
 		}
 	}
-	return false
+	return true
 }
 
 // A wounded suppressed guard must break to a cover point rather than remain in
@@ -37,7 +32,7 @@ func blockedByWall(ax, az, bx, bz float64) bool {
 func TestWoundedGuardMovesToCoverUnderFire(t *testing.T) {
 	profile := config.Defaults[1] // normal
 	s := NewSystem(Host{
-		LOS: blockedByWall,
+		LOS: clearThroughWall,
 	})
 	a := guardAgent("g1", 0, -5, profile, testWeapon())
 	a.Health = 40 // wounded
@@ -45,16 +40,13 @@ func TestWoundedGuardMovesToCoverUnderFire(t *testing.T) {
 
 	hostile := perception.Target{ID: "player", X: 0, Z: 10, Moving: true}
 	now := time.Now()
-	a.MarkUnderFire(now, 2*time.Second)
+	a.MarkUnderFire(now, 2*time.Second, hostile.X, hostile.Z)
 	start := Point{X: a.X, Z: a.Z}
-	for i := 0; i < 60; i++ {
+	for i := 1; i <= 40; i++ {
 		s.Step(now.Add(time.Duration(i)*50*time.Millisecond), .05, []perception.Target{hostile}, nil)
-		if a.State == "take_cover" {
-			break
-		}
 	}
 	if a.State != "take_cover" {
-		t.Fatalf("wounded suppressed guard never entered take cover: %s", a.State)
+		t.Fatalf("wounded suppressed guard never reached cover state: %s", a.State)
 	}
 	moved := math.Hypot(a.X-start.X, a.Z-start.Z)
 	if moved < .3 {
@@ -67,24 +59,25 @@ func TestWoundedGuardMovesToCoverUnderFire(t *testing.T) {
 	if s.host.LOS(hostile.X, hostile.Z, a.Cover.X, a.Cover.Z) {
 		t.Fatalf("cover point %+v is exposed to threat %+v", a.Cover, hostile)
 	}
-	// The cover point itself is walkable (not inside the wall).
-	if blockedByWall(a.Cover.X, a.Cover.Z, a.Cover.X, a.Cover.Z) {
-		t.Fatalf("cover point %+v is inside geometry", a.Cover)
+	// The guard has settled on the far side of the wall from the threat.
+	if math.Abs(a.Cover.Z) < .4 {
+		t.Fatalf("cover point %+v sits on the wall, not behind it", a.Cover)
 	}
 }
 
 // Healthy guards keep attacking when shot at: suppression only changes
-// behaviour once the agent is hurt.
+// behaviour once the agent is hurt. The guard has an unobstructed sightline so
+// it can press the attack while shots land.
 func TestHealthyGuardKeepsAttackingWhileFiredOn(t *testing.T) {
 	profile := config.Defaults[1]
-	s := NewSystem(Host{LOS: blockedByWall})
+	s := NewSystem(Host{LOS: func(_, _, _, _ float64) bool { return true }})
 	a := guardAgent("g2", 0, -5, profile, testWeapon())
 	a.Health = 100
 	s.Add(a)
 
 	hostile := perception.Target{ID: "player", X: 0, Z: 10, Moving: true}
 	now := time.Now()
-	a.MarkUnderFire(now, 2*time.Second)
+	a.MarkUnderFire(now, 2*time.Second, hostile.X, hostile.Z)
 	for i := 0; i < 30; i++ {
 		s.Step(now.Add(time.Duration(i)*50*time.Millisecond), .05, []perception.Target{hostile}, nil)
 	}
@@ -98,7 +91,7 @@ func TestHealthyGuardKeepsAttackingWhileFiredOn(t *testing.T) {
 // the reinforcement spawner.
 func TestAlarmArmsEscalationWindow(t *testing.T) {
 	profile := config.Defaults[1]
-	s := NewSystem(Host{LOS: blockedByWall})
+	s := NewSystem(Host{LOS: clearThroughWall})
 	a := guardAgent("g3", 0, -5, profile, testWeapon())
 	s.Add(a)
 	now := time.Now()
@@ -115,7 +108,7 @@ func TestAlarmArmsEscalationWindow(t *testing.T) {
 // An alarm-bearing guard with no hostile sightline investigates the alarm.
 func TestAlarmedGuardInvestigates(t *testing.T) {
 	profile := config.Defaults[1]
-	s := NewSystem(Host{LOS: blockedByWall})
+	s := NewSystem(Host{LOS: clearThroughWall})
 	a := guardAgent("g4", 0, -5, profile, testWeapon())
 	s.Add(a)
 	now := time.Now()

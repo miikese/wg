@@ -25,6 +25,7 @@ type Definition struct {
 	Civilians      []CivilianDefinition `json:"civilians,omitempty"`
 	Group          *GroupRules          `json:"group,omitempty"`
 	Partner        *PartnerRules        `json:"partner,omitempty"`
+	Alarm          *Alarm               `json:"alarm,omitempty"`
 	ID             string               `json:"id"`
 	Title          string               `json:"title"`
 	Type           string               `json:"type"`
@@ -41,15 +42,41 @@ type Definition struct {
 	FailConditions FailConditions       `json:"fail_conditions"`
 }
 
+// Alarm declares the police-response rules for a heist or hostile mission.
+// It is entirely content-driven: when a guard raises the alarm (a guard is
+// defeated while the alarm is armed, or a named step completes), police units
+// spawn at the entry points after the response delay and converge on the
+// player's last known position. Clients never influence any of these values.
+type Alarm struct {
+	// Trigger arms the alarm. "step" arms it when the named step completes and
+	// keeps it armed for the rest of the run; "guard_defeated" is armed by the
+	// first guard loss and stays armed. Empty means the alarm never auto-arms
+	// (callers may still arm it programmatically).
+	Trigger    string               `json:"trigger,omitempty"`
+	StepID     string               `json:"step_id,omitempty"`
+	ResponseMS int                  `json:"response_ms,omitempty"` // delay before the first unit
+	MaxUnits   int                  `json:"max_units,omitempty"`   // cap on total spawned police
+	IntervalMS int                  `json:"interval_ms,omitempty"` // between reinforcements
+	Profile    string               `json:"profile,omitempty"`     // ai difficulty id; "police" when empty
+	Weapon     string               `json:"weapon,omitempty"`      // weapon id from zone.training.weapons
+	Health     int                  `json:"health,omitempty"`      // per-unit health; zone default when 0
+	Damage     int                  `json:"damage,omitempty"`      // per-unit damage
+	Range      int                  `json:"range,omitempty"`       // per-unit range; 0 keeps zone guard default
+	Speed      int                  `json:"speed,omitempty"`       // per-unit speed; 0 keeps zone guard default
+	Engage     int                  `json:"engage,omitempty"`      // per-unit engage distance; 0 keeps zone default
+	Entries    []protocol.Vector    `json:"entries"`               // spawn points, usually on the zone edge
+	Appearance *protocol.Appearance `json:"appearance,omitempty"`
+}
+
 // CivilianDefinition is a live, server-owned non-combat NPC: it patrols its
 // route and flees when gunfire or a hostile is perceived, but never fires.
 type CivilianDefinition struct {
-	ID         string             `json:"id"`
-	Name       string             `json:"name"`
-	Position   protocol.Vector    `json:"position"`
-	Speed      float64            `json:"speed"`
-	Profile    string             `json:"profile,omitempty"`    // ai difficulty id; "normal" when empty
-	Route      []protocol.Vector  `json:"route,omitempty"`      // optional patrol waypoints
+	ID         string               `json:"id"`
+	Name       string               `json:"name"`
+	Position   protocol.Vector      `json:"position"`
+	Speed      float64              `json:"speed"`
+	Profile    string               `json:"profile,omitempty"`    // ai difficulty id; "normal" when empty
+	Route      []protocol.Vector    `json:"route,omitempty"`      // optional patrol waypoints
 	Appearance *protocol.Appearance `json:"appearance,omitempty"` // server-authored NPC skin
 }
 
@@ -115,6 +142,9 @@ func (d Definition) Validate() error {
 		return err
 	}
 	if err := validateCivilians(d); err != nil {
+		return err
+	}
+	if err := validateAlarm(d); err != nil {
 		return err
 	}
 	if err := d.Zone.Movement.Validate(); err != nil {
@@ -296,6 +326,68 @@ func validateCivilians(d Definition) error {
 				return errors.New("elimination target is a civilian")
 			}
 		}
+	}
+	return nil
+}
+
+// validateAlarm rejects unsafe or ambiguous police-response rules. An alarm
+// only makes sense on a mission with combat content (guards or a training
+// block the police can fight through), and every bound is validated so a typo
+// fails startup instead of producing a flood of overpowered units.
+func validateAlarm(d Definition) error {
+	a := d.Alarm
+	if a == nil {
+		return nil
+	}
+	if d.Zone.Training == nil || d.Zone.Training.Rules == nil {
+		return errors.New("alarm requires mission combat content")
+	}
+	if a.MaxUnits < 1 || a.MaxUnits > 12 {
+		return errors.New("alarm max_units must be 1-12")
+	}
+	if a.ResponseMS < 0 || a.ResponseMS > 60000 || a.IntervalMS < 100 || a.IntervalMS > 30000 {
+		return errors.New("alarm response/interval out of range")
+	}
+	switch a.Trigger {
+	case "", "guard_defeated", "step":
+	default:
+		return errors.New("alarm trigger must be guard_defeated or step")
+	}
+	if a.Trigger == "step" {
+		found := false
+		for _, s := range d.Steps {
+			if s.ID == a.StepID {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return errors.New("alarm step_id does not exist")
+		}
+	}
+	if len(a.Entries) < 1 || len(a.Entries) > 16 {
+		return errors.New("alarm needs 1-16 spawn entries")
+	}
+	for _, e := range a.Entries {
+		if !contains(d.Zone.Bounds, e) {
+			return errors.New("alarm entry outside zone bounds")
+		}
+	}
+	if a.Weapon != "" {
+		if _, _, err := d.Zone.Training.Resolve(combat.Loadout{Weapon: a.Weapon}); err != nil {
+			return err
+		}
+	}
+	if a.Profile != "" && len(a.Profile) > 32 {
+		return errors.New("invalid alarm profile")
+	}
+	for _, v := range []int{a.Health, a.Damage} {
+		if v < 0 || v > 1000 {
+			return errors.New("invalid alarm unit stats")
+		}
+	}
+	if err := validateGuardAppearance(a.Appearance); err != nil {
+		return fmt.Errorf("alarm appearance: %w", err)
 	}
 	return nil
 }

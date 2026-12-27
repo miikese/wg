@@ -68,9 +68,9 @@ type Agent struct {
 	// the owner's spawner may summon reinforcements at the entry points.
 	UnderFireUntil time.Time
 	AlertUntil     time.Time
-	Alarmed        bool // raised (or received) an alarm this escalation
+	Alarmed        bool   // raised (or received) an alarm this escalation
 	Cover          *Point // chosen cover point; nil while not seeking cover
-	coverSource   Point   // the threat position the cover point shields from
+	coverSource    Point  // the threat position the cover point shields from
 }
 
 // SetPosition lets the owner write the collision-clamped position back so the
@@ -84,11 +84,15 @@ func (a *Agent) StartRecall(x, z float64, now time.Time) {
 }
 
 // MarkUnderFire arms the suppression window: while it lasts, the agent's FSM
-// will prefer cover over open attack. now is the wall clock of the shot.
-func (a *Agent) MarkUnderFire(now time.Time, duration time.Duration) {
+// will prefer cover over open attack. The shot origin (sx, sz) is remembered as
+// a known threat, mirroring how a soldier locates incoming fire even without a
+// clear sightline. now is the wall clock of the shot.
+func (a *Agent) MarkUnderFire(now time.Time, duration time.Duration, sx, sz float64) {
 	if a.UnderFireUntil.Before(now.Add(duration)) {
 		a.UnderFireUntil = now.Add(duration)
 	}
+	a.hasKnown = true
+	a.knownX, a.knownZ, a.knownAt = sx, sz, now
 }
 
 // RaiseAlarm arms the escalation window and marks this agent as the alarm
@@ -200,13 +204,13 @@ func (s *System) Step(now time.Time, dt float64, hostiles []perception.Target, n
 		gunfire := s.heardGunfire(a, noises)
 
 		in := brain.Input{
-			Gunfire:      gunfire,
-			HasRoute:     len(a.Route) > 0,
-			Aggressive:   a.Kind == "guard",
-			HealthFrac:   float64(a.Health) / float64(a.Max),
-			LastKnown:    a.hasKnown && now.Sub(a.knownAt) <= a.Profile.Memory,
-			UnderFire:    !a.UnderFireUntil.IsZero() && now.Before(a.UnderFireUntil),
-			Alarm:        !a.AlertUntil.IsZero() && now.Before(a.AlertUntil),
+			Gunfire:    gunfire,
+			HasRoute:   len(a.Route) > 0,
+			Aggressive: a.Kind == "guard",
+			HealthFrac: float64(a.Health) / float64(a.Max),
+			LastKnown:  a.hasKnown && now.Sub(a.knownAt) <= a.Profile.Memory,
+			UnderFire:  !a.UnderFireUntil.IsZero() && now.Before(a.UnderFireUntil),
+			Alarm:      !a.AlertUntil.IsZero() && now.Before(a.AlertUntil),
 		}
 		if vis != nil {
 			in.HostileRange = visD
@@ -440,10 +444,12 @@ func (s *System) takeCover(a *Agent, vis *perception.Target, visD float64, now t
 		c := *a.Cover
 		s.steer(a, c.X-a.X, c.Z-a.Z, a.Profile.Speed*1.4)
 	} else {
-		// At cover: hold position, face and peek-fire at the threat.
+		// At cover: hold position, face and peek-fire at the threat. We only
+		// squeeze the trigger with a live sightline: a hidden guard reloads,
+		// peers, and waits rather than firing blind through the wall.
 		a.Moving = false
 		a.aimAt(threat.X, threat.Z)
-		if visD <= a.weaponRange() {
+		if vis != nil && visD <= a.weaponRange() {
 			s.decideFire(a, now, visD, vis)
 		}
 	}
@@ -463,8 +469,9 @@ func (s *System) retreat(a *Agent, cover Point, tx, tz float64) Point {
 
 // findCover scans a small ring of candidate points around the agent and returns
 // the nearest one that is walkable and hides the agent from the threat: the
-// threat-to-candidate segment must be blocked by geometry (LOS false), while
-// the candidate itself must still be reachable.
+// threat-to-candidate segment must be blocked by geometry (LOS reports false),
+// so the candidate is on the far side of an obstacle from the shooter. The
+// owner supplies Occupied so cover cannot sit inside geometry.
 func (s *System) findCover(a *Agent, tx, tz float64) (Point, bool) {
 	los := s.host.LOS
 	if los == nil {
@@ -474,8 +481,7 @@ func (s *System) findCover(a *Agent, tx, tz float64) (Point, bool) {
 	if occupied == nil {
 		occupied = func(float64, float64) bool { return false }
 	}
-	const ring = 4.0
-	// A small spiral of candidate offsets: denser near the agent, wider behind it.
+	// A small set of candidate offsets: denser near the agent, wider behind it.
 	for radius := 1.0; radius <= 8.0; radius += 1.0 {
 		for step := 0; step < 16; step++ {
 			ang := float64(step) / 16 * 2 * math.Pi
@@ -483,12 +489,12 @@ func (s *System) findCover(a *Agent, tx, tz float64) (Point, bool) {
 			if occupied(x, z) {
 				continue
 			}
-			// Cover means the threat line is broken by geometry; the point itself
-			// must be open (no geometry between the threat and the candidate).
+			// Cover means the segment threat->candidate is obstructed (LOS false):
+			// the candidate is hidden behind geometry from the shooter. An unblocked
+			// line (LOS true) means the point is exposed, so skip it.
 			if los(tx, tz, x, z) {
-				continue // still exposed: no obstruction.
+				continue
 			}
-			// Prefer a point whose reverse line to the agent is also clear.
 			return Point{X: x, Z: z}, true
 		}
 	}

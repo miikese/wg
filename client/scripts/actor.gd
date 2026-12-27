@@ -27,6 +27,12 @@ var local_player := false
 var animation_speed := 0.0
 var _last_position := Vector3.ZERO
 var _walk_time := 0.0
+var _last_step_phase := 1.0
+var _steps: Array = []
+var _step_mark := CylinderMesh.new()
+var _step_material := StandardMaterial3D.new()
+var _step_audio: AudioStreamPlayer
+var _step_audio_buffer := []
 
 
 func _leg_state(state: Dictionary) -> Dictionary:
@@ -69,6 +75,43 @@ func _ready() -> void:
 	label.visibility_range_begin = 1.5
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(label)
+	_step_mark.top_radius = 0.11
+	_step_mark.bottom_radius = 0.11
+	_step_mark.height = 0.012
+	_step_mark.radial_segments = 10
+	_step_material.albedo_color = Color(0.5, 0.45, 0.35, 0.35)
+	_step_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for _i in 10:
+		var mark := MeshInstance3D.new()
+		mark.mesh = _step_mark
+		mark.material_override = _step_material
+		mark.visible = false
+		add_child(mark)
+		_steps.append({"node": mark, "remaining": 0.0})
+	_step_audio = AudioStreamPlayer.new()
+	_step_audio.max_polyphony = 4
+	_step_audio.volume_db = -18
+	add_child(_step_audio)
+
+
+## Procedurally generate a short soft "footstep" burst without shipping audio
+## files: amplitude falls off over ~80 ms with a little noise.
+func _step_noise() -> AudioStreamWAV:
+	var buffer := PackedByteArray()
+	buffer.resize(220 * 2)
+	for i in 220:
+		var envelope := 1.0 - float(i) / 220.0
+		var sample := int(clampf(
+			(fmod(float(i) * 37.0, 1.0) - 0.5) * 0.9 * envelope, -1.0, 1.0
+		) * 16000.0)
+		buffer.encode_s16(i * 2, sample)
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = 22050
+	stream.stereo = false
+	stream.data = buffer
+	stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	return stream
 
 
 func receive(entity: Dictionary) -> void:
@@ -205,4 +248,40 @@ func _process(delta: float) -> void:
 		operator_state,
 		position.y - ground_height
 	)
+	_footsteps(delta, measured)
 	_last_position = position
+
+
+## Emit a soft ground mark and step sound once per footfall while walking.
+## Distance-limited and pooled so it stays cheap even in a busy town.
+func _footsteps(delta: float, speed: float) -> void:
+	var phase := sin(_walk_time)
+	# Only while moving on the ground near the world floor.
+	var grounded := position.y <= ground_height + 0.01
+	if speed < 0.6 or not grounded or operator_state.get("dead", false):
+		_last_step_phase = phase
+		return
+	if _last_step_phase >= 0.0 and phase < 0.0:
+		for entry in _steps:
+			if entry.remaining > 0.0:
+				continue
+			entry.node.position = position + Vector3(0, 0.012, 0)
+			entry.node.rotation.y = randf() * TAU
+			entry.node.visible = true
+			entry.remaining = 1.4
+			break
+		var distance := 0.0
+		if is_instance_valid(get_viewport()):
+			var camera := get_viewport().get_camera_3d()
+			if camera != null:
+				distance = global_position.distance_to(camera.global_position)
+		if distance < 28.0 or local_player:
+			if _step_audio_buffer.is_empty():
+				_step_audio_buffer.append(_step_noise())
+			_step_audio.stream = _step_audio_buffer[0]
+			_step_audio.play()
+	_last_step_phase = phase
+	for entry in _steps:
+		entry.remaining -= delta
+		if entry.remaining <= 0.0:
+			entry.node.visible = false

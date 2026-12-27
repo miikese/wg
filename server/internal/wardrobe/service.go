@@ -247,7 +247,7 @@ func (s *Service) LoadPreset(ctx context.Context, player string, id int) (State,
 		if err != nil {
 			return err
 		}
-		if outfit == nil || len(outfit) > 6 || (outfit["full_skin"] != "" && len(outfit) > 1) {
+		if outfit == nil || len(outfit) > 7 || (outfit["full_skin"] != "" && len(outfit) > 1) {
 			return ErrInvalid
 		}
 		for slot, item := range outfit {

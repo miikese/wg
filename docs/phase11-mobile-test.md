@@ -5,7 +5,7 @@ follow-up adds phone touch controls, standard browser gamepads and one-click
 guest entry. The spawn home facade no longer hides the player; its interaction
 anchor and ring retain the server position/radius.
 
-Validation uses the installed Node 26, Chrome and cached Go 1.26.11 toolchain.
+Validation uses the installed Node 26, Chrome and cached Go 1.26.12 toolchain.
 No npm, package download, Three.js download or external art is required.
 
 - All 23 browser unit tests pass, covering characters/GLB fallback, city anchors,
