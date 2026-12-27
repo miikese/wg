@@ -847,7 +847,33 @@
       "speed": 1.6,
       "range": 25,
       "engage_distance": 9,
-      "interval_ms": 1500
+      "interval_ms": 1500,
+      "profile": "normal",
+      "appearance": {
+        "head": "wardrobe/head/knit_beanie",
+        "top": "wardrobe/top/street_tee",
+        "bottom": "wardrobe/bottom/cargo_trousers",
+        "shoes": "wardrobe/shoes/canvas_sneakers",
+        "accessory": "wardrobe/accessory/simple_wristband"
+      },
+      "route": [
+        {
+          "x": -8,
+          "z": -5
+        },
+        {
+          "x": -5,
+          "z": -5
+        },
+        {
+          "x": -8,
+          "z": -8
+        },
+        {
+          "x": -5,
+          "z": -8
+        }
+      ]
     },
     {
       "id": "guard_2",
@@ -862,7 +888,33 @@
       "speed": 1.6,
       "range": 25,
       "engage_distance": 9,
-      "interval_ms": 1500
+      "interval_ms": 1500,
+      "profile": "normal",
+      "appearance": {
+        "head": "wardrobe/head/pilot_goggles",
+        "top": "wardrobe/top/utility_jacket",
+        "bottom": "wardrobe/bottom/track_pants",
+        "shoes": "wardrobe/shoes/trail_boots",
+        "accessory": "wardrobe/accessory/messenger_bag"
+      },
+      "route": [
+        {
+          "x": 0,
+          "z": -12
+        },
+        {
+          "x": 0,
+          "z": -8
+        },
+        {
+          "x": 3,
+          "z": -10
+        },
+        {
+          "x": -3,
+          "z": -12
+        }
+      ]
     },
     {
       "id": "guard_3",
@@ -877,7 +929,33 @@
       "speed": 1.6,
       "range": 25,
       "engage_distance": 9,
-      "interval_ms": 1500
+      "interval_ms": 1500,
+      "profile": "normal",
+      "appearance": {
+        "head": "wardrobe/head/crown_visor",
+        "top": "wardrobe/top/night_hoodie",
+        "bottom": "wardrobe/bottom/tactical_trousers",
+        "shoes": "wardrobe/shoes/runner_shoes",
+        "accessory": "wardrobe/accessory/signal_watch"
+      },
+      "route": [
+        {
+          "x": 8,
+          "z": -5
+        },
+        {
+          "x": 5,
+          "z": -5
+        },
+        {
+          "x": 8,
+          "z": -8
+        },
+        {
+          "x": 5,
+          "z": -8
+        }
+      ]
     }
   ],
   "steps": [
