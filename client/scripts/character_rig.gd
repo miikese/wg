@@ -295,6 +295,23 @@ func animate(speed: float, airborne: bool, state: Dictionary = {}, clearance: fl
 			else "mantle" if traversal_mode == "climb" else traversal_mode
 		)
 		action = ""
+	# Server-published coarse animation hint for NPCs (guards/civilians):
+	# idle/walk/alert/death. The server only sets anim_hint on replicated agents,
+	# never on players or companions, so the tuned player gait path is untouched.
+	# An "alert" hint maps to the aim clip so the upper body shows a ready pose
+	# while the legs hold the idle gait beneath it. The action override must
+	# never steal a live upper-body action (fire/reload) from an attacking guard:
+	# the server already toggles Handling.Aim for attack state, so alert only
+	# needs the aim posture when the existing action selection did not set one.
+	var npc_hint: String = state.get("anim_hint", "")
+	if not npc_hint.is_empty() and not in_air:
+		if npc_hint == "alert":
+			if action.is_empty():
+				action = "aim"
+		elif npc_hint in ["idle", "walk", "death"]:
+			if not state.get("fire", false) and not state.get("reload", false):
+				gait = npc_hint
+				action = ""
 	# Playback and rate must follow the clip that is actually on screen: a model
 	# that does not ship the requested clip keeps the closest one it does ship
 	# instead of re-rating whatever was playing before.

@@ -37,7 +37,10 @@ func _initialize() -> void:
 	assert(Handling.switch_lower(0.0, 450.0) == 0.0, "switch idle")
 	assert(absf(Handling.switch_lower(225.0, 450.0) - 0.18) < 0.00001, "switch dip")
 	assert(Handling.switch_lower(900.0, 450.0) == 0.0, "switch ends")
-	assert(Handling.recoil_recovery_rate(custom) > Handling.recoil_recovery_rate({"recoil_recovery_ms": 300}))
+	assert(
+		Handling.recoil_recovery_rate(custom)
+		> Handling.recoil_recovery_rate({"recoil_recovery_ms": 300})
+	)
 	assert(Handling.viewmodel_recoil(custom, 0.0) > Handling.viewmodel_recoil({"recoil": 0.4}, 0.0))
 	assert(Handling.viewmodel_recoil(custom, 175.0) == 0.0, "recoil expires")
 

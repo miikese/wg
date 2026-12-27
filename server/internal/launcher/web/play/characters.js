@@ -241,7 +241,15 @@ export class CharacterRig {
     const basicGait=sitting?'sit':jumping?((flight?.velocity||0)<0?'fall':'jump'):landing?'land':moving?this.speedGait(this.speed):'idle';let gait=moving&&this.operatorState?.mode==='walk'?'walk':basicGait;
     const move=this.operatorState?.move;if(moving&&!sitting&&!jumping&&move&&(this.operatorState.aim||this.operatorState.fire)){const side=move.x<-.2?'left':move.x>.2?'right':'';gait=move.z>.2?(side?'backward_'+side:'backward'):Math.abs(move.z)<.2&&side?'strafe_'+side:move.z<-.2&&side?'forward_'+side:basicGait;}
     for(const entry of this.actions){restoreAuthoredPose(entry.object,this.library.profile,this.library.footIK?.legs);let name=sitting?(entry.actions.sit?'sit':'idle'):wave&&entry.actions.wave?'wave':jumping&&!entry.actions.jump?'idle':gait;
-      if(!sitting&&!jumping&&this.operatorState){const state=this.operatorState;name=state.slide?'slide':state.dodge?'dodge':state.reload?'reload':state.fire?'fire':state.aim?'aim':state.crouch?(moving?'crouch':'crouch_idle'):moving&&state.mode==='tactical'?'tactical':moving&&state.sprint?'sprint':wave&&entry.actions.wave?'wave':gait;}
+      if(!sitting&&!jumping&&this.operatorState){const state=this.operatorState;
+        // Server-published coarse animation hint for NPCs (guards/civilians):
+        // idle/walk/alert/death. Players never carry anim_hint (the server only
+        // sets it on replicated non-player agents), so player rigs keep the
+        // tuned gait logic below untouched. "alert" maps to the aim overlay for
+        // a ready pose; idle/walk/death use their matching clips.
+        let hinted=state.anim_hint==='alert'?'aim':state.anim_hint;
+        if(state.anim_hint&&hinted&&entry.actions[hinted])name=hinted;
+        else name=state.slide?'slide':state.dodge?'dodge':state.reload?'reload':state.fire?'fire':state.aim?'aim':state.crouch?(moving?'crouch':'crouch_idle'):moving&&state.mode==='tactical'?'tactical':moving&&state.sprint?'sprint':wave&&entry.actions.wave?'wave':gait;}
       if(traversal)name=traversal==='climb'?'mantle':traversal;else if(hanging)name='fall';else if(landing)name='land';
       if(this.operatorState?.dead)name=entry.actions.death?'death':entry.actions.fall?'fall':'idle';
       if(!entry.actions[name])name=this.resolveGait(GAIT_CLIPS.has(name)?name:basicGait,entry.actions);

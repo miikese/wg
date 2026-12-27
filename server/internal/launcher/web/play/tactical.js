@@ -54,7 +54,7 @@ export function movementRequest(actions,dodge){
  const stance=actions.held('prone')?'prone':actions.held('crouch')?'crouch':actions.held('tactical')?'tactical':actions.held('sprint')?'sprint':actions.held('walk')?'walk':'run';
  return {stance,aim:actions.held('aim'),fire:actions.held('fire'),grab:actions.held('grab'),...(dodge?{dodge}:{})};
 }
-export const presentation=s=>({ledge:s?.ledge||{},traversal:s?.traversal||{},mode:s?.mode||'idle',crouch:['crouch','slide'].includes(s?.mode),prone:s?.mode==='prone',sprint:['sprint','tactical'].includes(s?.mode),slide:s?.mode==='slide',dodge:s?.mode==='dodge'});
+export const presentation=s=>({ledge:s?.ledge||{},traversal:s?.traversal||{},mode:s?.mode||'idle',crouch:['crouch','slide'].includes(s?.mode),prone:s?.mode==='prone',sprint:['sprint','tactical'].includes(s?.mode),slide:s?.mode==='slide',dodge:s?.mode==='dodge',ai_state:s?.ai_state||'',anim_hint:s?.anim_hint||''});
 // The fields that drive the legs. They ride the same interpolation delay as
 // position, or a remote body turns, strafes and changes stance a tenth of a
 // second before it moves and the feet visibly trail. crouch/sprint/slide/dodge

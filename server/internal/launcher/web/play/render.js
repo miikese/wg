@@ -125,7 +125,7 @@ export class Renderer {
     const seat=entity.pose&&this.furnishings?.targets.find(t=>t.id===entity.pose.target_id);
     const flight=this.model.renderFlight?.(entity)||{height:0,velocity:0};
     const movement=entity.id===this.model.selfID?entity.movement:(this.model.renderMovement?.(entity)??entity.movement);
-    entry.rig.operatorState=entity.id===this.model.selfID?this.operatorState:{...presentation(movement),aim:entity.handling?.aim,fire:(entity.handling?.fire_until||0)>Date.now(),reload:(entity.handling?.reload_until||0)>Date.now()};
+    entry.rig.operatorState=entity.id===this.model.selfID?this.operatorState:{...presentation(movement),aim:entity.handling?.aim,fire:(entity.handling?.fire_until||0)>Date.now(),reload:(entity.handling?.reload_until||0)>Date.now(),ai_state:entity.ai_state||'',anim_hint:entity.anim_hint||''};
     if(entity.id!==this.model.selfID){const velocity=movement?.velocity||{x:0,z:0},yaw=(this.model.renderYaw?.(entity)??entity.yaw)||0;entry.rig.operatorState.move={x:velocity.x*Math.cos(yaw)-velocity.z*Math.sin(yaw),z:velocity.x*Math.sin(yaw)+velocity.z*Math.cos(yaw)};}
     entry.rig.operatorState={...entry.rig.operatorState,dead:!!entity.health?.dead,ground:entity.flight?.ground||flight.ground||0,pitch:entity.id===this.model.selfID?-this.pitch:(entity.aim?.pitch||0),weaponClass:this.model.content.world.zones[0].training?.weapons.find(w=>w.id===(entity.equipment?.weapon||'ar4'))?.class||'rifle'};
     const aligned=entry.rig.operatorState.aim||entry.rig.operatorState.fire||entry.rig.operatorState.viewAligned;

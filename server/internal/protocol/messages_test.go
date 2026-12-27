@@ -94,6 +94,39 @@ func TestEntityEncodingPreservesChangedAuthoritativeState(t *testing.T) {
 	}
 }
 
+// AI state and animation hints ride the immutable entity cache: an animation
+// state change must invalidate the cached JSON exactly like position does.
+func TestEntityEncodingPreservesAIStateAndAnimHint(t *testing.T) {
+	e := Entity{ID: "npc:courier", Name: "Courier", Kind: "civilian", AIState: "patrol", AnimHint: "walk"}.WithCachedJSON()
+	raw, err := json.Marshal(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded Entity
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded.AIState != "patrol" || decoded.AnimHint != "walk" {
+		t.Fatalf("ai fields lost on cache: %s", raw)
+	}
+	e.AIState = "flee"
+	e.AnimHint = "alert"
+	raw, err = json.Marshal(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded.AIState != "flee" || decoded.AnimHint != "alert" {
+		t.Fatalf("ai fields reused stale cached JSON: %s", raw)
+	}
+	e = e.WithCachedJSON()
+	if e.WithCachedJSON().encoding != e.encoding {
+		t.Fatal("unchanged ai fields were reencoded")
+	}
+}
+
 func TestServerFrameEncodingPreservesEveryField(t *testing.T) {
 	entity := Entity{ID: "one", Name: "Runner\"\n", Position: Vector{X: 1, Z: -2}}.WithCachedJSON()
 	m := ServerMessage{Version: 1, Type: "delta", ZoneID: "hub", SelfID: "one", SnapshotHz: 5, Tick: 42, LastSeq: 3, Entities: []Entity{entity}, Added: []Entity{entity}, Updated: []Entity{entity}, Removed: []string{"departed\""}, Time: &WorldTime{Phase: "day", DayLengthMS: 20000}, Event: "day", Error: &Error{Code: "invalid_input", Message: "test"}}

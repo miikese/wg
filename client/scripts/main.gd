@@ -11,6 +11,7 @@ const ChatUI = preload("res://scripts/chat_ui.gd")
 const OperatorControls = preload("res://scripts/operator_controls.gd")
 const GunsmithUI = preload("res://scripts/gunsmith_ui.gd")
 const HomeUI = preload("res://scripts/home_ui.gd")
+const SettingsUI = preload("res://scripts/settings_ui.gd")
 
 var canvas: CanvasLayer
 var panel: PanelContainer
@@ -61,7 +62,7 @@ func _ready() -> void:
 	operator_controls.looked.connect(
 		func(relative: Vector2):
 			if is_instance_valid(view):
-				view.look(relative)
+				view.look(relative, Settings.sensitivity, Settings.invert_look)
 	)
 	for binding in [
 		["move_forward", KEY_W], ["move_back", KEY_S], ["move_left", KEY_A], ["move_right", KEY_D]
@@ -145,6 +146,7 @@ func _button(text: String, callback: Callable) -> Button:
 
 
 func _login_screen() -> void:
+	Settings.apply_graphics()
 	operator_controls.enabled = false
 	operator_controls.reset()
 	operator_controls.reset_feedback()
@@ -255,6 +257,7 @@ func _enter_world(connect: bool = true) -> void:
 	UI.button(toolbar, "Friends / party [F]", func(): _open_modal(SocialUI))
 	UI.button(toolbar, "Home / visits", func(): _open_modal(HomeUI))
 	UI.button(toolbar, "Gunsmith", func(): _open_modal(GunsmithUI))
+	UI.button(toolbar, "Settings", func(): _open_modal(SettingsUI))
 	UI.button(toolbar, "Log out", NetClient.logout)
 	chat_ui = ChatUI.new()
 	chat_ui.net = NetClient
@@ -360,6 +363,10 @@ func _frame(frame: Dictionary) -> void:
 			modal.refresh()
 		if frame.type == "snapshot" and model.social.is_empty():
 			NetClient.social("list")
+		if frame.type == "snapshot" and not model.wardrobe.has("items"):
+			# Pull the saved outfit on entry so the rig wears the latest look
+			# immediately instead of the fallback body for the first seconds.
+			NetClient.send("list_inventory")
 		if frame.type == "mission":
 			_close_wardrobe()
 			if is_instance_valid(modal) and (modal is MissionBoard or modal is HomeUI):
@@ -368,6 +375,8 @@ func _frame(frame: Dictionary) -> void:
 			view._build_stage()
 		if frame.type == "wardrobe" and is_instance_valid(wardrobe_ui):
 			wardrobe_ui.refresh()
+		if frame.type == "wardrobe" and model != null:
+			_apply_self_appearance()
 		if frame.type == "snapshot" and not frame.zone_id.begins_with("house:"):
 			_close_wardrobe()
 		if frame.type == "snapshot" and is_instance_valid(match_hud):
@@ -598,7 +607,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		and not is_instance_valid(modal)
 		and not is_instance_valid(wardrobe_ui)
 	):
-		view.orbit(event)
+		view.orbit(event, Settings.sensitivity, Settings.invert_look)
 	if event is InputEventKey and event.keycode == KEY_TAB and not event.echo:
 		if is_instance_valid(match_hud) and match_hud.active:
 			match_hud.hold_scoreboard(event.pressed)
@@ -728,6 +737,31 @@ func _close_wardrobe() -> void:
 	if is_instance_valid(wardrobe_ui):
 		wardrobe_ui.queue_free()
 		wardrobe_ui = null
+
+
+## Push the current equipped outfit onto the local entity so the rig renders
+## the saved appearance immediately after login, not the fallback body.
+func _apply_self_appearance() -> void:
+	if model == null or not model.wardrobe.has("items"):
+		return
+	var outfit: Dictionary = model.wardrobe.get("equipped", {})
+	var appearance: Dictionary = {}
+	for slot in outfit:
+		for item in model.wardrobe.get("items", []):
+			if item.id == outfit[slot]:
+				appearance[slot] = item.asset_key
+				break
+	if appearance.is_empty():
+		return
+	if model.entities.has(model.self_id):
+		var self_entity: Dictionary = model.entities[model.self_id]
+		var version: int = int(model.wardrobe.get("appearance_version", 0))
+		if int(self_entity.get("appearance_version", 0)) < version:
+			self_entity["appearance"] = appearance.duplicate(true)
+			self_entity["appearance_version"] = version
+			model.entities[model.self_id] = self_entity
+			if is_instance_valid(view):
+				view.sync_entities()
 
 
 func _show_message(text: String) -> void:

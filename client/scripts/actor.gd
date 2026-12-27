@@ -75,6 +75,11 @@ func receive(entity: Dictionary) -> void:
 	operator_state = preload("res://scripts/tactical_movement.gd").presentation(
 		entity.get("movement", {})
 	)
+	# Server-published coarse AI state/animation hint for NPCs (guards and
+	# civilians). Players never carry these fields, so companion/self rendering
+	# is unaffected; NPC rigs use the exact hint so animation is data-driven.
+	operator_state.ai_state = entity.get("ai_state", "")
+	operator_state.anim_hint = entity.get("anim_hint", "")
 	operator_state.pitch = float(entity.get("aim", {}).get("pitch", 0))
 	var handling: Dictionary = entity.get("handling", {})
 	operator_state.fire_until = int(handling.get("fire_until", 0))

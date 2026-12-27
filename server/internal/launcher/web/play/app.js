@@ -157,7 +157,7 @@ function receive(m) {
       if(state.run_id!==lastMissionRun){lastMissionRun=state.run_id;readyRun='';clearInputs();closePanel();$('result').hidden=true;}
       model.missionState(state,graphs.get(state.mission_id));
       if(state.combat){shooter?.receive(state.combat);for(const event of state.shots||[])shooter?.receiveShot(event);}
-      const self=model.entities.get(model.selfID);if(self){self.name=character.name;self.appearance=renderer.selfAppearance || {};}
+      const self=model.entities.get(model.selfID);if(self){self.name=character.name;if(self.appearance===undefined){const saved=Object.keys(renderer.selfAppearance||{}).length?renderer.selfAppearance:undefined;if(saved)self.appearance=saved;}}
       missionAt=performance.now();connection('Online · mission');missionHUD();
       if(['success','fail'].includes(state.lifecycle)&&resultSeen!==state.run_id){resultSeen=state.run_id;terminalAt=performance.now();if(lastError&&terminalAt-lastError.at<500&&['mission_state','objective_unavailable','mission_not_found'].includes(lastError.code))$('notice').hidden=true;clearInputs();closePanel();$('result-title').textContent=state.lifecycle==='success'?'Mission complete':'Mission ended';$('result-details').textContent=state.rewards?`${state.rewards.xp} XP · ${state.rewards.coins} coins · ${(state.rewards.item_drops || []).join(', ') || 'No item drops'}`:`Reason: ${state.failure || 'Mission failed'}`;$('result').hidden=false;send('list_inventory');}
       break;

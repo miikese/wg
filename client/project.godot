@@ -9,6 +9,7 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [autoload]
 NetClient="*res://scripts/net_client.gd"
+Settings="*res://scripts/settings.gd"
 
 [display]
 window/size/viewport_width=1280

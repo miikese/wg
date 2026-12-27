@@ -18,10 +18,11 @@ const (
 	Flee
 	Chase
 	Attack
+	TakeCover
 	Dead
 )
 
-var stateNames = [...]string{"idle", "patrol", "investigate", "flee", "chase", "attack", "dead"}
+var stateNames = [...]string{"idle", "patrol", "investigate", "flee", "chase", "attack", "take_cover", "dead"}
 
 func (s State) String() string {
 	if int(s) < len(stateNames) {
@@ -39,6 +40,8 @@ type Input struct {
 	HasRoute     bool    // a patrol route is assigned
 	Aggressive   bool    // guard: engages hostiles; civilian: flees them
 	HealthFrac   float64 // 0..1 fraction of max health remaining
+	UnderFire    bool    // a hostile shot recently passed through this agent
+	Alarm        bool    // a squadmate raised an alarm; reinforcements converge
 }
 
 // Brain holds the current state plus the time each state was entered, so
@@ -78,6 +81,8 @@ func dwell(s State) time.Duration {
 		return 400 * time.Millisecond
 	case Attack:
 		return 400 * time.Millisecond
+	case TakeCover:
+		return 600 * time.Millisecond
 	default:
 		return 0
 	}
@@ -85,9 +90,9 @@ func dwell(s State) time.Duration {
 
 // Step evaluates the transition table and returns the (possibly new) state.
 // Priority order: dead stays dead, panic (gunfire) overrides, then the armed
-// fight-or-flight reaction to a visible hostile, then memory, then duty, then
-// rest. Every transition outside the grace window is suppressed to prevent
-// flicker.
+// fight-or-flight reaction to a visible hostile, then suppression under fire,
+// then memory, then duty, then rest. Every transition outside the grace window
+// is suppressed to prevent flicker.
 func (b *Brain) Step(now time.Time, in Input) State {
 	if b.state == Dead {
 		return Dead
@@ -101,13 +106,27 @@ func (b *Brain) Step(now time.Time, in Input) State {
 		b.enter(now, Flee)
 	case in.HostileRange > 0:
 		if in.Aggressive {
-			if in.HostileRange <= 35 {
+			// An armed guard that is actively being shot at and hurt seeks cover
+			// instead of standing in the open; a healthy guard presses the attack.
+			if in.UnderFire && in.HealthFrac <= .6 {
+				b.enter(now, TakeCover)
+			} else if in.HostileRange <= 35 {
 				b.enter(now, Attack)
 			} else {
 				b.enter(now, Chase)
 			}
 		} else {
 			b.enter(now, Flee)
+		}
+	case in.UnderFire && in.Aggressive && in.HealthFrac <= .6:
+		// A wounded guard under fire with no current sightline still breaks to
+		// cover rather than exposing itself to the next burst.
+		b.enter(now, TakeCover)
+	case in.Alarm:
+		// A call-to-arms: the guard abandons routine and moves to investigate,
+		// regardless of whether the source is currently visible.
+		if b.state != Chase {
+			b.enter(now, Investigate)
 		}
 	case in.LastKnown:
 		if b.state != Chase {

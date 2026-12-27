@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/project-mission/project-mission/server/internal/ai/perception"
 	"github.com/project-mission/project-mission/server/internal/combat"
 	"github.com/project-mission/project-mission/server/internal/locomotion"
 	"github.com/project-mission/project-mission/server/internal/protocol"
@@ -132,6 +133,94 @@ func TestEncounterFeedbackReportsActualHealthLostOnLethalHits(t *testing.T) {
 	runTicks(t, e, "owned", protocol.Vector{Z: 12}, 3*time.Second, time.Now())
 	if e.health.HP != 0 || !e.health.Dead || e.events[0].Impacts[0].Damage != 3 {
 		t.Fatal("incoming lethal feedback exceeded remaining player health")
+	}
+}
+
+func civilianDefinition(t *testing.T) Definition {
+	t.Helper()
+	ds, err := Load("../../../content/missions")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range ds {
+		if d.ID == "act_i_waterfront" {
+			return d
+		}
+	}
+	t.Fatal("civilian mission missing")
+	return Definition{}
+}
+
+// A civilians-only mission (no combat training block) still ticks: the courier
+// patrols its route, publishes movement/yaw, and flees once gunfire is heard.
+func TestCivilianOnlyMissionTicksPatrolsAndFlees(t *testing.T) {
+	d := civilianDefinition(t)
+	d.Zone.Training = nil // drop combat; only civilians remain
+	d.Guards = nil
+	d.Steps = []Step{{ID: "meet", Title: "Meet the courier", Kind: "reach", Roles: []string{"runner"}, Position: protocol.Vector{X: 0, Z: 7}, Radius: 1.5}}
+	e := newEncounter(d)
+	if e == nil {
+		t.Fatal("civilian-only mission must tick a hosted encounter")
+	}
+	if e.session != nil {
+		t.Fatal("civilian-only mission must not create a combat session")
+	}
+	// Advance a few seconds: the courier walks its route (patrol), so it moves.
+	before := e.civilians[0].entity.Position
+	for i := 0; i < 120; i++ {
+		e.advance("owned", protocol.Vector{X: 0, Z: 15}, locomotion.Flight{}, time.Now().Add(time.Duration(i)*50*time.Millisecond))
+	}
+	after := e.civilians[0].entity.Position
+	if math.Hypot(after.X-before.X, after.Z-before.Z) < .1 {
+		t.Fatal("courier never moved along its patrol route")
+	}
+	if e.civilians[0].entity.Movement.Mode != "run" {
+		t.Fatalf("expected running movement, got %q", e.civilians[0].entity.Movement.Mode)
+	}
+	if e.civilians[0].entity.AnimHint != "walk" {
+		t.Fatalf("expected walk hint while patrolling, got %q", e.civilians[0].entity.AnimHint)
+	}
+	// Gunfire (the player firing) alarms the civilians: they all flee.
+	start := time.Time{}
+	e.shots = append(e.shots, perception.Noise{X: 0, Z: 0, Radius: 40, At: start})
+	for i := 0; i < 40; i++ {
+		e.advance("owned", protocol.Vector{X: 0, Z: 15}, locomotion.Flight{}, start.Add(time.Duration(i)*50*time.Millisecond))
+	}
+	fled := 0
+	for _, c := range e.civilians {
+		if c.agent.State == "flee" {
+			fled++
+		}
+	}
+	if fled == 0 {
+		t.Fatal("no civilian fled gunfire")
+	}
+}
+
+// A mixed mission (guards + civilians) publishes both populations in its
+// snapshot, with combat fields intact and animation hints populated.
+func TestMixedEncounterIncludesCiviliansAndHints(t *testing.T) {
+	d := civilianDefinition(t)
+	e := newEncounter(d)
+	if e == nil || e.session == nil {
+		t.Fatal("mixed mission must keep its combat session")
+	}
+	runTicks(t, e, "owned", protocol.Vector{X: 9, Z: 9}, 2*time.Second, time.Now())
+	_, _, enemies, _ := e.snapshot(time.Now())
+	hasGuard, hasCivilian := false, false
+	for _, en := range enemies {
+		if en.Kind == "guard" {
+			hasGuard = true
+		}
+		if en.Kind == "civilian" {
+			hasCivilian = true
+			if en.AIState == "" || en.AnimHint == "" {
+				t.Fatalf("civilian entity missing ai_state/anim_hint: state=%q hint=%q", en.AIState, en.AnimHint)
+			}
+		}
+	}
+	if !hasGuard || !hasCivilian {
+		t.Fatalf("mixed snapshot missing a population: guard=%v civilian=%v", hasGuard, hasCivilian)
 	}
 }
 

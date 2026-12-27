@@ -421,6 +421,32 @@ Reconnect authenticates the same owned character and automatically resumes the r
 
 Mission errors are `mission_unavailable` (unknown/unimplemented type, unmet admission, or instance capacity), `mission_active`, `mission_not_found`, `mission_state`, `objective_unavailable`, `invalid_sequence`, and `service_unavailable` for storage failures. Starting without a joined membership returns `not_joined`. Ordinary `leave` applies only to world membership; use `mission_leave` to release a mission.
 
+### Mission NPCs and animation hints (additive version 1)
+
+The private `State` also carries `enemies` — the server-owned population of the
+instance. Beyond hostile guards (`kind: "guard"`), missions may ship live
+**civilian NPCs** (`kind: "civilian"`). Both are replicated as ordinary entities
+with `position`, `movement`, `yaw`, `health`, and optional `appearance`. Entities
+are additive in version 1; existing clients ignore any field they do not use.
+
+Every NPC entity carries two server-derived, read-only animation fields,
+documented in `docs/ai-design.md` section 12:
+
+| Field | Values | Meaning |
+| --- | --- | --- |
+| `entity.ai_state` | one FSM state name | `idle`, `patrol`, `investigate`, `flee`, `chase`, `attack`, `take_cover`, `dead` — the agent's live decision state |
+| `entity.anim_hint` | coarse pose | `idle`, `walk`, `alert`, `death` — the clip clients should play so animation is **data-driven, never simulated client-side** |
+
+Clients ignore `ai_state`/`anim_hint` when absent (players and companions); they
+only apply the hint for non-player entities. `anim_hint: "alert"` maps to the
+aim/ready pose in both the Godot and browser rigs; moving NPCs publish
+`walk`; dead NPCs publish `death`.
+
+Civilians cannot be `eliminate` targets (that is a content validation error),
+never take damage, and persist for the whole run. They patrol their authored
+route and flee when gunfire is heard near them. Guards keep their existing
+combat behaviour and replication.
+
 ## Partner missions (Phase 6, additive version 1)
 
 The authenticated board also includes playable partner definitions at their required level/world phase. `night_delivery` is available only at night. All pairing commands require an owned character joined to a zone; successful admission transfers that socket into a private mission.

@@ -1,0 +1,130 @@
+{
+  "id": "act_i_heist",
+  "title": "First Score",
+  "type": "solo",
+  "min_players": 1,
+  "max_players": 1,
+  "min_level": 1,
+  "time_of_day": ["night"],
+  "roles": ["runner"],
+  "briefing_ms": 800,
+  "cleanup_ms": 30000,
+  "zone": {
+    "movement": {"run":0.8,"walk":0.45,"sprint":1,"tactical":1.2,"crouch":0.32,"prone":0.22,"prone_recovery":0.45,"aim":0.48,"acceleration":32,"braking":40,"air_control":0.3,"dodge_speed":1.7,"dodge_duration":0.35,"dodge_cooldown":1.2,"dodge_cost":24,"slide_speed":1.35,"slide_duration":0.75,"slide_friction":7,"slide_cooldown":1.5,"slide_cost":15,"stamina":100,"recovery":20,"sprint_drain":14,"tactical_drain":24},
+    "jump": {"speed": 6, "gravity": 20},
+    "bounds": {"min": {"x": -18, "z": -18}, "max": {"x": 18, "z": 18}},
+    "spawn": {"x": 0, "z": 12},
+    "speed": 5,
+    "training": {
+      "weapons": [
+        {
+          "id": "p9",
+          "name": "P-9 SIDEARM",
+          "class": "pistol",
+          "magazine": 12,
+          "interval_ms": 220,
+          "reload_ms": 1100,
+          "damage": 20,
+          "range": 45,
+          "recoil": 0.45,
+          "penetration": 0.35,
+          "spread": 0.001,
+          "move_spread": 0.009,
+          "air_spread": 0.022,
+          "fire_modes": ["semi"],
+          "reserve": 48
+        }
+      ],
+      "targets": [
+        {"id": "till", "x": 0, "y": 1.2, "z": -8, "radius": 0.6}
+      ],
+      "attachments": [],
+      "rules": {
+        "max_health": 100,
+        "head_multiplier": 2,
+        "limb_multiplier": 0.65,
+        "respawn_seconds": 3,
+        "protection_seconds": 2,
+        "materials": [
+          {"id": "glass", "resistance": 1, "penetrable": true, "health": 70},
+          {"id": "wood", "resistance": 3, "penetrable": true},
+          {"id": "metal", "resistance": 24, "penetrable": true},
+          {"id": "concrete", "resistance": 100, "penetrable": false}
+        ],
+        "arena": {
+          "min": {"x": -16, "y": 0, "z": -16},
+          "max": {"x": 16, "y": 0, "z": 8},
+          "spawns": [{"x": 0, "y": 0, "z": 4}]
+        }
+      }
+    },
+    "colliders": [
+      {"id": "desk", "kind": "crate", "shape": "box", "position": {"x": -4, "z": -2}, "size": {"x": 2.4, "z": 1.2}, "height": 1.1, "color": "6c7256"},
+      {"id": "safe", "kind": "crate", "shape": "box", "position": {"x": 0, "z": -9}, "size": {"x": 1.6, "z": 1.2}, "height": 1.6, "color": "5a5a5a"},
+      {"id": "shelf", "kind": "crate", "shape": "box", "position": {"x": 5, "z": 2}, "size": {"x": 1.6, "z": 2.4}, "height": 1.8, "color": "7a6a52"}
+    ]
+  },
+  "guards": [
+    {
+      "id": "nightguard_1",
+      "name": "Night Guard",
+      "position": {"x": -4, "z": 4},
+      "weapon": "p9",
+      "health": 80,
+      "damage": 6,
+      "speed": 1.6,
+      "range": 32,
+      "engage_distance": 22,
+      "interval_ms": 1300,
+      "profile": "normal",
+      "route": [
+        {"x": -6, "z": 4},
+        {"x": -4, "z": 4},
+        {"x": -4, "z": 0},
+        {"x": -6, "z": 0}
+      ],
+      "appearance": {
+        "head": "wardrobe/head/crown_visor",
+        "top": "wardrobe/top/neon_coat",
+        "bottom": "wardrobe/bottom/armored_leggings",
+        "shoes": "wardrobe/shoes/magnetic_boots",
+        "accessory": "wardrobe/accessory/hologram_pack"
+      }
+    },
+    {
+      "id": "nightguard_2",
+      "name": "Night Guard",
+      "position": {"x": 6, "z": 0},
+      "weapon": "p9",
+      "health": 80,
+      "damage": 6,
+      "speed": 1.6,
+      "range": 32,
+      "engage_distance": 22,
+      "interval_ms": 1300,
+      "profile": "normal",
+      "route": [
+        {"x": 6, "z": 4},
+        {"x": 6, "z": 0},
+        {"x": 8, "z": 0},
+        {"x": 8, "z": 4}
+      ],
+      "appearance": {
+        "head": "wardrobe/head/pilot_goggles",
+        "top": "wardrobe/top/night_hoodie",
+        "bottom": "wardrobe/bottom/tactical_trousers",
+        "shoes": "wardrobe/shoes/trail_boots",
+        "accessory": "wardrobe/accessory/signal_watch"
+      }
+    }
+  ],
+  "steps": [
+    {"id": "enter", "title": "Enter the depot through the back lane", "kind": "reach", "dependencies": [], "roles": ["runner"], "position": {"x": 8, "z": 10}, "radius": 1.5},
+    {"id": "cut_power", "title": "Cut the depot power", "kind": "interact", "dependencies": ["enter"], "roles": ["runner"], "position": {"x": -8, "z": 6}, "radius": 1.2},
+    {"id": "crack_safe", "title": "Crack the safe and grab the till", "kind": "interact", "dependencies": ["cut_power"], "roles": ["runner"], "position": {"x": 0, "z": -9}, "radius": 1.2},
+    {"id": "silence_guards", "title": "Silence the night guards", "kind": "eliminate", "dependencies": ["crack_safe"], "roles": ["runner"], "targets": ["nightguard_1", "nightguard_2"], "position": {"x": 0, "z": 0}, "radius": 8.0},
+    {"id": "escape", "title": "Escape to the alley", "kind": "reach", "dependencies": ["silence_guards"], "roles": ["runner"], "position": {"x": -10, "z": 12}, "radius": 1.5}
+  ],
+  "rewards": {"xp": 320, "coins": 150, "item_drops": ["solar_halo"]},
+  "fail_conditions": {"time_limit_ms": 300000, "lobby_timeout_ms": 30000, "disconnect_grace_ms": 30000}
+}
