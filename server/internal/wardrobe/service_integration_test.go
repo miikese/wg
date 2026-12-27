@@ -39,7 +39,7 @@ func TestWardrobeIntegration(t *testing.T) {
 	s := NewService(db)
 	player, foreign := players[0], players[1]
 	state, err := s.ListInventory(ctx, player)
-	if err != nil || len(state.Items) != 5 || len(state.Equipped) != 0 || state.AppearanceVersion != 1 {
+	if err != nil || len(state.Items) != 6 || len(state.Equipped) != 0 || state.AppearanceVersion != 1 {
 		t.Fatalf("initial: %+v %v", state, err)
 	}
 	for _, item := range []string{"missing", "solar_halo"} {
@@ -62,7 +62,7 @@ func TestWardrobeIntegration(t *testing.T) {
 		}
 	}
 	granted, err := s.ListInventory(ctx, player)
-	if err != nil || len(granted.Items) != 6 {
+	if err != nil || len(granted.Items) != 7 {
 		t.Fatal("event unlock was not idempotent", granted, err)
 	}
 	state, err = s.Equip(ctx, player, "canvas_cap")

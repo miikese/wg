@@ -243,5 +243,22 @@
     "rarity": "legendary",
     "asset_key": "wardrobe/full_skin/eclipse_guardian",
     "unlock_source": "shop"
+  },
+  {
+    "id": "tactical_vest",
+    "name": "Tactical Vest",
+    "slot": "vest",
+    "rarity": "uncommon",
+    "asset_key": "wardrobe/vest/tactical_vest",
+    "unlock_source": "shop",
+    "starter": true
+  },
+  {
+    "id": "steel_plates",
+    "name": "Steel Plate Vest",
+    "slot": "vest",
+    "rarity": "epic",
+    "asset_key": "wardrobe/vest/steel_plates",
+    "unlock_source": "mission"
   }
 ]

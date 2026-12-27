@@ -298,6 +298,11 @@ func (e *encounter) appendEvent(event combat.ShotEvent) {
 }
 
 func (e *encounter) fire(player string, intent combat.Intent, position protocol.Vector, flight locomotion.Flight, movement *locomotion.State, now time.Time) error {
+	if e.session == nil {
+		// A civilians-only (or otherwise non-combat) encounter has no combat
+		// session: any fire/reload/switch intent is rejected, never a panic.
+		return ErrState
+	}
 	if e.health.Dead || !intent.Valid() || !slices.Contains([]string{"fire", "reload", "switch", "mode", "release"}, intent.Action) {
 		return ErrState
 	}
@@ -445,6 +450,10 @@ func (e *encounter) advance(player string, position protocol.Vector, flight loco
 		c.entity.Position = protocol.Vector{X: c.agent.X, Z: c.agent.Z}
 		e.annotate(&c.entity, c.agent, now)
 	}
+	// Police escalation: after the alarm arms, spawn one unit per interval at
+	// each entry point until the cap. This keeps heist missions escalating even
+	// when the player stops firing (which is the last armed trigger to fire).
+	e.advanceAlarm(now)
 }
 
 // agentFire resolves one guard shot through the encounter's authoritative

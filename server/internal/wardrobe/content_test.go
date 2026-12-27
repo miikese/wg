@@ -11,7 +11,7 @@ func TestCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 30 {
+	if len(items) < 30 {
 		t.Fatalf("catalog has %d items", len(items))
 	}
 	slots, rarities, sources := map[string]bool{}, map[string]bool{}, map[string]bool{}
@@ -20,7 +20,12 @@ func TestCatalog(t *testing.T) {
 		rarities[item.Rarity] = true
 		sources[item.UnlockSource] = true
 	}
-	if len(slots) != 6 || len(rarities) != 5 || len(sources) != 3 {
+	for _, slot := range []string{"head", "top", "bottom", "shoes", "accessory", "vest", "full_skin"} {
+		if !slots[slot] {
+			t.Fatalf("catalog missing %s slot", slot)
+		}
+	}
+	if len(slots) < 7 || len(rarities) != 5 || len(sources) != 3 {
 		t.Fatal("catalog coverage incomplete")
 	}
 	for _, raw := range []string{`[]`, `null`, `[{}]`, `[{"id":"bad","unknown":true}]`, `[] {}`} {

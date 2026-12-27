@@ -362,6 +362,11 @@ func (i *instance) advance(now time.Time) {
 		for _, id := range ready {
 			i.completed[id] = true
 		}
+		// A content-declared alarm with a step trigger arms the police response
+		// when that named step completes (and stays armed for the whole run).
+		if i.encounter != nil && i.definition.Alarm != nil && i.definition.Alarm.Trigger == "step" && i.completed[i.definition.Alarm.StepID] {
+			i.encounter.armAlarm(now)
+		}
 		i.checkComplete()
 	}
 }

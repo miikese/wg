@@ -1,3 +1,21 @@
+# Live-NPC & Act I mission content — 2026-12-27
+
+- Live civilian NPCs: missions can now author `civilians` (non-combat people
+  that patrol routes and flee on gunfire) alongside hostile guards, in combat
+  or civilians-only zones. Civilians replicate with Movement/Yaw and animated
+  pose hints and can never be elimination targets.
+- Animation is now data-driven per `docs/ai-design.md` §12: every NPC entity
+  carries `ai_state` + `anim_hint` (idle/walk/alert/death), threaded through
+  the immutable protocol entity cache. Both the Godot rig and the browser rig
+  consume the hint for NPCs only; player locomotion is untouched.
+- New content: `act_i_waterfront.json` (market, 2 sentries + courier +
+  3 bystanders, grab-and-extract), `act_i_rescue.json` (save the courier,
+  escort VIP), `act_i_heist.json` (night robbery, cut power + crack safe),
+  `act_ii_rooftop.json` (high-value rooftop score, heavy + riflemen).
+- Protocol doc updated for mission NPC/animation fields; new message/AI-cache
+  and civilian encounter tests added (patrol motion, walk hint, flee on
+  gunfire, mixed guard/civilian snapshot, ai_state cache freshness).
+
 # Traversal continuation — 2026-11-21
 
 - Client/acceptance milestone: both clients now use contextual Space/touch traversal and replicated authored poses; the requested Go packages and targeted Node checks pass, changed native scripts parse, and isolated two-tab Space mantle/touch cafe vault acceptance passes. The live crate-edge bug is fixed with Go/Node regressions. See docs/traversal-test.md; this scoped stage stops here.

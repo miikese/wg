@@ -48,6 +48,19 @@ func TestMigrationRoundTrip(t *testing.T) {
 	if err := migrations.Apply(deps.DatabaseURL, true); err != nil {
 		t.Fatal(err)
 	}
+	// Rolling back the latest migration (000010 vest slot) restores the original
+	// six-slot items CHECK; weapon_loadouts from 000009 is still present.
+	var allowsVest bool
+	if err := conn.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_constraint WHERE conname='items_slot_check' AND pg_get_constraintdef(oid) LIKE '%vest%')`).Scan(&allowsVest); err != nil || allowsVest {
+		t.Fatalf("vest slot still allowed after rollback: %v %v", allowsVest, err)
+	}
+	var loadoutsAfterVest *string
+	if err := conn.QueryRow(ctx, "SELECT to_regclass('weapon_loadouts')::text").Scan(&loadoutsAfterVest); err != nil || loadoutsAfterVest == nil {
+		t.Fatalf("weapon_loadouts rolled back too early: %v %v", loadoutsAfterVest, err)
+	}
+	if err := migrations.Apply(deps.DatabaseURL, true); err != nil {
+		t.Fatal(err)
+	}
 	var builds *string
 	if err := conn.QueryRow(ctx, "SELECT to_regclass('weapon_loadouts')::text").Scan(&builds); err != nil || builds != nil {
 		t.Fatalf("weapon loadout rollback: %v %v", builds, err)

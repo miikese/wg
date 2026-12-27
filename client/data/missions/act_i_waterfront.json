@@ -1,0 +1,203 @@
+{
+  "id": "act_i_waterfront",
+  "title": "Waterfront Market",
+  "type": "solo",
+  "min_players": 1,
+  "max_players": 1,
+  "min_level": 1,
+  "time_of_day": ["day", "dusk"],
+  "roles": ["runner"],
+  "briefing_ms": 900,
+  "cleanup_ms": 30000,
+  "zone": {
+    "movement": {"run":0.8,"walk":0.45,"sprint":1,"tactical":1.2,"crouch":0.32,"prone":0.22,"prone_recovery":0.45,"aim":0.48,"acceleration":32,"braking":40,"air_control":0.3,"dodge_speed":1.7,"dodge_duration":0.35,"dodge_cooldown":1.2,"dodge_cost":24,"slide_speed":1.35,"slide_duration":0.75,"slide_friction":7,"slide_cooldown":1.5,"slide_cost":15,"stamina":100,"recovery":20,"sprint_drain":14,"tactical_drain":24},
+    "jump": {"speed": 6, "gravity": 20},
+    "bounds": {"min": {"x": -20, "z": -20}, "max": {"x": 20, "z": 20}},
+    "spawn": {"x": 0, "z": 12},
+    "speed": 5,
+    "training": {
+      "weapons": [
+        {
+          "id": "ar4",
+          "name": "AR-4 OUTRIDER",
+          "class": "rifle",
+          "magazine": 30,
+          "interval_ms": 110,
+          "reload_ms": 1800,
+          "damage": 25,
+          "range": 100,
+          "recoil": 0.65,
+          "penetration": 1.5,
+          "spread": 0.0012,
+          "move_spread": 0.0085,
+          "air_spread": 0.022,
+          "fire_modes": ["auto", "semi"],
+          "reserve": 120,
+          "asset": "ar4"
+        }
+      ],
+      "targets": [
+        {"id": "alpha", "x": -2, "y": 1.5, "z": -18, "radius": 0.42}
+      ],
+      "attachments": [],
+      "rules": {
+        "max_health": 100,
+        "head_multiplier": 2,
+        "limb_multiplier": 0.65,
+        "respawn_seconds": 3,
+        "protection_seconds": 2,
+        "materials": [
+          {"id": "glass", "resistance": 1, "penetrable": true, "health": 70},
+          {"id": "wood", "resistance": 3, "penetrable": true},
+          {"id": "metal", "resistance": 24, "penetrable": true},
+          {"id": "concrete", "resistance": 100, "penetrable": false}
+        ],
+        "arena": {
+          "min": {"x": -18, "y": 0, "z": -18},
+          "max": {"x": 18, "y": 0, "z": 8},
+          "spawns": [{"x": 0, "y": 0, "z": 4}]
+        }
+      }
+    },
+    "colliders": [
+      {"id": "stall_a", "kind": "crate", "shape": "box", "position": {"x": -5, "z": 2}, "size": {"x": 2.2, "z": 2.2}, "height": 1.4, "color": "8a7352"},
+      {"id": "stall_b", "kind": "crate", "shape": "box", "position": {"x": 5, "z": 2}, "size": {"x": 2.2, "z": 2.2}, "height": 1.4, "color": "8a7352"},
+      {"id": "crate_c", "kind": "crate", "shape": "box", "position": {"x": -9, "z": -6}, "size": {"x": 1.6, "z": 1.6}, "height": 1.2, "color": "6c7256"}
+    ]
+  },
+  "guards": [
+    {
+      "id": "sentry_1",
+      "name": "Veridian Sentry",
+      "position": {"x": -7, "z": 6},
+      "weapon": "ar4",
+      "health": 90,
+      "damage": 8,
+      "speed": 1.5,
+      "range": 40,
+      "engage_distance": 28,
+      "interval_ms": 1100,
+      "profile": "normal",
+      "route": [
+        {"x": -9, "z": 6},
+        {"x": -7, "z": 6},
+        {"x": -9, "z": 3},
+        {"x": -7, "z": 3}
+      ],
+      "appearance": {
+        "head": "wardrobe/head/pilot_goggles",
+        "top": "wardrobe/top/utility_jacket",
+        "bottom": "wardrobe/bottom/tactical_trousers",
+        "shoes": "wardrobe/shoes/trail_boots",
+        "accessory": "wardrobe/accessory/messenger_bag"
+      }
+    },
+    {
+      "id": "sentry_2",
+      "name": "Veridian Sentry",
+      "position": {"x": 6, "z": 8},
+      "weapon": "ar4",
+      "health": 90,
+      "damage": 8,
+      "speed": 1.5,
+      "range": 40,
+      "engage_distance": 28,
+      "interval_ms": 1100,
+      "profile": "normal",
+      "route": [
+        {"x": 8, "z": 8},
+        {"x": 6, "z": 8},
+        {"x": 8, "z": 5},
+        {"x": 6, "z": 5}
+      ],
+      "appearance": {
+        "head": "wardrobe/head/canvas_cap",
+        "top": "wardrobe/top/night_hoodie",
+        "bottom": "wardrobe/bottom/cargo_trousers",
+        "shoes": "wardrobe/shoes/runner_shoes",
+        "accessory": "wardrobe/accessory/signal_watch"
+      }
+    }
+  ],
+  "civilians": [
+    {
+      "id": "courier",
+      "name": "Market Courier",
+      "position": {"x": 0, "z": 9},
+      "speed": 2.2,
+      "profile": "normal",
+      "route": [
+        {"x": 0, "z": 9},
+        {"x": -3, "z": 7},
+        {"x": 0, "z": 5},
+        {"x": 3, "z": 7}
+      ],
+      "appearance": {
+        "head": "wardrobe/head/knit_beanie",
+        "top": "wardrobe/top/street_tee",
+        "bottom": "wardrobe/bottom/cargo_trousers",
+        "shoes": "wardrobe/shoes/runner_shoes",
+        "accessory": "wardrobe/accessory/simple_wristband"
+      }
+    },
+    {
+      "id": "bystander_1",
+      "name": "Stall Keeper",
+      "position": {"x": -5, "z": 4},
+      "speed": 1.4,
+      "profile": "normal",
+      "route": [
+        {"x": -5, "z": 4},
+        {"x": -6, "z": 6}
+      ],
+      "appearance": {
+        "head": "wardrobe/head/canvas_cap",
+        "top": "wardrobe/top/street_tee",
+        "bottom": "wardrobe/bottom/cargo_trousers",
+        "shoes": "wardrobe/shoes/canvas_sneakers"
+      }
+    },
+    {
+      "id": "bystander_2",
+      "name": "Fruit Vendor",
+      "position": {"x": 5, "z": 6},
+      "speed": 1.4,
+      "profile": "normal",
+      "route": [
+        {"x": 5, "z": 6},
+        {"x": 6, "z": 4}
+      ],
+      "appearance": {
+        "head": "wardrobe/head/beanie",
+        "top": "wardrobe/top/neon_coat",
+        "bottom": "wardrobe/bottom/cargo_trousers",
+        "shoes": "wardrobe/shoes/canvas_sneakers"
+      }
+    },
+    {
+      "id": "bystander_3",
+      "name": "Newspaper Reader",
+      "position": {"x": 0, "z": -3},
+      "speed": 1.2,
+      "profile": "normal",
+      "route": [
+        {"x": 0, "z": -3},
+        {"x": -2, "z": -5}
+      ],
+      "appearance": {
+        "head": "wardrobe/head/pilot_goggles",
+        "top": "wardrobe/top/utility_jacket",
+        "bottom": "wardrobe/bottom/track_pants",
+        "shoes": "wardrobe/shoes/magnetic_boots"
+      }
+    }
+  ],
+  "steps": [
+    {"id": "enter_market", "title": "Enter the waterfront market", "kind": "reach", "dependencies": [], "roles": ["runner"], "position": {"x": 0, "z": 8}, "radius": 1.5},
+    {"id": "silence_sentries", "title": "Silence the Veridian sentries", "kind": "eliminate", "dependencies": ["enter_market"], "roles": ["runner"], "targets": ["sentry_1", "sentry_2"], "position": {"x": 0, "z": 0}, "radius": 8.0},
+    {"id": "grab_package", "title": "Grab the courier's package", "kind": "interact", "dependencies": ["silence_sentries"], "roles": ["runner"], "position": {"x": 0, "z": 7}, "radius": 1.2},
+    {"id": "extract", "title": "Escape to the extraction marker", "kind": "reach", "dependencies": ["grab_package"], "roles": ["runner"], "position": {"x": 0, "z": 14}, "radius": 1.5}
+  ],
+  "rewards": {"xp": 250, "coins": 90, "item_drops": []},
+  "fail_conditions": {"time_limit_ms": 300000, "lobby_timeout_ms": 30000, "disconnect_grace_ms": 30000}
+}
