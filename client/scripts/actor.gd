@@ -236,6 +236,14 @@ func _process(delta: float) -> void:
 		and position.y <= 0.01
 	):
 		visual_height -= 0.2 if operator_state.get("slide", false) else 0.22
+	elif (
+		geometry.operator_profile.get("procedural_offsets", true)
+		and operator_state.get("prone", false)
+		and position.y <= 0.01
+	):
+		# Prone lies flat: the server eye height is 0.36 m, so the visible body
+		# drops almost to the ground rather than lowering a standing mesh.
+		visual_height -= 1.14
 	geometry.position.y = lerpf(geometry.position.y, visual_height, minf(1, delta * 12))
 	# Snapshots arrive at 5 Hz behind a 250 ms interpolation delay, so raw frame
 	# displacement flaps the gait thresholds and playback rate. Smooth and clamp

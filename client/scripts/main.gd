@@ -411,6 +411,10 @@ func _physics_process(_delta: float) -> void:
 		or operator_controls.held("crouch")
 		or Input.is_action_pressed("operator_crouch")
 	)
+	var prone: bool = (
+		Input.is_physical_key_pressed(KEY_V)
+		or operator_controls.held("prone")
+	)
 	var sprint: bool = (
 		Input.is_key_pressed(KEY_SHIFT)
 		or operator_controls.held("sprint")
@@ -423,27 +427,35 @@ func _physics_process(_delta: float) -> void:
 	)
 	var move: Vector2 = (direction + operator_controls.movement.rotated(-view.yaw)).limit_length()
 	var mode: String = (
-		"crouch"
-		if crouch
+		"prone"
+		if prone
 		else (
-			"aim"
-			if aim
-			else "sprint" if sprint else "walk" if Input.is_physical_key_pressed(KEY_ALT) else "run"
+			"crouch"
+			if crouch
+			else (
+				"aim"
+				if aim
+				else "sprint" if sprint else "walk" if Input.is_physical_key_pressed(KEY_ALT) else "run"
+			)
 		)
 	)
 	var tactical: bool = Input.is_physical_key_pressed(KEY_Z) or operator_controls.held("tactical")
 	var request := {
 		"stance":
 		(
-			"crouch"
-			if crouch
+			"prone"
+			if prone
 			else (
-				"tactical"
-				if tactical
+				"crouch"
+				if crouch
 				else (
-					"sprint"
-					if sprint
-					else "walk" if Input.is_physical_key_pressed(KEY_ALT) else "run"
+					"tactical"
+					if tactical
+					else (
+						"sprint"
+						if sprint
+						else "walk" if Input.is_physical_key_pressed(KEY_ALT) else "run"
+					)
 				)
 			)
 		),
@@ -472,6 +484,7 @@ func _physics_process(_delta: float) -> void:
 			)
 		),
 		"crouch": crouch,
+		"prone": prone,
 		"aim": aim,
 		"sprint": sprint,
 		"reload": Time.get_ticks_msec() < combat_reload
@@ -636,7 +649,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			else Input.MOUSE_MODE_CAPTURED
 		)
 	if event.keycode == KEY_C:
-		view.first_person = not view.first_person
+		view.cycle_view()
 	if event.keycode == KEY_R and (model.mission.is_empty() or model.mission.has("combat")):
 		NetClient.send("combat", {"combat": {"action": "reload"}})
 	if event.keycode == KEY_F8:

@@ -42,7 +42,7 @@ export class Shooter {
     const options={signal:this.events.signal};
     renderer.canvas.addEventListener('pointerdown',event=>{if(event.pointerType==='touch'||![0,2].includes(event.button))return;event.preventDefault();renderer.canvas.focus({preventScroll:true});this.actions.set(event.button===2?'aim':'fire','mouse',true);if(event.button===0)this.input(performance.now());},options);
     window.addEventListener('pointerup',event=>{if(event.pointerType==='touch')return;this.actions.set(event.button===2?'aim':'fire','mouse',false);},options);
-    const bindings={Space:'grab',ShiftLeft:'sprint',ShiftRight:'sprint',ControlLeft:'crouch',ControlRight:'crouch',AltLeft:'walk',AltRight:'walk',KeyZ:'tactical'};
+    const bindings={Space:'grab',ShiftLeft:'sprint',ShiftRight:'sprint',ControlLeft:'crouch',ControlRight:'crouch',AltLeft:'walk',AltRight:'walk',KeyZ:'tactical',KeyV:'prone'};
     document.addEventListener('keydown',event=>{
       if(this.blocked()||isTextInput(document.activeElement))return;
       const action=bindings[event.code];if(action){event.preventDefault();this.actions.set(action,event.code,true);}

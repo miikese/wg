@@ -3,6 +3,9 @@ const Actor = preload("res://scripts/actor.gd")
 const TacticalCity = preload("res://scripts/tactical_city.gd")
 const ShooterRange = preload("res://scripts/shooter_range.gd")
 const Lighting = preload("res://scripts/lighting.gd")
+## View modes: first, behind (default third), front, left, right, overhead.
+## first_person is derived so existing callers keep working.
+const VIEW_MODES := ["first", "behind", "front", "left", "right", "overhead"]
 
 var model
 var stage: Node3D
@@ -15,7 +18,7 @@ var camera_focus := Vector3.ZERO
 var camera_focus_ready := false
 var camera: Camera3D
 var quality := "low" if OS.has_feature("mobile") else "medium"
-var first_person := false
+var view_mode := 1
 var operator_state: Dictionary = {}
 var yaw := 0.0
 var pitch := 0.0
@@ -28,6 +31,20 @@ var markers: Dictionary = {}
 var lighting_elapsed := 0.25
 var _generation := -1
 var _zone_id := ""
+
+
+var first_person: bool:
+	get:
+		return VIEW_MODES[view_mode] == "first"
+
+
+## Cycle to the next camera angle (C key).
+func cycle_view() -> void:
+	view_mode = (view_mode + 1) % VIEW_MODES.size()
+
+
+func view_name() -> String:
+	return VIEW_MODES[view_mode]
 
 
 func _ready() -> void:
@@ -276,7 +293,9 @@ func _process(delta: float) -> void:
 			(0.8 if traversing else 1.5)
 			+ model.flight.x
 			- (
-				0.7
+				1.14
+				if operator_state.get("prone", false)
+				else 0.7
 				if operator_state.get("slide", false)
 				else 0.28 if operator_state.get("crouch", false) else 0.0
 			)
@@ -313,6 +332,20 @@ func _process(delta: float) -> void:
 			actors, model.entities, model.self_id, combat_state, first_person
 		)
 	var offset := Vector3(sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch)) * distance
+	var view_angle: String = VIEW_MODES[view_mode]
+	match view_angle:
+		"behind":
+			offset = Vector3(sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch)) * distance
+		"front":
+			# Facing the player: reverse the yaw so the operator faces the camera.
+			var fy := yaw + PI
+			offset = Vector3(sin(fy) * cos(pitch), pitch * .4, cos(fy) * cos(pitch)) * distance
+		"left":
+			offset = Vector3(cos(yaw) * cos(pitch), -sin(pitch) * .5, -sin(yaw) * cos(pitch)) * distance
+		"right":
+			offset = Vector3(-cos(yaw) * cos(pitch), -sin(pitch) * .5, sin(yaw) * cos(pitch)) * distance
+		"overhead":
+			offset = Vector3(sin(yaw) * .2, 14, cos(yaw) * .2)
 	var desired := focus + offset
 	if desired.y < 0.2:
 		desired = focus.lerp(
@@ -325,7 +358,12 @@ func _process(delta: float) -> void:
 		if not hit.is_empty():
 			desired = hit.position + hit.normal * 0.15
 	camera.position = desired
-	camera.look_at(focus)
+	if view_angle == "overhead":
+		camera.rotation_degrees = Vector3(-90, 0, 0)
+		camera.position.x = focus.x
+		camera.position.z = focus.z
+	else:
+		camera.look_at(focus)
 	camera.fov = lerpf(
 		camera.fov,
 		(

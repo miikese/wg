@@ -1,0 +1,307 @@
+{
+  "id": "act_i_silent_exit",
+  "title": "Silent Exit",
+  "type": "solo",
+  "min_players": 1,
+  "max_players": 1,
+  "min_level": 1,
+  "time_of_day": ["night"],
+  "roles": ["runner"],
+  "briefing_ms": 900,
+  "cleanup_ms": 30000,
+  "zone": {
+    "movement": {"run":0.8,"walk":0.45,"sprint":1,"tactical":1.2,"crouch":0.32,"prone":0.22,"prone_recovery":0.45,"aim":0.48,"acceleration":32,"braking":40,"air_control":0.3,"dodge_speed":1.7,"dodge_duration":0.35,"dodge_cooldown":1.2,"dodge_cost":24,"slide_speed":1.35,"slide_duration":0.75,"slide_friction":7,"slide_cooldown":1.5,"slide_cost":15,"stamina":100,"recovery":20,"sprint_drain":14,"tactical_drain":24},
+    "jump": {"speed": 6, "gravity": 20},
+    "bounds": {"min": {"x": -20, "z": -20}, "max": {"x": 20, "z": 20}},
+    "spawn": {"x": 0, "z": 12},
+    "speed": 5,
+    "training": {
+      "weapons": [
+        {
+          "id": "p9",
+          "name": "P-9 SIDEARM",
+          "class": "pistol",
+          "magazine": 12,
+          "interval_ms": 220,
+          "reload_ms": 1100,
+          "damage": 20,
+          "range": 45,
+          "recoil": 0.45,
+          "penetration": 0.35,
+          "spread": 0.001,
+          "move_spread": 0.009,
+          "air_spread": 0.022,
+          "fire_modes": ["semi"],
+          "reserve": 60
+        },
+        {
+          "id": "sg8",
+          "name": "SG-8 BREACHER",
+          "class": "shotgun",
+          "magazine": 6,
+          "interval_ms": 700,
+          "reload_ms": 2600,
+          "damage": 70,
+          "range": 22,
+          "recoil": 2.3,
+          "penetration": 0.2,
+          "spread": 0.001,
+          "move_spread": 0.009,
+          "air_spread": 0.022,
+          "fire_modes": ["semi"],
+          "reserve": 30,
+          "pellets": 8,
+          "pellet_spread": 0.035
+        },
+        {
+          "id": "sm9",
+          "name": "SM-9 RAPID",
+          "class": "smg",
+          "magazine": 32,
+          "interval_ms": 80,
+          "reload_ms": 1500,
+          "damage": 17,
+          "range": 65,
+          "recoil": 0.4,
+          "penetration": 0.4,
+          "spread": 0.001,
+          "move_spread": 0.009,
+          "air_spread": 0.022,
+          "fire_modes": ["auto", "semi"],
+          "reserve": 160
+        }
+      ],
+      "targets": [
+        {"id": "gate_sill", "x": 0, "y": 1.5, "z": 9, "radius": 0.6},
+        {"id": "vault", "x": 12, "y": 1.2, "z": -10, "radius": 0.8}
+      ],
+      "attachments": [
+        {
+          "id": "suppressor",
+          "name": "Suppressor",
+          "slot": "muzzle",
+          "classes": ["pistol", "shotgun", "smg", "rifle"],
+          "magnification": 1,
+          "recoil_multiplier": 0.85,
+          "range_multiplier": 0.9,
+          "position": [0, 0.025, -0.9],
+          "size": [0.06, 0.06, 0.2]
+        }
+      ],
+      "rules": {
+        "max_health": 100,
+        "head_multiplier": 2,
+        "limb_multiplier": 0.65,
+        "respawn_seconds": 3,
+        "protection_seconds": 2,
+        "materials": [
+          {"id": "glass", "resistance": 1, "penetrable": true, "health": 70},
+          {"id": "wood", "resistance": 3, "penetrable": true},
+          {"id": "metal", "resistance": 24, "penetrable": true},
+          {"id": "concrete", "resistance": 100, "penetrable": false}
+        ],
+        "arena": {
+          "min": {"x": -18, "y": 0, "z": -18},
+          "max": {"x": 18, "y": 0, "z": 8},
+          "spawns": [{"x": 0, "y": 0, "z": 4}]
+        }
+      }
+    },
+    "colliders": [
+      {"id": "gate_l", "kind": "building", "shape": "box", "position": {"x": -3, "z": 6}, "size": {"x": 1, "z": 0.5}, "height": 2.4, "color": "5a666e", "material": "concrete"},
+      {"id": "gate_r", "kind": "building", "shape": "box", "position": {"x": 3, "z": 6}, "size": {"x": 1, "z": 0.5}, "height": 2.4, "color": "5a666e", "material": "concrete"},
+      {"id": "alley_a", "kind": "building", "shape": "box", "position": {"x": -9, "z": 3}, "size": {"x": 0.5, "z": 7}, "height": 2.2, "color": "4c565e", "material": "concrete"},
+      {"id": "alley_b", "kind": "building", "shape": "box", "position": {"x": 9, "z": 3}, "size": {"x": 0.5, "z": 7}, "height": 2.2, "color": "4c565e", "material": "concrete"},
+      {"id": "desk", "kind": "crate", "shape": "box", "position": {"x": -9, "z": -4}, "size": {"x": 1.8, "z": 1.0}, "height": 1.1, "color": "7a6a52", "material": "wood"},
+      {"id": "storage_door", "kind": "crate", "shape": "box", "position": {"x": 12, "z": -8}, "size": {"x": 1.2, "z": 0.4}, "height": 2.0, "color": "6c7256", "material": "metal"}
+    ]
+  },
+  "guards": [
+    {
+      "id": "gate_1",
+      "name": "Gate Guard",
+      "position": {"x": -4, "z": 11},
+      "weapon": "p9",
+      "health": 75,
+      "damage": 6,
+      "speed": 1.6,
+      "range": 30,
+      "engage_distance": 20,
+      "interval_ms": 1400,
+      "profile": "normal",
+      "route": [
+        {"x": -6, "z": 12},
+        {"x": -4, "z": 11},
+        {"x": -6, "z": 10}
+      ],
+      "appearance": {
+        "head": "wardrobe/head/canvas_cap",
+        "top": "wardrobe/top/utility_jacket",
+        "bottom": "wardrobe/bottom/tactical_trousers",
+        "shoes": "wardrobe/shoes/trail_boots",
+        "accessory": "wardrobe/accessory/messenger_bag"
+      }
+    },
+    {
+      "id": "gate_2",
+      "name": "Gate Guard",
+      "position": {"x": 4, "z": 10},
+      "weapon": "p9",
+      "health": 75,
+      "damage": 6,
+      "speed": 1.6,
+      "range": 30,
+      "engage_distance": 20,
+      "interval_ms": 1400,
+      "profile": "normal",
+      "route": [
+        {"x": 6, "z": 12},
+        {"x": 4, "z": 10},
+        {"x": 6, "z": 9}
+      ],
+      "appearance": {
+        "head": "wardrobe/head/pilot_goggles",
+        "top": "wardrobe/top/night_hoodie",
+        "bottom": "wardrobe/bottom/cargo_trousers",
+        "shoes": "wardrobe/shoes/runner_shoes",
+        "accessory": "wardrobe/accessory/signal_watch"
+      }
+    },
+    {
+      "id": "room_guard",
+      "name": "Room Guard",
+      "position": {"x": -9, "z": -2},
+      "weapon": "sg8",
+      "health": 90,
+      "damage": 9,
+      "speed": 1.4,
+      "range": 22,
+      "engage_distance": 16,
+      "interval_ms": 1000,
+      "profile": "normal",
+      "route": [
+        {"x": -9, "z": -2},
+        {"x": -9, "z": -5}
+      ],
+      "appearance": {
+        "head": "wardrobe/head/crown_visor",
+        "top": "wardrobe/top/neon_coat",
+        "bottom": "wardrobe/bottom/armored_leggings",
+        "shoes": "wardrobe/shoes/magnetic_boots",
+        "accessory": "wardrobe/accessory/hologram_pack"
+      }
+    },
+    {
+      "id": "storage_guard",
+      "name": "Storage Guard",
+      "position": {"x": 12, "z": -4},
+      "weapon": "p9",
+      "health": 80,
+      "damage": 6,
+      "speed": 1.5,
+      "range": 30,
+      "engage_distance": 18,
+      "interval_ms": 1400,
+      "profile": "normal",
+      "route": [
+        {"x": 10, "z": -4},
+        {"x": 12, "z": -4}
+      ],
+      "appearance": {
+        "head": "wardrobe/head/knit_beanie",
+        "top": "wardrobe/top/street_tee",
+        "bottom": "wardrobe/bottom/cargo_trousers",
+        "shoes": "wardrobe/shoes/canvas_sneakers",
+        "accessory": "wardrobe/accessory/simple_wristband"
+      }
+    }
+  ],
+  "civilians": [
+    {
+      "id": "worker_1",
+      "name": "Night Worker",
+      "position": {"x": -2, "z": -6},
+      "speed": 1.4,
+      "profile": "normal",
+      "route": [
+        {"x": -2, "z": -6},
+        {"x": 0, "z": -6}
+      ],
+      "appearance": {
+        "head": "wardrobe/head/knit_beanie",
+        "top": "wardrobe/top/street_tee",
+        "bottom": "wardrobe/bottom/cargo_trousers",
+        "shoes": "wardrobe/shoes/canvas_sneakers"
+      }
+    },
+    {
+      "id": "worker_2",
+      "name": "Office Clerk",
+      "position": {"x": -6, "z": 0},
+      "speed": 1.3,
+      "profile": "normal",
+      "route": [
+        {"x": -6, "z": 0},
+        {"x": -7, "z": -1}
+      ],
+      "appearance": {
+        "head": "wardrobe/head/canvas_cap",
+        "top": "wardrobe/top/utility_jacket",
+        "bottom": "wardrobe/bottom/track_pants",
+        "shoes": "wardrobe/shoes/canvas_sneakers"
+      }
+    },
+    {
+      "id": "worker_3",
+      "name": "Storage Assistant",
+      "position": {"x": 10, "z": -7},
+      "speed": 1.4,
+      "profile": "normal",
+      "route": [
+        {"x": 10, "z": -7},
+        {"x": 9, "z": -8}
+      ],
+      "appearance": {
+        "head": "wardrobe/head/pilot_goggles",
+        "top": "wardrobe/top/night_hoodie",
+        "bottom": "wardrobe/bottom/cargo_trousers",
+        "shoes": "wardrobe/shoes/runner_shoes"
+      }
+    }
+  ],
+  "alarm": {
+    "trigger": "step",
+    "step_id": "drive",
+    "response_ms": 5000,
+    "max_units": 4,
+    "interval_ms": 6000,
+    "profile": "police",
+    "weapon": "p9",
+    "health": 70,
+    "damage": 7,
+    "range": 30,
+    "speed": 2,
+    "engage": 22,
+    "entries": [
+      {"x": -18, "z": 18},
+      {"x": 18, "z": 18},
+      {"x": -18, "z": -18},
+      {"x": 18, "z": -18}
+    ],
+    "appearance": {
+      "head": "wardrobe/head/crown_visor",
+      "top": "wardrobe/top/neon_coat",
+      "bottom": "wardrobe/bottom/armored_leggings",
+      "shoes": "wardrobe/shoes/magnetic_boots",
+      "accessory": "wardrobe/accessory/hologram_pack"
+    }
+  },
+  "steps": [
+    {"id": "get_in", "title": "Sneak past the front gate (or go loud)", "kind": "reach", "dependencies": [], "roles": ["runner"], "position": {"x": 0, "z": 6}, "radius": 2.0},
+    {"id": "keycard", "title": "Find the keycard in the guard room", "kind": "interact", "dependencies": ["get_in"], "roles": ["runner"], "position": {"x": -9, "z": -4}, "radius": 1.2},
+    {"id": "drive", "title": "Open the storage room and take the drive", "kind": "interact", "dependencies": ["keycard"], "roles": ["runner"], "position": {"x": 12, "z": -10}, "radius": 1.4},
+    {"id": "escape", "title": "Reach the getaway point", "kind": "reach", "dependencies": ["drive"], "roles": ["runner"], "position": {"x": 0, "z": 16}, "radius": 2.0}
+  ],
+  "rewards": {"xp": 340, "coins": 130, "item_drops": ["solar_halo"]},
+  "fail_conditions": {"time_limit_ms": 360000, "lobby_timeout_ms": 30000, "disconnect_grace_ms": 30000}
+}

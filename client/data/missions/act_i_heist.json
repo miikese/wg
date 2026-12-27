@@ -118,6 +118,32 @@
       }
     }
   ],
+  "alarm": {
+    "trigger": "guard_defeated",
+    "response_ms": 4000,
+    "max_units": 4,
+    "interval_ms": 6000,
+    "profile": "police",
+    "weapon": "p9",
+    "health": 70,
+    "damage": 6,
+    "range": 30,
+    "speed": 2,
+    "engage": 22,
+    "entries": [
+      {"x": -16, "z": 16},
+      {"x": 16, "z": 16},
+      {"x": -16, "z": -16},
+      {"x": 16, "z": -16}
+    ],
+    "appearance": {
+      "head": "wardrobe/head/crown_visor",
+      "top": "wardrobe/top/neon_coat",
+      "bottom": "wardrobe/bottom/armored_leggings",
+      "shoes": "wardrobe/shoes/magnetic_boots",
+      "accessory": "wardrobe/accessory/hologram_pack"
+    }
+  },
   "steps": [
     {"id": "enter", "title": "Enter the depot through the back lane", "kind": "reach", "dependencies": [], "roles": ["runner"], "position": {"x": 8, "z": 10}, "radius": 1.5},
     {"id": "cut_power", "title": "Cut the depot power", "kind": "interact", "dependencies": ["enter"], "roles": ["runner"], "position": {"x": -8, "z": 6}, "radius": 1.2},

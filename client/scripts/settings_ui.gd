@@ -34,9 +34,18 @@ func _ready() -> void:
 	hint.add_theme_color_override("font_color", Color("a4b6b6"))
 	column.add_child(hint)
 
-	_slider_row(column, "Look sensitivity", 0.2, 3.0, 0.1, Settings.sensitivity, func(v: float): Settings.sensitivity = v)
-	_slider_row(column, "Field of view", 55.0, 100.0, 1.0, Settings.fov, func(v: float): Settings.fov = v)
-	_slider_row(column, "Touch button size", 0.7, 1.4, 0.05, Settings.touch_size, func(v: float): Settings.touch_size = v)
+	_slider_row(
+		column, "Look sensitivity", 0.2, 3.0, 0.1, Settings.sensitivity,
+		func(v: float): Settings.sensitivity = v
+	)
+	_slider_row(
+		column, "Field of view", 55.0, 100.0, 1.0, Settings.fov,
+		func(v: float): Settings.fov = v
+	)
+	_slider_row(
+		column, "Touch button size", 0.7, 1.4, 0.05, Settings.touch_size,
+		func(v: float): Settings.touch_size = v
+	)
 
 	var invert_row := UI.row(column)
 	var invert_label := Label.new()
@@ -65,7 +74,10 @@ func _ready() -> void:
 	_status.add_theme_color_override("font_color", Color("9dc9a8"))
 
 
-func _slider_row(parent: Node, text: String, min_value: float, max_value: float, step: float, initial: float, apply: Callable) -> void:
+func _slider_row(
+	parent: Node, text: String, min_value: float, max_value: float,
+	step: float, initial: float, apply: Callable
+) -> void:
 	var row := UI.row(parent)
 	var label := Label.new()
 	label.text = text
@@ -81,7 +93,9 @@ func _slider_row(parent: Node, text: String, min_value: float, max_value: float,
 	row.add_child(slider)
 
 
-func _select_row(parent: Node, text: String, options: Array, initial: String, apply: Callable) -> OptionButton:
+func _select_row(
+	parent: Node, text: String, options: Array, initial: String, apply: Callable
+) -> OptionButton:
 	var row := UI.row(parent)
 	var label := Label.new()
 	label.text = text

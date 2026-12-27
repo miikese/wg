@@ -87,6 +87,7 @@ func _process(delta: float) -> void:
 		"aim": Rect2(screen - Vector2(84, 268) * t, Vector2(54, 54) * t),
 		"reload": Rect2(screen - Vector2(255, 134) * t, Vector2(56, 48) * t),
 		"crouch": Rect2(screen - Vector2(175, 134) * t, Vector2(56, 48) * t),
+		"prone": Rect2(screen - Vector2(330, 74) * t, Vector2(56, 48) * t),
 		"jump": Rect2(screen - Vector2(90, 160) * t, Vector2(56, 48) * t),
 		"sprint": Rect2(Vector2(48, screen.y - 245 * t), Vector2(56, 48) * t),
 		"tactical": Rect2(Vector2(115, screen.y - 245 * t), Vector2(56, 48) * t),

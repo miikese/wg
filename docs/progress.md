@@ -1,3 +1,17 @@
+# Vest slot, native settings, footstep & ambient life — 2026-12-27
+
+- Wardrobe gains a `vest` slot (migration 000010) across protocol, catalog,
+  both clients and the browser rig; tests updated for the 7-slot catalog.
+- Native Godot client adds a persisted settings menu (sensitivity, invert
+  look, FOV, quality, frame limit, touch size) via a Settings autoload and
+  `user://mission_settings.cfg`; F11 fullscreen and O open it.
+- Native client fetches the saved outfit on world entry so the local rig wears
+  the latest look instead of the fallback body for the first seconds (browser
+  no longer clears server appearance to `{}` on mission frames).
+- Player footstep marks and a generated step sound in both clients; ambience
+  birds and road traffic in the browser hub (data-driven, cosmetic).
+- Prone stance is wired on touch (button) and keyboard (V) in both clients.
+
 # Live-NPC & Act I mission content — 2026-12-27
 
 - Live civilian NPCs: missions can now author `civilians` (non-combat people
