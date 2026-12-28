@@ -25,7 +25,7 @@ const (
 	RoleSuppressor
 )
 
-// RoleName is the stable string of a role for replication/debugging.
+// String returns the stable role name for replication and debugging.
 func (r Role) String() string {
 	switch r {
 	case RoleAdvancer:
@@ -56,17 +56,18 @@ type Callout struct {
 // Group is a fixed 2-5 agent team. It is owned by the host tick and never
 // spawns goroutines.
 type Group struct {
-	ID       string
-	Name     string
-	Members  []Member
-	byID     map[string]int
+	ID      string
+	Name    string
+	Members []Member
+	byID    map[string]int
 
-	target    string   // shared target id ("" when none)
+	target    string // shared target id ("" when none)
 	targetX   float64
 	targetZ   float64
-	sightedAt time.Time // when any member last saw the shared target
+	sightedAt time.Time            // when any member last saw the shared target
 	seenBy    map[string]time.Time // agent -> when it first shared the target
-	attackers map[string]int // target id -> members currently attacking it
+	attackers map[string]int       // target id -> members currently attacking it
+	holdings  map[string]string    // agent id -> target id it currently attacks
 	callouts  []Callout
 }
 
@@ -94,6 +95,7 @@ func New(id, name string, agentIDs []string) (*Group, error) {
 		byID:      make(map[string]int, len(agentIDs)),
 		seenBy:    make(map[string]time.Time, len(agentIDs)),
 		attackers: make(map[string]int),
+		holdings:  make(map[string]string),
 	}
 	for i, agent := range agentIDs {
 		g.Members = append(g.Members, Member{AgentID: agent})
@@ -173,26 +175,39 @@ func (g *Group) ClearTarget(at time.Time) {
 	g.target = ""
 	g.seenBy = map[string]time.Time{}
 	g.attackers = map[string]int{}
+	g.holdings = map[string]string{}
 }
 
 // ClaimAttack registers a member as attacking a target and reports whether the
-// squad allows it: no more than three members fire at one target at once.
-// Retain passes true for an already-claimed attacker so each member fires
-// across its own cadence.
-func (g *Group) ClaimAttack(agentID, targetID string, now time.Time) bool {
-	before := g.attackers[targetID]
-	if before >= 3 {
+// squad allows it: no more than three distinct members fire at one target at
+// once. The call is idempotent per member, so a member firing across many ticks
+// keeps its single claim: the cap counts members, never shots.
+func (g *Group) ClaimAttack(agentID, targetID string, _ time.Time) bool {
+	if g.holdings[agentID] == targetID {
+		return true
+	}
+	if g.attackers[targetID] >= 3 {
 		return false
 	}
+	if prior := g.holdings[agentID]; prior != "" {
+		if g.attackers[prior] > 0 {
+			g.attackers[prior]--
+		}
+	}
+	g.holdings[agentID] = targetID
 	g.attackers[targetID]++
 	return true
 }
 
-// Release ends a member's claim on a target.
+// Release ends a member's claim on a target. Idempotent.
 func (g *Group) Release(agentID, targetID string) {
+	if g.holdings[agentID] != targetID {
+		return
+	}
 	if g.attackers[targetID] > 0 {
 		g.attackers[targetID]--
 	}
+	delete(g.holdings, agentID)
 }
 
 // AttackersOf returns how many members currently engage the target.

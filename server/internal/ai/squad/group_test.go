@@ -66,6 +66,14 @@ func TestAttackCap(t *testing.T) {
 	if !g.ClaimAttack("c", "tgt", now) {
 		t.Fatal("third claim denied")
 	}
+	// The cap counts members, never shots: repeated claims by the same member
+	// keep the count at 3, holding the squad's fire discipline across ticks.
+	if !g.ClaimAttack("a", "tgt", now.Add(time.Second)) {
+		t.Fatal("still-attacking member must retain its own claim")
+	}
+	if n := g.AttackersOf("tgt"); n != 3 {
+		t.Fatalf("attackers=%d want 3 after idempotent re-claim", n)
+	}
 	if g.ClaimAttack("d", "tgt", now) {
 		t.Fatal("fourth attacker must be denied by cap")
 	}
