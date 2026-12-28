@@ -354,7 +354,13 @@ func (i *instance) advance(now time.Time) {
 	opCtx, cancel := context.WithTimeout(i.manager.ctx, 2*time.Second)
 	defer cancel()
 	if i.completionPending {
-		rewards, err := i.manager.service.settle(opCtx, i.id)
+		var rewards Rewards
+		var err error
+		if i.definition.Bonuses != nil {
+			rewards, err = i.manager.service.settleSolo(opCtx, i.id, i.tookDamage, i.alarmArmed, i.guardsDefeated)
+		} else {
+			rewards, err = i.manager.service.settle(opCtx, i.id)
+		}
 		if err != nil {
 			i.manager.logger.WarnContext(opCtx, "mission reward settlement retry", "run_id", i.id, "error", err)
 			return

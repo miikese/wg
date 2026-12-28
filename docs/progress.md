@@ -1,3 +1,17 @@
+# Skills & progression persistence — 2026-12-28
+
+- Skills progression is now live end-to-end: the `skills` catalog (content/skills.json)
+  is loaded at gateway start, `character_skills` (migration 000011) persists purchased
+  ranks per character, and mission settlement recomputes the character level from the
+  authoritative XP curve.
+- New authenticated endpoints: `GET /api/v1/skills` (read-only catalog),
+  `GET /api/v1/characters/{character}/skills` (owned XP/level/points/ranks), and
+  `POST /api/v1/characters/{character}/skills/rankup` (atomic server-validated point
+  spend under the character row lock). New `404 not_found` error code.
+- Verified: skills + accounts integration tests pass (catalog, fresh points, rank-up,
+  exhausted-points/unknown-skill 400s, foreign-character 404, persistence round trip);
+  missions settlement level recompute covered by the existing mission suite.
+
 # Vest slot, native settings, footstep & ambient life — 2026-12-27
 
 - Wardrobe gains a `vest` slot (migration 000010) across protocol, catalog,

@@ -111,32 +111,37 @@ func (s *Service) settle(ctx context.Context, id string) (Rewards, error) {
 // settleSolo settles a solo run and, when the run's content declares bonus
 // rules, adds the additive clean-run grants whose conditions actually held.
 // The conditions are server-owned instance flags (damage taken, alarm armed,
-// guards defeated), never client-claimed. The bonus ride the same transactional
-// receipt as base rewards, so a retry cannot double-grant.
+// guards defeated), never client-claimed. The bonus rides the same
+// transactional receipt as base rewards, so a retry cannot double-grant.
 func (s *Service) settleSolo(ctx context.Context, id string, damaged, armed, killed bool) (Rewards, error) {
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return Rewards{}, err
 	}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
-	d, err := s.definition(ctx, tx, id)
+	var d Definition
+	err = tx.QueryRow(ctx, "SELECT definition FROM mission_runs WHERE id=$1", id).Scan(&d)
 	if err != nil {
 		return Rewards{}, err
 	}
-	bonus := false
+	// Compute the additive clean-run grants from the server-owned instance
+	// conditions, then settle base + bonus atomically in one transaction.
+	var bonusXP, bonusCoins int64
 	if d.Bonuses != nil {
-		if (!armed && !killed) && (d.Bonuses.NoAlarm.XP > 0 || d.Bonuses.NoAlarm.Coins > 0) {
-			// No alarm armed and (for guard missions) no guard was beaten.
-			if d.Alarm == nil || !armed {
-				bonus = true
-			}
+		if !armed && d.Bonuses.NoAlarm.XP+d.Bonuses.NoAlarm.Coins > 0 {
+			bonusXP += d.Bonuses.NoAlarm.XP
+			bonusCoins += d.Bonuses.NoAlarm.Coins
 		}
-		// NoDamage and NoKill are tracked separately below through a dedicated
-		// additive grant; settleTx's single bonus flag covers the combined grant.
-		_ = damaged
-		_ = killed
+		if !damaged && d.Bonuses.NoDamage.XP+d.Bonuses.NoDamage.Coins > 0 {
+			bonusXP += d.Bonuses.NoDamage.XP
+			bonusCoins += d.Bonuses.NoDamage.Coins
+		}
+		if !killed && d.Bonuses.NoKill.XP+d.Bonuses.NoKill.Coins > 0 {
+			bonusXP += d.Bonuses.NoKill.XP
+			bonusCoins += d.Bonuses.NoKill.Coins
+		}
 	}
-	r, err := s.settleTx(ctx, tx, id, bonus)
+	r, err := s.settleScoredTx(ctx, tx, id, false, 0, bonusXP, bonusCoins)
 	if err != nil {
 		return Rewards{}, err
 	}
@@ -146,18 +151,14 @@ func (s *Service) settleSolo(ctx context.Context, id string, damaged, armed, kil
 	return r, nil
 }
 
-// definition returns the frozen run definition for a run id under the caller's
-// transaction, so settlement reads exactly the content the run was started with.
-func (s *Service) definition(ctx context.Context, tx pgx.Tx, id string) (Definition, error) {
-	var d Definition
-	err := tx.QueryRow(ctx, "SELECT definition FROM mission_runs WHERE id=$1", id).Scan(&d)
-	return d, err
-}
-
 func (s *Service) settleTx(ctx context.Context, tx pgx.Tx, id string, bonus bool) (Rewards, error) {
-	return s.settleScoredTx(ctx, tx, id, bonus, 0)
+	return s.settleScoredTx(ctx, tx, id, bonus, 0, 0, 0)
 }
-func (s *Service) settleScoredTx(ctx context.Context, tx pgx.Tx, id string, bonus bool, score int64) (Rewards, error) {
+// settleScoredTx settles one run inside the caller's transaction. bonus gates
+// partner teamwork grants; score adds group contribution rewards; bonusXP and
+// bonusCoins are additive clean-run grants (solo bonuses) folded into the same
+// character update and receipt so retries can never double-grant.
+func (s *Service) settleScoredTx(ctx context.Context, tx pgx.Tx, id string, bonus bool, score, bonusXP, bonusCoins int64) (Rewards, error) {
 	var player, character, state string
 	var d Definition
 	err := tx.QueryRow(ctx, "SELECT player_id::text,character_id::text,state,definition FROM mission_runs WHERE id=$1 FOR UPDATE", id).Scan(&player, &character, &state, &d)
@@ -184,6 +185,10 @@ func (s *Service) settleScoredTx(ctx context.Context, tx pgx.Tx, id string, bonu
 		d.Rewards.XP += points * d.Group.XPPerScore
 		d.Rewards.Coins += points * d.Group.CoinsPerScore
 	}
+	// Additive clean-run grants (solo bonuses) live in the same atomic update
+	// and receipt, so they survive retries and never double-apply.
+	d.Rewards.XP += bonusXP
+	d.Rewards.Coins += bonusCoins
 	// Serialize inventory updates with wardrobe transactions on the same player lock.
 	if _, err = tx.Exec(ctx, "SELECT id FROM players WHERE id=$1 FOR UPDATE", player); err != nil {
 		return Rewards{}, err

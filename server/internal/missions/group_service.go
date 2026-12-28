@@ -89,7 +89,7 @@ func (s *Service) settleGroup(ctx context.Context, team string, scores map[strin
 		if !ok || score < 0 || score > maxScore {
 			return nil, ErrState
 		}
-		r, e := s.settleScoredTx(ctx, tx, id, false, score)
+		r, e := s.settleScoredTx(ctx, tx, id, false, score, 0, 0)
 		if e != nil {
 			return nil, e
 		}
