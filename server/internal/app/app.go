@@ -23,6 +23,7 @@ import (
 	"github.com/project-mission/project-mission/server/internal/observability"
 	"github.com/project-mission/project-mission/server/internal/realtime"
 	"github.com/project-mission/project-mission/server/internal/social"
+	"github.com/project-mission/project-mission/server/internal/skills"
 	statusapi "github.com/project-mission/project-mission/server/internal/status"
 	"github.com/project-mission/project-mission/server/internal/store"
 	"github.com/project-mission/project-mission/server/internal/wardrobe"
@@ -69,7 +70,11 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	accounts, err := auth.NewService(ctx, resources.Postgres, auth.NewPasswords(cfg.AuthPasswordWorkers), tokens)
+	skillTree, err := skills.LoadTree(cfg.SkillsContentPath)
+	if err != nil {
+		return err
+	}
+	accounts, err := auth.NewService(ctx, resources.Postgres, auth.NewPasswords(cfg.AuthPasswordWorkers), tokens, skillTree)
 	if err != nil {
 		return err
 	}

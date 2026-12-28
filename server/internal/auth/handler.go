@@ -36,6 +36,9 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/auth/logout", h.rateLimit(http.HandlerFunc(h.logout)))
 	mux.HandleFunc("POST /api/v1/characters", h.createCharacter)
 	mux.HandleFunc("GET /api/v1/characters", h.characters)
+	mux.HandleFunc("GET /api/v1/skills", h.skillsCatalog)
+	mux.HandleFunc("GET /api/v1/characters/{character}/skills", h.characterSkills)
+	mux.HandleFunc("POST /api/v1/characters/{character}/skills/rankup", h.rankUp)
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
@@ -58,6 +61,8 @@ func (h *Handler) failure(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, 401, "unauthorized", "Invalid credentials or token.")
 	case errors.Is(err, ErrConflict):
 		writeError(w, 409, "conflict", "Account or character already exists.")
+	case errors.Is(err, ErrNotFound):
+		writeError(w, 404, "not_found", "Character was not found.")
 	default:
 		h.logger.ErrorContext(r.Context(), "account request failed", "path", r.URL.Path, "error", err)
 		w.Header().Set("Retry-After", "1")
@@ -231,4 +236,44 @@ func (h *Handler) characters(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"characters": characters})
+}
+func (h *Handler) skillsCatalog(w http.ResponseWriter, r *http.Request) {
+	if h.service.SkillTree() == nil {
+		writeError(w, 503, "service_unavailable", "Skills catalog is not configured.")
+		return
+	}
+	writeJSON(w, 200, h.service.SkillTree())
+}
+func (h *Handler) characterSkills(w http.ResponseWriter, r *http.Request) {
+	player, ok := h.identity(w, r)
+	if !ok {
+		return
+	}
+	view, err := h.service.CharacterSkills(r.Context(), player, r.PathValue("character"))
+	if err != nil {
+		h.failure(w, r, err)
+		return
+	}
+	writeJSON(w, 200, view)
+}
+func (h *Handler) rankUp(w http.ResponseWriter, r *http.Request) {
+	player, ok := h.identity(w, r)
+	if !ok {
+		return
+	}
+	var input struct {
+		Skill string `json:"skill"`
+	}
+	if !decode(w, r, &input) || input.Skill == "" {
+		if input.Skill == "" {
+			writeError(w, 400, "invalid_input", "skill is required.")
+		}
+		return
+	}
+	view, err := h.service.RankUp(r.Context(), player, r.PathValue("character"), input.Skill)
+	if err != nil {
+		h.failure(w, r, err)
+		return
+	}
+	writeJSON(w, 200, view)
 }

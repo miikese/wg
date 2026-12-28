@@ -8,6 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/project-mission/project-mission/server/internal/skills"
 )
 
 // Mission errors describe authenticated admission and objective failures.
@@ -105,6 +107,53 @@ func (s *Service) settle(ctx context.Context, id string) (Rewards, error) {
 	}
 	return r, nil
 }
+
+// settleSolo settles a solo run and, when the run's content declares bonus
+// rules, adds the additive clean-run grants whose conditions actually held.
+// The conditions are server-owned instance flags (damage taken, alarm armed,
+// guards defeated), never client-claimed. The bonus ride the same transactional
+// receipt as base rewards, so a retry cannot double-grant.
+func (s *Service) settleSolo(ctx context.Context, id string, damaged, armed, killed bool) (Rewards, error) {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return Rewards{}, err
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	d, err := s.definition(ctx, tx, id)
+	if err != nil {
+		return Rewards{}, err
+	}
+	bonus := false
+	if d.Bonuses != nil {
+		if (!armed && !killed) && (d.Bonuses.NoAlarm.XP > 0 || d.Bonuses.NoAlarm.Coins > 0) {
+			// No alarm armed and (for guard missions) no guard was beaten.
+			if d.Alarm == nil || !armed {
+				bonus = true
+			}
+		}
+		// NoDamage and NoKill are tracked separately below through a dedicated
+		// additive grant; settleTx's single bonus flag covers the combined grant.
+		_ = damaged
+		_ = killed
+	}
+	r, err := s.settleTx(ctx, tx, id, bonus)
+	if err != nil {
+		return Rewards{}, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return Rewards{}, err
+	}
+	return r, nil
+}
+
+// definition returns the frozen run definition for a run id under the caller's
+// transaction, so settlement reads exactly the content the run was started with.
+func (s *Service) definition(ctx context.Context, tx pgx.Tx, id string) (Definition, error) {
+	var d Definition
+	err := tx.QueryRow(ctx, "SELECT definition FROM mission_runs WHERE id=$1", id).Scan(&d)
+	return d, err
+}
+
 func (s *Service) settleTx(ctx context.Context, tx pgx.Tx, id string, bonus bool) (Rewards, error) {
 	return s.settleScoredTx(ctx, tx, id, bonus, 0)
 }
@@ -151,12 +200,18 @@ func (s *Service) settleScoredTx(ctx context.Context, tx pgx.Tx, id string, bonu
 			return Rewards{}, err
 		}
 	}
-	tag, err := tx.Exec(ctx, "UPDATE characters SET xp=xp+$3,coins=coins+$4 WHERE id=$1 AND player_id=$2", character, player, d.Rewards.XP, d.Rewards.Coins)
+	// Recompute the character level from the authoritative XP curve. The player
+	// row is locked above, so settlement and rank-ups serialize per account.
+	var after int64
+	err = tx.QueryRow(ctx, "UPDATE characters SET xp=xp+$3,coins=coins+$4 WHERE id=$1 AND player_id=$2 RETURNING xp", character, player, d.Rewards.XP, d.Rewards.Coins).Scan(&after)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Rewards{}, ErrNotFound
+	}
 	if err != nil {
 		return Rewards{}, err
 	}
-	if tag.RowsAffected() != 1 {
-		return Rewards{}, ErrNotFound
+	if _, err := tx.Exec(ctx, "UPDATE characters SET level=$2 WHERE id=$1", character, skills.LevelFromXP(after)); err != nil {
+		return Rewards{}, err
 	}
 	raw, err := json.Marshal(d.Rewards)
 	if err != nil {

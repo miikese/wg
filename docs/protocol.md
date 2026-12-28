@@ -232,6 +232,27 @@ Requires `Authorization: Bearer <access JWT>`. Returns HTTP 200 with only the au
 
 Before creation, the response is `{"characters":[]}`. Refresh JWTs cannot authorize character requests.
 
+### `GET /api/v1/skills`
+
+Returns HTTP 200 with the immutable skill catalog (`categories` and the full `skills` list from `content/skills.json`). No authentication is required; it is read-only content a client renders into the skills panel.
+
+### `GET /api/v1/characters/{character}/skills`
+
+Requires `Authorization: Bearer <access JWT>`; `{character}` must be the authenticated player's own character. Returns HTTP 200 with the character's progression derived from the authoritative XP curve:
+
+```json
+{"level":3,"xp":420,"points":1,"ranks":{"steady_hands":1},"next_xp":480,"spent":1}
+```
+
+- `level` is derived from persisted XP (never client-supplied) and reconciles the stored column.
+- `points` is unspent skill points: one per level minus ranks spent.
+- `ranks` maps skill id → purchased rank; a never-purchased character returns `{}`.
+- 404 `not_found` when the character does not belong to the account; 401 without a valid access token.
+
+### `POST /api/v1/characters/{character}/skills/rankup`
+
+Requires `Authorization: Bearer <access JWT>` and body `{"skill":"steady_hands"}`. Atomically spends one skill point to purchase one rank of the skill, validated server-side against `max_level`, `unlock_level`, and available points, inside a transaction that locks the character row. Returns HTTP 200 with the same view as `GET /api/v1/characters/{character}/skills`. Rejects 400 `invalid_input` for unknown skills, a skill already at max rank, no points available, or an unmet unlock level; 404 `not_found` for a foreign character. A client can never assert XP, levels, or point totals — only the effect the server already applies.
+
 ### Account errors and rate limits
 
 Errors have the shape:
@@ -242,8 +263,9 @@ Errors have the shape:
 
 | HTTP status | Code | Meaning |
 | --- | --- | --- |
-| 400 | `invalid_input` | Invalid fields, JSON, or connection address. |
+| 400 | `invalid_input` | Invalid fields, JSON, skill, or connection address. |
 | 401 | `unauthorized` | Missing/invalid access token, bad credentials, expired refresh token, or replay. |
+| 404 | `not_found` | Character was not found (skills endpoints). |
 | 409 | `conflict` | Duplicate email, character, or character name. |
 | 413 | `body_too_large` | Request exceeds 8192 bytes. |
 | 415 | `unsupported_media_type` | POST requires JSON. |

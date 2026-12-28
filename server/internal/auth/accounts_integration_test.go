@@ -19,6 +19,7 @@ import (
 	"github.com/project-mission/project-mission/server/internal/config"
 	"github.com/project-mission/project-mission/server/internal/health"
 	"github.com/project-mission/project-mission/server/internal/httpapi"
+	"github.com/project-mission/project-mission/server/internal/skills"
 	"github.com/project-mission/project-mission/server/internal/store"
 	"github.com/project-mission/project-mission/server/internal/testutil"
 	"github.com/project-mission/project-mission/server/migrations"
@@ -44,7 +45,11 @@ func TestAccountsIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := auth.NewService(ctx, resources.Postgres, auth.NewPasswords(2), tokens)
+	tree, err := skills.LoadTree("../../../content/skills.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := auth.NewService(ctx, resources.Postgres, auth.NewPasswords(2), tokens, tree)
 	if err != nil {
 		t.Fatal(err)
 	}

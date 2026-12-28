@@ -23,6 +23,7 @@ const (
 	ErrUnauthorized Error = "invalid credentials or token"
 	ErrConflict     Error = "account or character already exists"
 	ErrBusy         Error = "password service busy"
+	ErrNotFound     Error = "character not found"
 )
 
 // Passwords bounds concurrent Argon2id memory use.

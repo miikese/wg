@@ -3,7 +3,9 @@ package auth
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/mail"
 	"strings"
 	"time"
@@ -238,4 +240,112 @@ func (s *Service) Characters(ctx context.Context, player string) ([]Character, e
 		characters = append(characters, c)
 	}
 	return characters, rows.Err()
+}
+
+// SkillTree returns the immutable skill catalog for the account layer.
+func (s *Service) SkillTree() *skills.Tree { return s.tree }
+
+// SkillView is the read-only progression a character exposes to clients.
+type SkillView struct {
+	Level    int            `json:"level"`
+	XP       int64          `json:"xp"`
+	Points   int            `json:"points"`
+	Ranks    map[string]int `json:"ranks"`
+	NextXP   int64          `json:"next_xp,omitempty"`
+	Spent    int            `json:"spent"`
+}
+
+// CharacterSkills reads a character's XP, derives its level and points from
+// the authoritative curve, and joins the persisted ranks. Zero value ranks
+// mean a character who has never purchased a skill.
+func (s *Service) CharacterSkills(ctx context.Context, player, character string) (SkillView, error) {
+	var level int
+	var xp int64
+	var rawRanks []byte
+	err := s.db.QueryRow(ctx, "SELECT level,xp,COALESCE(ranks,'{}'::jsonb) FROM characters c LEFT JOIN character_skills cs ON cs.character_id=c.id WHERE c.id=$1 AND c.player_id=$2", character, player).Scan(&level, &xp, &rawRanks)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return SkillView{}, ErrNotFound
+	}
+	if err != nil {
+		return SkillView{}, err
+	}
+	ranks := make(map[string]int, 9)
+	if len(rawRanks) > 0 {
+		if err := json.Unmarshal(rawRanks, &ranks); err != nil {
+			return SkillView{}, err
+		}
+	}
+	// Level and points derive from persisted XP; the stored level column is
+	// reconciled here so stale settlement-delayed rows still read correctly.
+	derived := skills.LevelFromXP(xp)
+	if derived < level {
+		derived = level
+	}
+	p := &skills.Progression{AccountID: player, XP: xp, Level: derived, Ranks: ranks, Spent: map[string]int{"total": countRanks(ranks)}}
+	return SkillView{Level: derived, XP: xp, Points: p.PointsAvailable(), Ranks: ranks, NextXP: nextXP(xp), Spent: countRanks(ranks)}, nil
+}
+
+// RankUp atomically purchases one rank of skill id for the character,
+// spending a skill point. The level gate is derived from persisted XP inside
+// the same transaction under the character's row lock, so a client can never
+// grant itself levels or points.
+func (s *Service) RankUp(ctx context.Context, player, character, skillID string) (SkillView, error) {
+	if skillID == "" {
+		return SkillView{}, ErrInvalid
+	}
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return SkillView{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var id, level string
+	var xp int64
+	// Lock the character row so concurrent rank-ups and settlements serialize.
+	err = tx.QueryRow(ctx, "SELECT id::text,level,xp FROM characters WHERE id=$1 AND player_id=$2 FOR UPDATE", character, player).Scan(&id, &level, &xp)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return SkillView{}, ErrNotFound
+	}
+	if err != nil {
+		return SkillView{}, err
+	}
+	ranks := readRanks(ctx, tx, character)
+	p := &skills.Progression{AccountID: player, XP: xp, Level: skills.LevelFromXP(xp), Ranks: ranks, Spent: map[string]int{"total": countRanks(ranks)}}
+	if err := p.RankUp(skillID, s.tree); err != nil {
+		return SkillView{}, fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	raw, err := json.Marshal(p.Ranks)
+	if err != nil {
+		return SkillView{}, err
+	}
+	if _, err := tx.Exec(ctx, "INSERT INTO character_skills(character_id,ranks,updated_at) VALUES ($1,$2,now()) ON CONFLICT (character_id) DO UPDATE SET ranks=$2,updated_at=now()", character, raw); err != nil {
+		return SkillView{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return SkillView{}, err
+	}
+	return SkillView{Level: p.Level, XP: p.XP, Points: p.PointsAvailable(), Ranks: p.Ranks, NextXP: nextXP(xp), Spent: countRanks(p.Ranks)}, nil
+}
+
+func countRanks(ranks map[string]int) int {
+	n := 0
+	for _, v := range ranks {
+		n += v
+	}
+	return n
+}
+
+// nextXP returns the cumulative XP required to reach the level after the one
+// derived from xp. Mirrors the unexported curve in the skills package.
+func nextXP(xp int64) int64 {
+	level := skills.LevelFromXP(xp)
+	return int64(120) * int64(level) * int64(level+1) / 2
+}
+
+func readRanks(ctx context.Context, tx pgx.Tx, character string) map[string]int {
+	ranks := map[string]int{}
+	var raw []byte
+	if err := tx.QueryRow(ctx, "SELECT COALESCE(ranks,'{}'::jsonb) FROM character_skills WHERE character_id=$1", character).Scan(&raw); err == nil && len(raw) > 0 {
+		_ = json.Unmarshal(raw, &ranks)
+	}
+	return ranks
 }

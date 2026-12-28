@@ -53,7 +53,7 @@ stamina) are unclamped but bounded by max rank.
 
 - [x] Content catalog (content/skills.json) + strict loader
 - [x] `server/internal/skills`: XP curve, level, points, CanRank/RankUp, EffectValue
-- [ ] Persist Progression per account (PostgreSQL migration + account store)
-- [ ] Grant XP at settlement (missions service)
+- [x] Persist Progression per account (PostgreSQL migration + account store)
+- [x] Grant XP at settlement (missions service + level recompute)
 - [ ] Apply effects in combat/movement dispatch
 - [ ] Client skills panel (read-only view of owned ranks)

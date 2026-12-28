@@ -21,12 +21,22 @@ type ObjectiveState struct {
 	Contributors int    `json:"contributors,omitempty"`
 }
 
+// PickupState is one in-world pickup's admission-visible state: geometry plus
+// a server-owned collected flag. It is what clients render as a marker and
+// what the interact admission checks against.
+type PickupState struct {
+	Pickup
+	Collected bool `json:"collected"`
+}
+
 // State is an immutable private snapshot, including server positions and reward receipt status.
 type State struct {
 	Combat            *combat.State      `json:"combat,omitempty"`
 	Health            *combat.Health     `json:"health,omitempty"`
 	Enemies           []protocol.Entity  `json:"enemies,omitempty"`
 	Shots             []combat.ShotEvent `json:"shots,omitempty"`
+	Pickups           []PickupState      `json:"pickups,omitempty"`
+	Dialogue          []string           `json:"dialogue,omitempty"`
 	Movement          locomotion.State   `json:"movement"`
 	Flight            locomotion.Flight  `json:"flight"`
 	Group             *GroupProgress     `json:"group,omitempty"`
@@ -97,10 +107,6 @@ type instance struct {
 
 func newInstance(m *Manager, player, character, id string, d Definition) *instance {
 	return &instance{encounter: newEncounter(d), manager: m, player: player, character: character, id: id, definition: d, commands: make(chan command, 64), done: make(chan struct{}), state: "lobby", position: d.Zone.Spawn, phaseAt: time.Now(), completed: map[string]bool{}, collected: map[string]bool{}}
-}
-
-func newInstance(m *Manager, player, character, id string, d Definition) *instance {
-	return &instance{encounter: newEncounter(d), manager: m, player: player, character: character, id: id, definition: d, commands: make(chan command, 64), done: make(chan struct{}), state: "lobby", position: d.Zone.Spawn, phaseAt: time.Now(), completed: map[string]bool{}}
 }
 func (i *instance) request(cmd command) result {
 	cmd.reply = make(chan result, 1)
@@ -307,6 +313,32 @@ func (i *instance) checkComplete() {
 		i.move = protocol.Vector{}
 	}
 }
+
+// emitDialogue appends every content-authored line for the step that just
+// completed, exactly once per line. The server owns the text and timing;
+// clients only show it in the mission HUD feed.
+func (i *instance) emitDialogue(stepID string) {
+	for _, line := range i.definition.Dialogue {
+		if line.StepID != stepID {
+			continue
+		}
+		text := line.Text
+		if line.Speaker != "" {
+			text = line.Speaker + ": " + line.Text
+		}
+		already := false
+		for _, spoken := range i.spoken {
+			if spoken == text {
+				already = true
+				break
+			}
+		}
+		if already {
+			continue
+		}
+		i.spoken = append(i.spoken, text)
+	}
+}
 func (i *instance) advance(now time.Time) {
 	if i.encounter != nil {
 		i.flight.Ground = i.encounter.groundAt(i.position, i.flight.Height)
@@ -375,6 +407,14 @@ func (i *instance) advance(now time.Time) {
 			}
 			i.locomotion.Velocity = locomotion.Vector{X: (i.position.X - previous.X) / tickInterval.Seconds(), Z: (i.position.Z - previous.Z) / tickInterval.Seconds()}
 			i.encounter.advance(i.character, i.position, i.flight, now)
+			// Bonus-condition tracking: the server-only flags that decide the
+			// clean-run grants at settlement. None of these are client-claimed.
+			if i.encounter.health.HP < i.encounter.health.Maximum {
+				i.tookDamage = true
+			}
+			if i.encounter.armed {
+				i.alarmArmed = true
+			}
 			if i.encounter.health.Dead {
 				i.move = protocol.Vector{}
 				i.locomotion.Velocity = locomotion.Vector{}
@@ -398,6 +438,16 @@ func (i *instance) advance(now time.Time) {
 		}
 		for _, id := range ready {
 			i.completed[id] = true
+			i.emitDialogue(id)
+		}
+		// Any guard defeated during this run disqualifies a "no kill" bonus.
+		if i.encounter != nil && !i.guardsDefeated {
+			for _, g := range i.encounter.guards {
+				if g.entity.Health.Dead {
+					i.guardsDefeated = true
+					break
+				}
+			}
 		}
 		// A content-declared alarm with a step trigger arms the police response
 		// when that named step completes (and stays armed for the whole run).
@@ -445,6 +495,10 @@ func (i *instance) snapshot(now time.Time) State {
 		}
 		s.Objectives = append(s.Objectives, ObjectiveState{Step: step, State: state})
 	}
+	for _, p := range i.definition.Pickups {
+		s.Pickups = append(s.Pickups, PickupState{Pickup: p, Collected: i.collected[p.ID]})
+	}
+	s.Dialogue = append([]string{}, i.spoken...)
 	if i.rewards != nil {
 		rewards := *i.rewards
 		rewards.ItemDrops = append([]string{}, rewards.ItemDrops...)
