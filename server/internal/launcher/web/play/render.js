@@ -161,7 +161,13 @@ export class Renderer {
     if((seat?.id||'')!==this.seatViewID){this.seatViewID=seat?.id||'';if(seat)this.yaw=furnitureCameraYaw(this.model.zone,p,seat,this.yaw,this.distance,this.pitch);}
     this.target.x=focus.x;this.target.z=focus.z;this.target.y=THREE.MathUtils.lerp(this.target.y,focus.y,1-Math.exp(-dt*24));const aspect=this.width/this.height,reach=this.distance*1.2;
     Object.assign(this.overhead,{left:-reach*aspect,right:reach*aspect,top:reach,bottom:-reach});this.overhead.updateProjectionMatrix();this.overhead.position.set(this.target.x,60,this.target.z);this.overhead.up.set(0,0,-1);this.overhead.lookAt(this.target);
-    this.camera.position.set(this.target.x+Math.sin(this.yaw)*this.distance,this.target.y+Math.tan(this.pitch)*this.distance,this.target.z+Math.cos(this.yaw)*this.distance);this.camera.lookAt(this.target);
+    let ox=Math.sin(this.yaw)*this.distance,oz=Math.cos(this.yaw)*this.distance,oy=Math.tan(this.pitch)*this.distance;
+    const camMode=this.shooterSettings?.perspective||'behind';
+    if(camMode==='front'){ox=-Math.sin(this.yaw)*this.distance;oz=-Math.cos(this.yaw)*this.distance;oy=this.pitch*.4;}
+    else if(camMode==='left'){ox=Math.cos(this.yaw)*this.distance;oz=-Math.sin(this.yaw)*this.distance;oy=Math.tan(this.pitch)*this.distance*.5;}
+    else if(camMode==='right'){ox=-Math.cos(this.yaw)*this.distance;oz=Math.sin(this.yaw)*this.distance;oy=Math.tan(this.pitch)*this.distance*.5;}
+    else if(camMode==='overhead'){ox=Math.sin(this.yaw)*.2;oz=Math.cos(this.yaw)*.2;oy=14;}
+    this.camera.position.set(this.target.x+ox,this.target.y+oy,this.target.z+oz);this.camera.lookAt(this.target);
     const room=buildingAt(this.model.zone,p);
     if(room){this.target.set(focus.x,focus.y,focus.z);this.camera.position.set(focus.x+Math.sin(this.yaw)*this.distance,focus.y+Math.tan(this.pitch)*this.distance,focus.z+Math.cos(this.yaw)*this.distance);}
     if(this.rooms){const safe=constrainCamera(this.model.zone,p,this.target,this.camera.position,this.rooms.obstacles);this.camera.position.set(safe.x,safe.y,safe.z);this.camera.lookAt(this.target);}

@@ -55,7 +55,7 @@ export class Shooter {
       if(event.code==='F9')this.command('leave');
       if(event.code==='F10')this.changeMode();
       if(/^Digit[1-7]$/.test(event.code))this.command('switch',this.weapons[Number(event.code.slice(-1))-1]?.id);
-      if(event.code==='KeyC'){this.settings.perspective=this.settings.perspective==='third'?'first':'third';this.applySettings(this.settings);}
+      if(event.code==='KeyC'){const MODES=['first','behind','front','left','right','overhead'];const ci=MODES.indexOf(this.settings.perspective);this.settings.perspective=MODES[(ci+1)%MODES.length];this.renderer.topDown=this.settings.perspective==='overhead';this.applySettings(this.settings);}
     },options);
     document.addEventListener('keyup',event=>{if(bindings[event.code])this.actions.set(bindings[event.code],event.code,false);},options);
     for(const event of ['blur'])window.addEventListener(event,()=>this.reset(),options);
@@ -164,7 +164,7 @@ export class Shooter {
   }
   applySettings(raw) {
     this.settings=safeSettings(raw,matchMedia('(pointer:coarse)').matches);
-    this.renderer.shooterSettings=this.settings;this.renderer.setQuality(this.settings.quality);$('quality').value=this.settings.quality;
+    this.renderer.shooterSettings=this.settings;this.renderer.topDown=this.settings.perspective==='overhead';this.renderer.setQuality(this.settings.quality);$('quality').value=this.settings.quality;
     document.documentElement.style.setProperty('--touch-scale',this.settings.touchSize);
     document.documentElement.style.setProperty('--touch-left',this.settings.touchLeft+'%');document.documentElement.style.setProperty('--touch-right',this.settings.touchRight+'%');
     try{localStorage.setItem('mission.shooter.settings',JSON.stringify(this.settings));}catch{}

@@ -74,7 +74,7 @@ type encounter struct {
 	// alarmStep is the step that arms a step-triggered alarm when the player
 	// reaches it (e.g. reaching the safe in a heist). Only set when
 	// Alarm.Trigger == "step" and the step exists.
-	alarmStep   *Step
+	alarmStep *Step
 }
 
 func validateGuards(d Definition) error {
