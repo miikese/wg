@@ -1,3 +1,11 @@
+# Squad AI — 2026-12-28
+
+- New `ai/squad` package: groups of 2-5 agents with deterministic roles
+  (suppressor/flanker/advancer), shared target knowledge relayed between
+  members, informational callout events, and an idempotent per-member fire cap
+  of 3 attackers per target. Host wiring gates squad firing on the cap and
+  releases claims on target switch/clear; unit tests plus the full ai suite pass.
+
 # Skills & progression persistence — 2026-12-28
 
 - Skills progression is now live end-to-end: the `skills` catalog (content/skills.json)
