@@ -16,7 +16,7 @@ export function movementScale(actions,config) {
 }
 export function safeSettings(raw={},mobile=false) {
   const number=(key,min,max,fallback)=>Number.isFinite(Number(raw[key]))?Math.max(min,Math.min(max,Number(raw[key]))):fallback;
-  return {sensitivity:number('sensitivity',.2,3,1),fov:number('fov',55,100,75),invert:raw.invert===true,perspective:raw.perspective==='first'?'first':'third',quality:['low','medium','high'].includes(raw.quality)?raw.quality:mobile?'low':'medium',touchSize:number('touchSize',.7,1.4,1),touchLeft:number('touchLeft',0,20,3),touchRight:number('touchRight',0,20,3),frameLimit:[30,60,120].includes(Number(raw.frameLimit))?Number(raw.frameLimit):mobile?30:60};
+  return {sensitivity:number('sensitivity',.2,3,1),fov:number('fov',55,100,75),invert:raw.invert===true,perspective:['first','behind','front','left','right','overhead'].includes(raw.perspective)?raw.perspective:'third',quality:['low','medium','high'].includes(raw.quality)?raw.quality:mobile?'low':'medium',touchSize:number('touchSize',.7,1.4,1),touchLeft:number('touchLeft',0,20,3),touchRight:number('touchRight',0,20,3),frameLimit:[30,60,120].includes(Number(raw.frameLimit))?Number(raw.frameLimit):mobile?30:60};
 }
 
 export class Shooter {

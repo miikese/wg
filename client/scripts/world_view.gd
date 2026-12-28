@@ -29,13 +29,11 @@ var sky_material: ProceduralSkyMaterial
 var windows: Array[StandardMaterial3D] = []
 var markers: Dictionary = {}
 var lighting_elapsed := 0.25
-var _generation := -1
-var _zone_id := ""
-
-
 var first_person: bool:
 	get:
 		return VIEW_MODES[view_mode] == "first"
+var _generation := -1
+var _zone_id := ""
 
 
 ## Cycle to the next camera angle (C key).
