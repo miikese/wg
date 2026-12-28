@@ -23,6 +23,9 @@ import (
 type Definition struct {
 	Guards         []GuardDefinition    `json:"guards,omitempty"`
 	Civilians      []CivilianDefinition `json:"civilians,omitempty"`
+	Pickups        []Pickup             `json:"pickups,omitempty"`
+	Dialogue       []DialogueLine       `json:"dialogue,omitempty"`
+	Bonuses        *BonusRules          `json:"bonuses,omitempty"`
 	Group          *GroupRules          `json:"group,omitempty"`
 	Partner        *PartnerRules        `json:"partner,omitempty"`
 	Alarm          *Alarm               `json:"alarm,omitempty"`
@@ -78,6 +81,45 @@ type CivilianDefinition struct {
 	Profile    string               `json:"profile,omitempty"`    // ai difficulty id; "normal" when empty
 	Route      []protocol.Vector    `json:"route,omitempty"`      // optional patrol waypoints
 	Appearance *protocol.Appearance `json:"appearance,omitempty"` // server-authored NPC skin
+}
+
+// Pickup is a server-owned, in-world object the player can grab with the
+// interact intent while standing within its radius. It is granted only on a
+// server-authoritative interact admission, exactly like a mission step, and
+// is never claimed from a client. After collection it is removed from the
+// published population so it cannot be taken twice.
+type Pickup struct {
+	ID       string          `json:"id"`
+	Title    string          `json:"title,omitempty"`
+	Position protocol.Vector `json:"position"`
+	Radius   float64         `json:"radius"`
+	Weapon   string          `json:"weapon,omitempty"`   // zone.training weapon id granted into the loadout
+	ItemID   string          `json:"item_id,omitempty"`  // wardrobe/cosmetic item id granted as a reward
+	Consumable bool         `json:"consumable,omitempty"` // future throwable/consumable flag
+}
+
+// DialogueLine is a step-triggered chatter line shown in the mission HUD text
+// feed. The server owns the timing (which step, and only once); clients only
+// render the text. It carries no gameplay state.
+type DialogueLine struct {
+	StepID  string `json:"step_id"`
+	Speaker string `json:"speaker,omitempty"` // display name; empty = narrator
+	Text    string `json:"text"`
+}
+
+// BonusRules declares optional clean-run bonuses for a solo mission. Each is
+// an additive XP/coin grant applied at settlement only when its condition held
+// for the whole run. No client ever claims these.
+type BonusRules struct {
+	NoAlarm  BonusGrant `json:"no_alarm,omitempty"`  // earned only when the alarm never armed
+	NoDamage BonusGrant `json:"no_damage,omitempty"` // player never lost health below max
+	NoKill   BonusGrant `json:"no_kill,omitempty"`   // no guard was defeated (pure stealth)
+}
+
+// BonusGrant is one additive grant for a satisfied bonus condition.
+type BonusGrant struct {
+	XP    int64 `json:"xp"`
+	Coins int64 `json:"coins"`
 }
 
 // Zone declares private instance geometry and movement speed.
@@ -142,6 +184,15 @@ func (d Definition) Validate() error {
 		return err
 	}
 	if err := validateCivilians(d); err != nil {
+		return err
+	}
+	if err := validatePickups(d); err != nil {
+		return err
+	}
+	if err := validateDialogue(d); err != nil {
+		return err
+	}
+	if err := validateBonuses(d); err != nil {
 		return err
 	}
 	if err := validateAlarm(d); err != nil {
@@ -326,6 +377,72 @@ func validateCivilians(d Definition) error {
 				return errors.New("elimination target is a civilian")
 			}
 		}
+	}
+	return nil
+}
+
+// validatePickups rejects unsafe in-world objects. A pickup weapon must exist
+// in the zone training block; pickup ids must be unique and short and their
+// circles bounded by the zone. Item grants mirror the reward catalog key rules.
+func validatePickups(d Definition) error {
+	if len(d.Pickups) > 24 {
+		return errors.New("too many mission pickups")
+	}
+	key := regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+	seen := map[string]bool{}
+	for _, p := range d.Pickups {
+		if !key.MatchString(p.ID) || seen[p.ID] || p.Title == "" || len(p.Title) > 128 || !contains(d.Zone.Bounds, p.Position) || !finiteRange(p.Radius, .1, 8) {
+			return errors.New("invalid mission pickup")
+		}
+		if p.Weapon != "" && d.Zone.Training != nil {
+			if _, _, err := d.Zone.Training.Resolve(combat.Loadout{Weapon: p.Weapon}); err != nil {
+				return err
+			}
+		}
+		if p.ItemID != "" && !key.MatchString(p.ItemID) {
+			return errors.New("invalid pickup item grant")
+		}
+		seen[p.ID] = true
+	}
+	return nil
+}
+
+// validateDialogue rejects chatter lines that reference unknown steps, so a
+// typo cannot produce dialogue that is never shown (or shown at the wrong time).
+func validateDialogue(d Definition) error {
+	if len(d.Dialogue) > 64 {
+		return errors.New("too many mission dialogue lines")
+	}
+	steps := map[string]bool{}
+	for _, s := range d.Steps {
+		steps[s.ID] = true
+	}
+	seen := map[string]bool{}
+	for _, line := range d.Dialogue {
+		key := line.StepID + "\x00" + line.Speaker + "\x00" + line.Text
+		if !steps[line.StepID] || line.Text == "" || len(line.Text) > 256 || len(line.Speaker) > 64 || seen[key] {
+			return errors.New("invalid mission dialogue line")
+		}
+		seen[key] = true
+	}
+	return nil
+}
+
+// validateBonuses rejects unsafe clean-run reward grants: XP/coins are bounded
+// like all other rewards and a "no alarm" bonus is only meaningful when the
+// mission can actually alarm (a heist-style escalation exists or a guard can
+// be defeated).
+func validateBonuses(d Definition) error {
+	if d.Bonuses == nil {
+		return nil
+	}
+	for name, g := range map[string]BonusGrant{"no_alarm": d.Bonuses.NoAlarm, "no_damage": d.Bonuses.NoDamage, "no_kill": d.Bonuses.NoKill} {
+		if g.XP < 0 || g.XP > 1000000000 || g.Coins < 0 || g.Coins > 1000000000 {
+			return fmt.Errorf("invalid %s bonus grant", name)
+		}
+	}
+	if (d.Bonuses.NoAlarm.XP > 0 || d.Bonuses.NoAlarm.Coins > 0) && d.Alarm == nil && len(d.Guards) == 0 {
+		return errors.New("no_alarm bonus without any alarm source")
 	}
 	return nil
 }

@@ -11,6 +11,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/project-mission/project-mission/server/internal/skills"
 )
 
 // Player is the public account identity; credential hashes are never returned.
@@ -33,16 +35,18 @@ type Service struct {
 	db        *pgxpool.Pool
 	passwords *Passwords
 	tokens    *Tokens
+	tree      *skills.Tree
 	dummyHash string
 }
 
-// NewService composes account storage and password/token helpers.
-func NewService(ctx context.Context, db *pgxpool.Pool, passwords *Passwords, tokens *Tokens) (*Service, error) {
+// NewService composes account storage and password/token helpers. tree is the
+// validated skill catalog shared with the missions settlement path.
+func NewService(ctx context.Context, db *pgxpool.Pool, passwords *Passwords, tokens *Tokens, tree *skills.Tree) (*Service, error) {
 	dummy, err := passwords.Hash(ctx, "dummy account password")
 	if err != nil {
 		return nil, err
 	}
-	return &Service{db: db, passwords: passwords, tokens: tokens, dummyHash: dummy}, nil
+	return &Service{db: db, passwords: passwords, tokens: tokens, tree: tree, dummyHash: dummy}, nil
 }
 
 func normalizeEmail(email string) (string, error) {

@@ -33,6 +33,7 @@ type Config struct {
 	MissionMaxInstances   int
 	HousesContentDir      string
 	ItemsContentPath      string
+	SkillsContentPath     string
 	WorldContentPath      string
 	BrowserHubContentPath string
 	WorldDayLength        time.Duration
@@ -65,6 +66,7 @@ func Load() (Config, error) {
 		MissionsContentDir:    envOrDefault("MISSIONS_CONTENT_DIR", "content/missions"),
 		HousesContentDir:      envOrDefault("HOUSES_CONTENT_DIR", "content/houses"),
 		ItemsContentPath:      envOrDefault("ITEMS_CONTENT_PATH", "content/items.json"),
+		SkillsContentPath:     envOrDefault("SKILLS_CONTENT_PATH", "content/skills.json"),
 		JWTSecret:             os.Getenv("JWT_SECRET"),
 		WorldContentPath:      envOrDefault("WORLD_CONTENT_PATH", "content/world.json"),
 		BrowserHubContentPath: envOrDefault("BROWSER_HUB_CONTENT_PATH", "content/client_hub.json"),
@@ -143,6 +145,9 @@ func Load() (Config, error) {
 	}
 	if strings.TrimSpace(cfg.ItemsContentPath) == "" {
 		return Config{}, fmt.Errorf("ITEMS_CONTENT_PATH must not be empty")
+	}
+	if strings.TrimSpace(cfg.SkillsContentPath) == "" {
+		return Config{}, fmt.Errorf("SKILLS_CONTENT_PATH must not be empty")
 	}
 	if cfg.DevEmbeddedDeps && cfg.Environment != "development" {
 		return Config{}, fmt.Errorf("DEV_EMBEDDED_DEPS requires APP_ENV=development")

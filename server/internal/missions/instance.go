@@ -86,8 +86,17 @@ type instance struct {
 	seq, tick                                               uint64
 	inputAt, phaseAt, startedAt, disconnectedAt, finishedAt time.Time
 	completed                                               map[string]bool
+	collected                                               map[string]bool
+	spoken                                                  []string
 	completionPending                                       bool
 	rewards                                                 *Rewards
+	tookDamage                                              bool
+	alarmArmed                                              bool
+	guardsDefeated                                          bool
+}
+
+func newInstance(m *Manager, player, character, id string, d Definition) *instance {
+	return &instance{encounter: newEncounter(d), manager: m, player: player, character: character, id: id, definition: d, commands: make(chan command, 64), done: make(chan struct{}), state: "lobby", position: d.Zone.Spawn, phaseAt: time.Now(), completed: map[string]bool{}, collected: map[string]bool{}}
 }
 
 func newInstance(m *Manager, player, character, id string, d Definition) *instance {
@@ -239,7 +248,35 @@ func (i *instance) apply(cmd command, now time.Time) result {
 					return result{err: ErrObjective}
 				}
 				i.completed[s.ID] = true
+				i.emitDialogue(s.ID)
 				i.checkComplete()
+				i.publish(now)
+				return result{}
+			}
+		}
+		// In-world pickups are collected through the same interact command: the
+		// server admits the grab only when the player is within the pickup radius
+		// and the item has not been collected, and grants the weapon/item into the
+		// authoritative run state (surfaced in the combat loadout for weapons).
+		for _, p := range i.definition.Pickups {
+			if p.ID == cmd.step {
+				if i.collected[p.ID] {
+					return result{}
+				}
+				if math.Hypot(i.position.X-p.Position.X, i.position.Z-p.Position.Z) > p.Radius {
+					return result{err: ErrObjective}
+				}
+				i.collected[p.ID] = true
+				// Grant a picked-up weapon by switching the authoritative combat
+				// session to it (prime its magazine/reserve and haptic state),
+				// so the player can fire it with the same server ballistics as
+				// any other training weapon. This rides the existing switch
+				// path; the training block already carries the weapon.
+				if p.Weapon != "" && i.encounter != nil && i.encounter.session != nil {
+					if _, err := i.encounter.session.Apply(i.definition.Zone.Training, combat.Intent{Action: "switch", Weapon: p.Weapon}, 0, 0, 0, now, func(float64, float64, float64, float64) bool { return true }); err == nil {
+						// Successfully equipped; nothing else to do here.
+					}
+				}
 				i.publish(now)
 				return result{}
 			}
