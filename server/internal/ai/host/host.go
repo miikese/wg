@@ -11,6 +11,7 @@
 package host
 
 import (
+	"fmt"
 	"math"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/project-mission/project-mission/server/internal/ai/combat"
 	"github.com/project-mission/project-mission/server/internal/ai/config"
 	"github.com/project-mission/project-mission/server/internal/ai/perception"
+	"github.com/project-mission/project-mission/server/internal/ai/squad"
 )
 
 // Point is a horizontal world-space position used for patrol routes.
@@ -138,14 +140,57 @@ func DefaultProfile(id string) config.Profile {
 
 // System advances a population on one fixed tick.
 type System struct {
-	agents map[string]*Agent
-	host   Host
-	now    time.Time
+	agents  map[string]*Agent
+	host    Host
+	now     time.Time
+	groups  map[string]*squad.Group
+	groupOf map[string]*squad.Group // agent id -> its group (nil when solo)
 }
 
 // NewSystem builds an engine calling the provided narrow services.
 func NewSystem(host Host) *System {
-	return &System{agents: make(map[string]*Agent), host: host}
+	return &System{agents: make(map[string]*Agent), host: host, groups: make(map[string]*squad.Group), groupOf: make(map[string]*squad.Group)}
+}
+
+// AddGroup registers a validated squad and maps its members to it. A member
+// already in a group is rejected so one agent never coordinates two squads.
+func (s *System) AddGroup(g *squad.Group) error {
+	if _, exists := s.groups[g.ID]; exists {
+		return fmt.Errorf("squad %q already registered", g.ID)
+	}
+	for _, m := range g.Members {
+		if s.groupOf[m.AgentID] != nil {
+			return fmt.Errorf("agent %q already in a squad", m.AgentID)
+		}
+	}
+	s.groups[g.ID] = g
+	for _, m := range g.Members {
+		s.groupOf[m.AgentID] = g
+	}
+	return nil
+}
+
+// RemoveGroup drops a squad and unassigns its members.
+func (s *System) RemoveGroup(id string) {
+	g := s.groups[id]
+	if g == nil {
+		return
+	}
+	for _, m := range g.Members {
+		delete(s.groupOf, m.AgentID)
+	}
+	delete(s.groups, id)
+}
+
+// GroupOf returns the squad an agent belongs to, or nil.
+func (s *System) GroupOf(agentID string) *squad.Group { return s.groupOf[agentID] }
+
+// ShareTarget relays a member's sighting to its squad so members who cannot
+// see the target can still act on shared knowledge.
+func (s *System) ShareTarget(agentID, targetID string, x, z float64, at time.Time) {
+	if g := s.groupOf[agentID]; g != nil {
+		g.Recall(agentID, targetID, x, z, at)
+	}
 }
 
 // Add registers a live agent; Profile and Weapon must be set before the first
@@ -308,11 +353,19 @@ func (s *System) sense(a *Agent, hostiles []perception.Target, now time.Time) (*
 		}
 	}
 	if vis != nil {
+		if vis.ID != a.Target && a.Target != "" {
+			if g := s.groupOf[a.ID]; g != nil {
+				g.Release(a.ID, a.Target)
+			}
+		}
 		a.memories.Remember(now, *vis)
 		a.Target = vis.ID
 		a.hasKnown = true
 		a.knownX, a.knownZ, a.knownAt = vis.X, vis.Z, now
 	} else if a.Target != "" {
+		if g := s.groupOf[a.ID]; g != nil {
+			g.Release(a.ID, a.Target)
+		}
 		a.Target = ""
 	}
 	a.memories.Forget(now, a.Profile.Memory)
@@ -369,6 +422,13 @@ func (s *System) decideFire(a *Agent, now time.Time, visD float64, vis *percepti
 	}
 	w := a.Weapon
 	if w == nil {
+		return
+	}
+	// Squad fire discipline: at most three members engage one target. A member
+	// inside the cap claims the target for this shot; a full squad holds fire so
+	// the target never takes fire from every gun at once.
+	if g := s.groupOf[a.ID]; g != nil && vis != nil && !g.ClaimAttack(a.ID, vis.ID, now) {
+		a.Firing = false
 		return
 	}
 	if a.Fire.NeedsReload(w) {

@@ -101,7 +101,7 @@ type instance struct {
 	completionPending                                       bool
 	rewards                                                 *Rewards
 	tookDamage                                              bool
-	alarmArmed                                              bool
+	policeSpawned                                           bool
 	guardsDefeated                                          bool
 }
 
@@ -357,7 +357,7 @@ func (i *instance) advance(now time.Time) {
 		var rewards Rewards
 		var err error
 		if i.definition.Bonuses != nil {
-			rewards, err = i.manager.service.settleSolo(opCtx, i.id, i.tookDamage, i.alarmArmed, i.guardsDefeated)
+			rewards, err = i.manager.service.settleSolo(opCtx, i.id, i.tookDamage, i.policeSpawned, i.guardsDefeated)
 		} else {
 			rewards, err = i.manager.service.settle(opCtx, i.id)
 		}
@@ -418,8 +418,11 @@ func (i *instance) advance(now time.Time) {
 			if i.encounter.health.HP < i.encounter.health.Maximum {
 				i.tookDamage = true
 			}
-			if i.encounter.armed {
-				i.alarmArmed = true
+			// "No alarm" means police reinforcements actually spawned: a step
+			// trigger arms the alert as soon as the drive is taken, but the bonus
+			// is only lost when units arrive (i.e. the player was slow).
+			if i.encounter.spawned > 0 {
+				i.policeSpawned = true
 			}
 			if i.encounter.health.Dead {
 				i.move = protocol.Vector{}
