@@ -89,13 +89,13 @@ type CivilianDefinition struct {
 // is never claimed from a client. After collection it is removed from the
 // published population so it cannot be taken twice.
 type Pickup struct {
-	ID       string          `json:"id"`
-	Title    string          `json:"title,omitempty"`
-	Position protocol.Vector `json:"position"`
-	Radius   float64         `json:"radius"`
-	Weapon   string          `json:"weapon,omitempty"`   // zone.training weapon id granted into the loadout
-	ItemID   string          `json:"item_id,omitempty"`  // wardrobe/cosmetic item id granted as a reward
-	Consumable bool         `json:"consumable,omitempty"` // future throwable/consumable flag
+	ID         string          `json:"id"`
+	Title      string          `json:"title,omitempty"`
+	Position   protocol.Vector `json:"position"`
+	Radius     float64         `json:"radius"`
+	Weapon     string          `json:"weapon,omitempty"`     // zone.training weapon id granted into the loadout
+	ItemID     string          `json:"item_id,omitempty"`    // wardrobe/cosmetic item id granted as a reward
+	Consumable bool            `json:"consumable,omitempty"` // future throwable/consumable flag
 }
 
 // DialogueLine is a step-triggered chatter line shown in the mission HUD text

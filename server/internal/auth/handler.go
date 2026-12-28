@@ -237,7 +237,7 @@ func (h *Handler) characters(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]any{"characters": characters})
 }
-func (h *Handler) skillsCatalog(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) skillsCatalog(w http.ResponseWriter, _ *http.Request) {
 	if h.service.SkillTree() == nil {
 		writeError(w, 503, "service_unavailable", "Skills catalog is not configured.")
 		return

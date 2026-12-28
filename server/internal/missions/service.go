@@ -154,6 +154,7 @@ func (s *Service) settleSolo(ctx context.Context, id string, damaged, armed, kil
 func (s *Service) settleTx(ctx context.Context, tx pgx.Tx, id string, bonus bool) (Rewards, error) {
 	return s.settleScoredTx(ctx, tx, id, bonus, 0, 0, 0)
 }
+
 // settleScoredTx settles one run inside the caller's transaction. bonus gates
 // partner teamwork grants; score adds group contribution rewards; bonusXP and
 // bonusCoins are additive clean-run grants (solo bonuses) folded into the same

@@ -198,6 +198,7 @@ function missionHUD() {
   const m=model.mission;if(!m)return;$('mission-hud').hidden=false;$('mission-title').textContent=graphs.get(m.mission_id)?.title || m.mission_id;
   $('mission-status').textContent=`${m.lifecycle} · ${m.role}${m.group?' · '+m.group.stage:''}`;
   $('mission-objectives').replaceChildren();for(const o of m.objectives){const n=node('div',`${o.state==='complete'?'✓':o.state==='locked'?'○':'◆'} ${o.title || o.id}${o.required?' · '+(o.contributors || 0)+'/'+o.required:''}`,`objective ${o.state}`);n.dataset.step=o.id;$('mission-objectives').append(n);}
+  $('mission-dialogue')?.replaceChildren();for(const line of (m.dialogue||[]).slice(-4)){const d=node('div',line,'dialogue-line');d.style.cssText='color:#ffe9b0;font-style:italic;margin-top:2px;';$('mission-dialogue').append(d);}
   $('mission-team').replaceChildren();
   if(m.group){$('mission-team').append(node('p',`Squad operation · ${m.group.player_count} players · hold ${Math.ceil(m.group.hold_progress_ms || 0)}/${m.group.hold_required_ms}ms`));const run=node('p',`Run ID: ${m.run_id}`,'id');$('mission-team').append(run,button('Copy group run ID',()=>copy(m.run_id)));}
   for(const p of m.participants || [])$('mission-team').append(node('p',`${p.npc?'NPC':p.character_id===character.id?'You':p.role} · ${p.role}${p.squad?' · squad '+p.squad:''} · ${p.downed?'DOWNED':p.ready?'ready':'waiting'}${p.connected?'':' · disconnected'}`));
@@ -206,6 +207,10 @@ function missionHUD() {
 function missionInteract() {
   const m=model.mission;if(!m||m.lifecycle!=='running')throw new Error('Wait for the mission to start.');
   const eligible=m.objectives.filter(o=>o.kind==='interact'&&o.state==='available'&&(!o.roles?.length||o.roles.includes(m.role))&&inCircle(m.position,{position:o.position,radius:o.radius}));
+  // In-world pickups (weapons/objects) are collected with the same interact
+  // intent when the player is standing inside their radius and uncollected.
+  const pickup=(m.pickups||[]).find(g=>!g.collected&&inCircle(m.position,{position:g.position,radius:g.radius}));
+  if(pickup){send('mission_interact',{step_id:pickup.id});return;}
   if(!eligible.length)throw new Error('Walk into an available checkpoint for your role, then press E.');send('mission_interact',{step_id:eligible[0].id});
 }
 $('ready').onclick=()=>guard(()=>{send('mission_ready');readyRun=model.mission.run_id;$('ready').disabled=true;});

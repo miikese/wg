@@ -279,9 +279,13 @@ func (i *instance) apply(cmd command, now time.Time) result {
 				// any other training weapon. This rides the existing switch
 				// path; the training block already carries the weapon.
 				if p.Weapon != "" && i.encounter != nil && i.encounter.session != nil {
-					if _, err := i.encounter.session.Apply(i.definition.Zone.Training, combat.Intent{Action: "switch", Weapon: p.Weapon}, 0, 0, 0, now, func(float64, float64, float64, float64) bool { return true }); err == nil {
-						// Successfully equipped; nothing else to do here.
-					}
+					// Grant a picked-up weapon by switching the authoritative combat
+					// session to it (prime its magazine/reserve and haptic state),
+					// so the player can fire it with the same server ballistics as
+					// any other training weapon. This rides the existing switch
+					// path; the training block already carries the weapon. A failed
+					// switch is non-fatal: the pick-up above was already recorded.
+					_, _ = i.encounter.session.Apply(i.definition.Zone.Training, combat.Intent{Action: "switch", Weapon: p.Weapon}, 0, 0, 0, now, func(float64, float64, float64, float64) bool { return true })
 				}
 				i.publish(now)
 				return result{}

@@ -20,6 +20,7 @@ import (
 	"github.com/project-mission/project-mission/server/internal/httpapi"
 	"github.com/project-mission/project-mission/server/internal/protocol"
 	"github.com/project-mission/project-mission/server/internal/realtime"
+	"github.com/project-mission/project-mission/server/internal/skills"
 	"github.com/project-mission/project-mission/server/internal/social"
 	"github.com/project-mission/project-mission/server/internal/testutil"
 	"github.com/project-mission/project-mission/server/internal/wardrobe"
@@ -183,7 +184,11 @@ func TestSocialGatewayIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	accounts, err := auth.NewService(ctx, db, auth.NewPasswords(1), tokens)
+	tree, err := skills.LoadTree("../../../content/skills.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	accounts, err := auth.NewService(ctx, db, auth.NewPasswords(1), tokens, tree)
 	if err != nil {
 		t.Fatal(err)
 	}

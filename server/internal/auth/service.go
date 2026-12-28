@@ -247,12 +247,12 @@ func (s *Service) SkillTree() *skills.Tree { return s.tree }
 
 // SkillView is the read-only progression a character exposes to clients.
 type SkillView struct {
-	Level    int            `json:"level"`
-	XP       int64          `json:"xp"`
-	Points   int            `json:"points"`
-	Ranks    map[string]int `json:"ranks"`
-	NextXP   int64          `json:"next_xp,omitempty"`
-	Spent    int            `json:"spent"`
+	Level  int            `json:"level"`
+	XP     int64          `json:"xp"`
+	Points int            `json:"points"`
+	Ranks  map[string]int `json:"ranks"`
+	NextXP int64          `json:"next_xp,omitempty"`
+	Spent  int            `json:"spent"`
 }
 
 // CharacterSkills reads a character's XP, derives its level and points from
@@ -311,7 +311,7 @@ func (s *Service) RankUp(ctx context.Context, player, character, skillID string)
 	ranks := readRanks(ctx, tx, character)
 	p := &skills.Progression{AccountID: player, XP: xp, Level: skills.LevelFromXP(xp), Ranks: ranks, Spent: map[string]int{"total": countRanks(ranks)}}
 	if err := p.RankUp(skillID, s.tree); err != nil {
-		return SkillView{}, fmt.Errorf("%w: %v", ErrInvalid, err)
+		return SkillView{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 	raw, err := json.Marshal(p.Ranks)
 	if err != nil {
