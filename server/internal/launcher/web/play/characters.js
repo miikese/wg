@@ -255,6 +255,16 @@ export class CharacterRig {
         // a ready pose; idle/walk/death use their matching clips.
         let hinted=state.anim_hint==='alert'?'aim':state.anim_hint;
         if(state.anim_hint&&hinted&&entry.actions[hinted])name=hinted;
+        // Running fast with a drawn weapon should read as a natural gun carry,
+        // not a free-swinging sprint. The authored tactical clip is the low-ready
+        // gun run: use it whenever the operator is actually carrying a weapon
+        // (weapon class maps to grip sockets) and moving at run/sprint speed
+        // without actively aiming, firing or crouching. Bare run/sprint/tactical
+        // still map to their own clips when no weapon is drawn, so the clip
+        // contract is unchanged.
+        else if(moving&&!state.aim&&!state.fire&&!state.crouch&&!state.slide&&!state.dodge&&
+          (state.mode==='run'||state.mode==='sprint')&&
+          this.library.weaponGrips?.[state.weaponClass]&&entry.actions.tactical)name='tactical';
         else name=state.slide?'slide':state.dodge?'dodge':state.reload?'reload':state.fire?'fire':state.aim?'aim':state.crouch?(moving?'crouch':'crouch_idle'):moving&&state.mode==='tactical'?'tactical':moving&&state.sprint?'sprint':wave&&entry.actions.wave?'wave':gait;}
       if(traversal)name=traversal==='climb'?'mantle':traversal;else if(hanging)name='fall';else if(landing)name='land';
       if(this.operatorState?.dead)name=entry.actions.death?'death':entry.actions.fall?'fall':'idle';

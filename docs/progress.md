@@ -1,3 +1,18 @@
+# Skills effects in the sim — 2026-12-29
+
+- Skill effects now apply server-side in the world sim: each join resolves the
+  character's authoritative `skills.Progression` (via the auth service's
+  `ProgressionFor`, falling back to identity when unavailable), and the world
+  applies `margin_of_life` (additive max HP) at deploy and `steady_hands` (aim
+  spread multiplier) at shot trace. The world stays player-unaware — it takes a
+  ready progression — and a nil progression or nil tree keeps the old
+  content-base behavior, so unskilled characters are unaffected.
+- New `World.JoinWithSkills` and `StartObservedWithSkills` entry points;
+  `progressionFor` in the realtime handler resolves per authenticated player.
+- Verified: build + world package tests green, including
+  `TestDeployAppliesSkillMaxHealth` and `TestSkillEffectsHelperIdentityAndClamps`.
+  No protocol message shape changed (purely internal authoritative sim state).
+
 # Wardrobe outfit variety — 2026-12-29
 
 - Outfit sets are now content-defined in `content/outfits.json`: catalog-validated
@@ -575,3 +590,15 @@ report and open production/device gates are in docs/upgrade-report.md.
   `content/client_hub.json` (all loaded at startup) so `docker compose up --build`
   boots. Verified gateway boots locally with `DEV_EMBEDDED_DEPS=true` (readyz 200);
   wardrobe, realtime, launcher and app packages all pass.
+
+## Browser operator posture + real assets — 2026-12-29
+
+- Running/sprinting with a weapon drawn now plays the authored `tactical` low-ready
+  gun-run instead of a bare arms-swinging run: gated on `weaponGrips[weaponClass]`
+  so no-weapon rigs/NPCs keep bare run/sprint/tactical (clip contract unchanged).
+- Rotated the local gateway to a fresh build so the embedded `ranger.glb`
+  (20 MB, 28 animations) and real weapon GLBs actually serve on `/play/`; the
+  previous running binary predated them and fell back to the procedural box
+  character + flat extruded gun (the "stickman/cardboard gun" symptom).
+- Applies to the browser client; the native Godot client reads the same
+  `client_hub.json` holds and is unaffected by this change.
