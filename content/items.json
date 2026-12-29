@@ -248,6 +248,14 @@
     "unlock_source": "shop"
   },
   {
+    "id": "solar_rider",
+    "name": "Solar Rider",
+    "slot": "full_skin",
+    "rarity": "legendary",
+    "asset_key": "wardrobe/full_skin/solar_rider",
+    "unlock_source": "mission"
+  },
+  {
     "id": "tactical_vest",
     "name": "Tactical Vest",
     "slot": "vest",

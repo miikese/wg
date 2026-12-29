@@ -55,5 +55,5 @@ stamina) are unclamped but bounded by max rank.
 - [x] `server/internal/skills`: XP curve, level, points, CanRank/RankUp, EffectValue
 - [x] Persist Progression per account (PostgreSQL migration + account store)
 - [x] Grant XP at settlement (missions service + level recompute)
-- [ ] Apply effects in combat/movement dispatch
+- [x] Apply effects in combat/movement dispatch
 - [ ] Client skills panel (read-only view of owned ranks)

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/project-mission/project-mission/server/internal/protocol"
+	"github.com/project-mission/project-mission/server/internal/skills"
 	"github.com/project-mission/project-mission/server/internal/wardrobe"
 	"github.com/project-mission/project-mission/server/internal/world"
 )
@@ -26,7 +27,7 @@ func (h *Handler) joinZone(ctx context.Context, player string, character world.C
 	var joinErr error
 	join := func(state wardrobe.State) error {
 		character.Appearance, character.AppearanceVersion = state.Appearance(), state.AppearanceVersion
-		joined, joinErr = h.world.Join(operationCtx, character, zoneID)
+		joined, joinErr = h.world.JoinWithSkills(operationCtx, character, h.progressionFor(operationCtx, player, character.ID), zoneID)
 		return joinErr
 	}
 	var err error
@@ -34,7 +35,7 @@ func (h *Handler) joinZone(ctx context.Context, player string, character world.C
 		// Holding the player row lock through membership creation prevents a stale join snapshot.
 		err = h.wardrobe.WithState(operationCtx, player, join)
 	} else {
-		joined, joinErr = h.world.Join(operationCtx, character, zoneID)
+		joined, joinErr = h.world.JoinWithSkills(operationCtx, character, h.progressionFor(operationCtx, player, character.ID), zoneID)
 		err = joinErr
 	}
 	if err != nil {
@@ -50,6 +51,26 @@ func (h *Handler) joinZone(ctx context.Context, player string, character world.C
 		return nil, &m
 	}
 	return joined, nil
+}
+
+// progressionService is implemented by an account layer that can resolve a
+// character's authoritative skill progression. auth.Service satisfies it.
+type progressionService interface {
+	ProgressionFor(context.Context, string, string) (*skills.Progression, error)
+}
+
+// progressionFor resolves the progression for a join, or nil when the account
+// service does not expose one (identity: content-base stats, no effects).
+func (h *Handler) progressionFor(ctx context.Context, player, character string) *skills.Progression {
+	accounts, ok := h.accounts.(progressionService)
+	if !ok {
+		return nil
+	}
+	prog, err := accounts.ProgressionFor(ctx, player, character)
+	if err != nil || prog == nil {
+		return nil
+	}
+	return prog
 }
 
 func (h *Handler) wardrobeError(ctx context.Context, err error) protocol.ServerMessage {

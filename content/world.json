@@ -960,6 +960,29 @@
             "aim_spread_multiplier": 0.6,
             "switch_ms": 230,
             "recoil_recovery_ms": 85
+          },
+          {
+            "id": "las",
+            "name": "LS-1 WATCHER BEAM",
+            "class": "laser",
+            "magazine": 20,
+            "interval_ms": 90,
+            "reload_ms": 2000,
+            "damage": 14,
+            "range": 70,
+            "recoil": 0.2,
+            "penetration": 0.8,
+            "spread": 0.0008,
+            "move_spread": 0.003,
+            "air_spread": 0.008,
+            "fire_modes": [
+              "auto",
+              "semi"
+            ],
+            "reserve": 160,
+            "aim_spread_multiplier": 0.9,
+            "switch_ms": 400,
+            "recoil_recovery_ms": 60
           }
         ],
         "targets": [

@@ -105,7 +105,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	homes := houses.NewService(resources.Postgres, houseContent)
 	metrics := observability.NewMetrics()
 	metrics.RegisterPool(resources.Postgres)
-	realtimeWorld, err := world.StartObserved(ctx, content, clock, metrics.WorldTick, houseContent)
+	realtimeWorld, err := world.StartObservedWithSkills(ctx, content, clock, metrics.WorldTick, skillTree, houseContent)
 	if err != nil {
 		return err
 	}

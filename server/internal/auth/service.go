@@ -356,3 +356,24 @@ func readRanks(ctx context.Context, tx pgx.Tx, character string) map[string]int 
 	}
 	return ranks
 }
+
+// ProgressionFor reconstructs the authoritative skill progression of a
+// character for the world sim to apply (max health, aim spread effects).
+func (s *Service) ProgressionFor(ctx context.Context, player, character string) (*skills.Progression, error) {
+	var xp int64
+	var rawRanks []byte
+	err := s.db.QueryRow(ctx, "SELECT xp,COALESCE(ranks,'{}'::jsonb) FROM characters c LEFT JOIN character_skills cs ON cs.character_id=c.id WHERE c.id=$1 AND c.player_id=$2", character, player).Scan(&xp, &rawRanks)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	ranks := map[string]int{}
+	if len(rawRanks) > 0 {
+		if err := json.Unmarshal(rawRanks, &ranks); err != nil {
+			return nil, err
+		}
+	}
+	return &skills.Progression{AccountID: player, XP: xp, Level: skills.LevelFromXP(xp), Ranks: ranks, Spent: map[string]int{"total": countRanks(ranks)}}, nil
+}

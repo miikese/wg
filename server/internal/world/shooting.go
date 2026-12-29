@@ -143,7 +143,7 @@ func (w *World) traceShot(z *zone, p *player, intent combat.Intent, state combat
 	speedFraction := math.Hypot(p.entity.Movement.Velocity.X, p.entity.Movement.Velocity.Z) / runSpeed
 	aiming := p.movement != nil && p.movement.Aim
 	airborne := p.entity.Flight.Height > p.entity.Flight.Ground+.05
-	spread := weapon.SpreadFor(speedFraction, aiming, airborne)
+	spread := weapon.SpreadFor(speedFraction, aiming, airborne) * w.spreadFactor(p)
 	seed := float64(state.Shots) * 2.399963229728653
 	yaw := intent.Yaw + math.Sin(seed)*spread
 	pitch := intent.Pitch + math.Cos(seed*1.7)*spread
@@ -299,7 +299,7 @@ func (w *World) deploy(z *zone, p *player, now time.Time) error {
 	p.entity.Pose = nil
 	p.move = protocol.Vector{}
 	p.movement = nil
-	p.entity.Health = combat.Health{HP: r.MaxHealth, Maximum: r.MaxHealth, Active: true, ProtectedUntil: now.Add(time.Duration(r.ProtectionSeconds * float64(time.Second))).UnixMilli()}
+	p.entity.Health = combat.Health{HP: w.maxHealthFor(p, r.MaxHealth), Maximum: w.maxHealthFor(p, r.MaxHealth), Active: true, ProtectedUntil: now.Add(time.Duration(r.ProtectionSeconds * float64(time.Second))).UnixMilli()}
 	if z.cfg.Match != nil {
 		w.joinMatch(z, p.entity.ID, now)
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/project-mission/project-mission/server/internal/houses"
 	"github.com/project-mission/project-mission/server/internal/locomotion"
 	"github.com/project-mission/project-mission/server/internal/protocol"
+	"github.com/project-mission/project-mission/server/internal/skills"
 )
 
 // TickInterval is the authoritative 20 Hz simulation step.
@@ -51,18 +52,19 @@ type Subscription struct {
 func (s *Subscription) Messages() <-chan protocol.ServerMessage { return s.messages }
 
 type player struct {
-	respawnAt   time.Time
-	movement    *locomotion.Intent
-	training    *combat.Session
-	jumpHeld    bool
-	seatID      string
-	entity      protocol.Entity
-	sub         *Subscription
-	move        protocol.Vector
-	seq         uint64
-	inputAt     time.Time
-	visible     map[string]protocol.Entity
-	nextVisible map[string]protocol.Entity
+	respawnAt      time.Time
+	movement       *locomotion.Intent
+	training       *combat.Session
+	jumpHeld       bool
+	seatID         string
+	entity         protocol.Entity
+	sub            *Subscription
+	move           protocol.Vector
+	seq            uint64
+	inputAt        time.Time
+	visible        map[string]protocol.Entity
+	nextVisible    map[string]protocol.Entity
+	progression    *skills.Progression // authoritative skill effects; nil = identity
 }
 type zone struct {
 	surfaces    map[string]combat.Destruction
@@ -88,6 +90,7 @@ type command struct {
 	homeID, targetID  string
 	kind              string
 	character         Character
+	progression       *skills.Progression
 	zone              string
 	sub               *Subscription
 	move              protocol.Vector
@@ -111,6 +114,7 @@ type World struct {
 	clock               *Clock
 	tick                uint64
 	lastTick, lastClock time.Time
+	skillTree *skills.Tree // catalog required to resolve progression effects; nil disables
 }
 
 // Start validates content and starts the cancellable world loop.
@@ -121,6 +125,17 @@ func Start(ctx context.Context, c Content, clock *Clock, houseContent ...houses.
 // StartObserved observes tick work/population without exposing private entities.
 // The observer is immutable after startup and runs on the simulation owner.
 func StartObserved(ctx context.Context, c Content, clock *Clock, observe func(time.Duration, int), houseContent ...houses.Content) (*World, error) {
+	return startObserved(ctx, c, clock, observe, nil, houseContent...)
+}
+
+// StartObservedWithSkills is StartObserved plus the skill catalog used to
+// resolve authoritative stat effects from each join's progression. tree may be
+// nil (identity: content-base stats, no effects).
+func StartObservedWithSkills(ctx context.Context, c Content, clock *Clock, observe func(time.Duration, int), tree *skills.Tree, houseContent ...houses.Content) (*World, error) {
+	return startObserved(ctx, c, clock, observe, tree, houseContent...)
+}
+
+func startObserved(ctx context.Context, c Content, clock *Clock, observe func(time.Duration, int), tree *skills.Tree, houseContent ...houses.Content) (*World, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
@@ -129,7 +144,7 @@ func StartObserved(ctx context.Context, c Content, clock *Clock, observe func(ti
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	now := time.Now()
-	w := &World{observeTick: observe, commands: make(chan command, 256), done: make(chan struct{}), cancel: cancel, zones: make(map[string]*zone), active: make(map[string]*Subscription), clock: clock, lastTick: now, lastClock: now}
+	w := &World{observeTick: observe, commands: make(chan command, 256), done: make(chan struct{}), cancel: cancel, zones: make(map[string]*zone), active: make(map[string]*Subscription), clock: clock, lastTick: now, lastClock: now, skillTree: tree}
 	for _, cfg := range c.Zones {
 		w.zones[cfg.ID] = &zone{cfg: cfg, collision: NewCollisionGrid(cfg.Colliders, radiusFor(cfg), cfg.CollisionCellSize), players: make(map[string]*player)}
 	}
@@ -143,6 +158,30 @@ func StartObserved(ctx context.Context, c Content, clock *Clock, observe func(ti
 	}
 	go w.run(runCtx)
 	return w, nil
+}
+
+// maxHealthFor applies the additive max-health skill effect when present.
+func (w *World) maxHealthFor(p *player, base int) int {
+	if w.skillTree == nil || p == nil || p.progression == nil {
+		return base
+	}
+	added := int(w.skillTree.EffectValue(skills.EffectMaxHealth, p.progression))
+	if added < 0 {
+		return base
+	}
+	return base + added
+}
+
+// spreadFactor returns the aim-spread multiplier from skill effects, or 1.
+func (w *World) spreadFactor(p *player) float64 {
+	if w.skillTree == nil || p == nil || p.progression == nil {
+		return 1
+	}
+	f := w.skillTree.EffectValue(skills.EffectAimSpread, p.progression)
+	if f <= 0 || f > 1 {
+		return 1
+	}
+	return f
 }
 
 // Done closes after all memberships are removed and the world loop exits.
@@ -172,6 +211,13 @@ func (w *World) request(cmd command) result {
 // Join creates a membership with an immediate interest-filtered snapshot and clock.
 func (w *World) Join(ctx context.Context, c Character, zoneID string) (*Subscription, error) {
 	r := w.request(command{ctx: ctx, kind: "join", character: c, zone: zoneID})
+	return r.sub, r.err
+}
+
+// JoinWithSkills joins a zone with a pre-resolved authoritative skill
+// progression. prog may be nil (identity: content-base stats).
+func (w *World) JoinWithSkills(ctx context.Context, c Character, prog *skills.Progression, zoneID string) (*Subscription, error) {
+	r := w.request(command{ctx: ctx, kind: "join", character: c, progression: prog, zone: zoneID})
 	return r.sub, r.err
 }
 
@@ -265,7 +311,7 @@ func (w *World) apply(cmd command, now time.Time) result {
 			}
 		}
 		s := &Subscription{homeID: cmd.character.HomeID, messages: make(chan protocol.ServerMessage, 64), character: cmd.character.ID, zone: cmd.zone}
-		p := &player{entity: protocol.Entity{ID: cmd.character.ID, Name: cmd.character.Name, Position: z.cfg.Spawn, Movement: locomotion.NewState(z.cfg.Movement)}, sub: s, visible: make(map[string]protocol.Entity), nextVisible: make(map[string]protocol.Entity)}
+		p := &player{entity: protocol.Entity{ID: cmd.character.ID, Name: cmd.character.Name, Position: z.cfg.Spawn, Movement: locomotion.NewState(z.cfg.Movement)}, sub: s, visible: make(map[string]protocol.Entity), nextVisible: make(map[string]protocol.Entity), progression: cmd.progression}
 		if cmd.character.AppearanceVersion > 0 {
 			appearance := cmd.character.Appearance
 			p.entity.Appearance, p.entity.AppearanceVersion = &appearance, cmd.character.AppearanceVersion
