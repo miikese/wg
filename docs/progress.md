@@ -1,13 +1,13 @@
 # Skills effects in the sim — 2026-12-29
 
-- Skill effects now apply server-side in the world sim: each join resolves the
-  character's authoritative `skills.Progression` (via the auth service's
-  `ProgressionFor`, falling back to identity when unavailable), and the world
-  applies `margin_of_life` (additive max HP) at deploy and `steady_hands` (aim
-  spread multiplier) at shot trace. The world stays player-unaware — it takes a
-  ready progression — and a nil progression or nil tree keeps the old
+- Skill effects now apply server-side in the world sim. At join, the realtime
+  handler resolves the character's authoritative `skills.Progression` via the
+  auth service (`ProgressionFor`, identity fallback) and carries it on the join
+  command (`World.JoinWithSkills`). The world applies `margin_of_life` (additive
+  max HP) at deploy and `steady_hands` (aim spread multiplier) at shot trace
+  via `maxHealthFor`/`spreadFactor`. A nil progression or nil tree keeps the
   content-base behavior, so unskilled characters are unaffected.
-- New `World.JoinWithSkills` and `StartObservedWithSkills` entry points;
+- New entry points `World.JoinWithSkills` and `StartObservedWithSkills(skillTree)`;
   `progressionFor` in the realtime handler resolves per authenticated player.
 - Verified: build + world package tests green, including
   `TestDeployAppliesSkillMaxHealth` and `TestSkillEffectsHelperIdentityAndClamps`.

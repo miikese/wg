@@ -3,6 +3,7 @@ package world
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/project-mission/project-mission/server/internal/combat"
 	"github.com/project-mission/project-mission/server/internal/skills"
@@ -17,22 +18,25 @@ func testSkillsTree(t *testing.T) *skills.Tree {
 	return tree
 }
 
-// TestDeployAppliesSkillMaxHealth proves the deploy choke point feeds the
-// character's progression into the additive max-health effect. A character
-// with two ranks of margin_of_life (+6/rank) must deploy with +12 maximum
-// health; a character whose progression is nil deploys at the content base.
+// joinProg joins through the same command path JoinWithSkills uses, carrying an
+// authoritative skill progression into the world sim on the join command.
+func joinProg(t *testing.T, w *World, id string, prog *skills.Progression, now time.Time) *Subscription {
+	t.Helper()
+	r := w.apply(command{ctx: context.Background(), kind: "join", zone: "hub", character: Character{ID: id, Name: id}, progression: prog}, now)
+	if r.err != nil {
+		t.Fatal(r.err)
+	}
+	<-r.sub.messages
+	<-r.sub.messages
+	return r.sub
+}
+
 func TestDeployAppliesSkillMaxHealth(t *testing.T) {
 	w, now := testWorld(t)
-	tree := testSkillsTree(t)
-	w.skillTree = tree
-	w.onSkills = func(characterID string) *skills.Progression {
-		if characterID == "healthy" {
-			return &skills.Progression{Ranks: map[string]int{"margin_of_life": 2}}
-		}
-		return nil
-	}
-	a := joinTest(t, w, "healthy", now)
-	b := joinTest(t, w, "plain", now)
+	w.skillTree = testSkillsTree(t)
+
+	a := joinProg(t, w, "healthy", &skills.Progression{Ranks: map[string]int{"margin_of_life": 2}}, now)
+	b := joinProg(t, w, "plain", nil, now)
 	z := w.zones[a.zone]
 	base := z.cfg.Training.Rules.MaxHealth
 
@@ -54,14 +58,9 @@ func TestDeployAppliesSkillMaxHealth(t *testing.T) {
 func TestSkillEffectsHelperIdentityAndClamps(t *testing.T) {
 	w, now := testWorld(t)
 	w.skillTree = testSkillsTree(t)
-	w.onSkills = func(characterID string) *skills.Progression {
-		if characterID == "marksman" {
-			return &skills.Progression{Ranks: map[string]int{"steady_hands": 3}}
-		}
-		return nil
-	}
-	a := joinTest(t, w, "marksman", now)
-	b := joinTest(t, w, "civilian", now)
+
+	a := joinProg(t, w, "marksman", &skills.Progression{Ranks: map[string]int{"steady_hands": 3}}, now)
+	b := joinProg(t, w, "civilian", nil, now)
 	z := w.zones[a.zone]
 	pMark := z.players[a.character]
 	pCiv := z.players[b.character]
