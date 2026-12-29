@@ -99,7 +99,7 @@ func TestPlayContentAuthenticationAndConfiguredMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewContentHandler("../../../content/client_hub.json", zones, definitions, tokens)
+	h, err := NewContentHandler("../../../content/client_hub.json", zones, definitions, nil, tokens)
 	if err != nil {
 		t.Fatal(err)
 	}

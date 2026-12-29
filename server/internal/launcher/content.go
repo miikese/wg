@@ -11,6 +11,7 @@ import (
 	"github.com/project-mission/project-mission/server/internal/auth"
 	"github.com/project-mission/project-mission/server/internal/missions"
 	"github.com/project-mission/project-mission/server/internal/protocol"
+	"github.com/project-mission/project-mission/server/internal/wardrobe"
 	"github.com/project-mission/project-mission/server/internal/world"
 )
 
@@ -21,7 +22,7 @@ type ContentHandler struct {
 }
 
 // NewContentHandler binds rendering metadata to the actual gateway configuration.
-func NewContentHandler(path string, zones world.Content, definitions []missions.Definition, tokens *auth.Tokens) (*ContentHandler, error) {
+func NewContentHandler(path string, zones world.Content, definitions []missions.Definition, outfits []wardrobe.OutfitSet, tokens *auth.Tokens) (*ContentHandler, error) {
 	f, err := os.Open(path) // #nosec G304 -- Operator-configured content path, never a request path.
 	if err != nil {
 		return nil, err
@@ -36,7 +37,8 @@ func NewContentHandler(path string, zones world.Content, definitions []missions.
 		World    world.Content         `json:"world"`
 		Hub      json.RawMessage       `json:"hub"`
 		Missions []missions.Definition `json:"missions"`
-	}{protocol.Version, zones, hub, definitions})
+		Outfits  []wardrobe.OutfitSet  `json:"outfits,omitempty"`
+	}{protocol.Version, zones, hub, definitions, outfits})
 	if err != nil {
 		return nil, err
 	}

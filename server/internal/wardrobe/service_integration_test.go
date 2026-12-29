@@ -62,7 +62,9 @@ func TestWardrobeIntegration(t *testing.T) {
 		}
 	}
 	granted, err := s.ListInventory(ctx, player)
-	if err != nil || len(granted.Items) != 7 {
+	// Nine starters (six slot items plus the three full-skin outfit types) plus
+	// this one event grant.
+	if err != nil || len(granted.Items) != 10 {
 		t.Fatal("event unlock was not idempotent", granted, err)
 	}
 	state, err = s.Equip(ctx, player, "canvas_cap")

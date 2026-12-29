@@ -1,0 +1,59 @@
+[
+  {
+    "id": "town_day",
+    "name": "Town Day",
+    "outfit": {
+      "head": "canvas_cap",
+      "top": "street_tee",
+      "bottom": "cargo_trousers",
+      "shoes": "canvas_sneakers",
+      "accessory": "simple_wristband",
+      "vest": "tactical_vest"
+    }
+  },
+  {
+    "id": "courier_run",
+    "name": "Courier Run",
+    "outfit": {
+      "full_skin": "courier"
+    }
+  },
+  {
+    "id": "shadow_route",
+    "name": "Shadow Route",
+    "outfit": {
+      "head": "knit_beanie",
+      "top": "night_hoodie",
+      "bottom": "tactical_trousers",
+      "shoes": "trail_boots",
+      "accessory": "messenger_bag",
+      "vest": "tactical_vest"
+    }
+  },
+  {
+    "id": "infiltrator",
+    "name": "Infiltrator",
+    "outfit": {
+      "full_skin": "infiltrator"
+    }
+  },
+  {
+    "id": "neon_phantom",
+    "name": "Neon Phantom",
+    "outfit": {
+      "full_skin": "neon_phantom"
+    }
+  },
+  {
+    "id": "golden_guard",
+    "name": "Golden Guard",
+    "outfit": {
+      "head": "crown_visor",
+      "top": "aurora_mantle",
+      "bottom": "starlight_trousers",
+      "shoes": "comet_shoes",
+      "accessory": "golden_compass",
+      "vest": "steel_plates"
+    }
+  }
+]

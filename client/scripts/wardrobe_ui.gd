@@ -127,6 +127,19 @@ func _ready() -> void:
 		func(): net.send("unequip", {"slot": slots.get_item_text(slots.selected)})
 	)
 	_button(actions, "Close showroom", func(): closed.emit())
+	var set_label := Label.new()
+	set_label.text = "OUTFIT SETS"
+	column.add_child(set_label)
+	for outfit: Dictionary in JSON.parse_string(
+		FileAccess.get_file_as_string("res://data/outfits.json")
+	):
+		_button(
+			column,
+			"Wear " + outfit.get("name", outfit.get("id", "outfit")),
+			func(outfit_id: String := outfit.get("id", "")): net.send(
+				"apply_outfit_set", {"outfit_id": outfit_id}
+			)
+		)
 	var presets := HFlowContainer.new()
 	column.add_child(presets)
 	var label := Label.new()

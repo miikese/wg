@@ -97,7 +97,7 @@ func TestApplyOutfitSetIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := NewService(db)
-	player := "outfit-player"
+	player := "00000000-0000-0000-0000-000000000000"
 	set := OutfitSet{ID: "look", Name: "Look", Outfit: map[string]string{
 		"head": "canvas_cap", "top": "street_tee", "bottom": "cargo_trousers",
 		"shoes": "canvas_sneakers", "accessory": "simple_wristband", "vest": "tactical_vest",
@@ -108,7 +108,7 @@ func TestApplyOutfitSetIntegration(t *testing.T) {
 	if _, err := s.ApplyOutfitSet(ctx, player, "look"); !errors.Is(err, ErrPlayer) {
 		t.Fatalf("unknown player: %v", err)
 	}
-	if err := db.QueryRow(ctx, "INSERT INTO players(email,password_hash) VALUES($1,'hash') RETURNING id::text", player).Scan(new(string)); err != nil {
+	if err := db.QueryRow(ctx, "INSERT INTO players(email,password_hash) VALUES('outfits@example.com','hash') RETURNING id::text").Scan(&player); err != nil {
 		t.Fatal(err)
 	}
 	// All items are starters, so the new player owns them.

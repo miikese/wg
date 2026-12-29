@@ -334,9 +334,10 @@ These additive version-one operations use the authenticated `/api/v1/ws` connect
 {"version":1,"type":"unequip","slot":"head"}
 {"version":1,"type":"save_preset","preset_id":1,"name":"Street clothes"}
 {"version":1,"type":"load_preset","preset_id":1}
+{"version":1,"type":"apply_outfit_set","outfit_id":"town_day"}
 ```
 
-Each operation accepts exactly the shown fields, subject to the existing 4096-byte frame limit and token-bucket allowance. `equip` takes an owned catalog ID (1–128 bytes); the server derives its slot. Valid slots are `head`, `top`, `bottom`, `shoes`, `accessory`, `vest`, `full_skin`. Full skins clear all other slots; slot clothing removes the full skin. Empty-slot unequip and repeated equip/load are idempotent. Preset IDs are integers 1–5; saving replaces that number with a snapshot of the current server outfit. Names are trimmed, contain 1–32 Unicode characters, and exclude newline, carriage return, and NUL. Presets cannot contain client-supplied outfits. Loading checks all saved items still belong to the player before making any change.
+Each operation accepts exactly the shown fields, subject to the existing 4096-byte frame limit and token-bucket allowance. `equip` takes an owned catalog ID (1–128 bytes); the server derives its slot. Valid slots are `head`, `top`, `bottom`, `shoes`, `accessory`, `vest`, `full_skin`. Full skins clear all other slots; slot clothing removes the full skin. Empty-slot unequip and repeated equip/load are idempotent. Preset IDs are integers 1–5; saving replaces that number with a snapshot of the current server outfit. Names are trimmed, contain 1–32 Unicode characters, and exclude newline, carriage return, and NUL. Presets cannot contain client-supplied outfits. Loading checks all saved items still belong to the player before making any change. `apply_outfit_set` takes a content-defined outfit-set ID (1–64 bytes) from `content/outfits.json`; it validates that every referenced item still belongs to the player and atomically applies the full look, sharing the same mirror/store location gate as `equip` and `load_preset`. Sets never contain client-supplied outfits.
 
 All successful operations reply privately to their owner with `type: wardrobe`, `action` equal to the request type, and a complete wardrobe state:
 

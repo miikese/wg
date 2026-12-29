@@ -1,3 +1,13 @@
+# Wardrobe outfit variety — 2026-12-29
+
+- Outfit sets are now content-defined in `content/outfits.json`: catalog-validated
+  at load, ownership-revalidated and applied atomically through the shared
+  player-row-lock transaction, via the new `apply_outfit_set` protocol message.
+  Browser and Godot wardrobe UIs both surface the sets. The three full-skin
+  outfit types (Town Resident, Courier, Infiltrator) are starter items, and the
+  five missions now grant outfit pieces as rewards. Full build + missions +
+  wardrobe + launcher + realtime suites pass.
+
 # Squad AI — 2026-12-28
 
 - New `ai/squad` package: groups of 2-5 agents with deterministic roles

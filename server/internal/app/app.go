@@ -85,11 +85,11 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return err
 	}
 	wardrobes := wardrobe.NewService(resources.Postgres)
-	if recommendedOutfits, outfitErr := wardrobe.LoadOutfits(cfg.OutfitsContentPath); outfitErr != nil {
+	recommendedOutfits, outfitErr := wardrobe.LoadOutfits(cfg.OutfitsContentPath)
+	if outfitErr != nil {
 		return outfitErr
-	} else {
-		wardrobes.SetOutfitCatalog(recommendedOutfits)
 	}
+	wardrobes.SetOutfitCatalog(recommendedOutfits)
 	content, err := world.LoadContent(cfg.WorldContentPath)
 	if err != nil {
 		return err
@@ -123,7 +123,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	playContent, err := launcher.NewContentHandler(cfg.BrowserHubContentPath, content, missionContent, tokens)
+	playContent, err := launcher.NewContentHandler(cfg.BrowserHubContentPath, content, missionContent, recommendedOutfits, tokens)
 	if err != nil {
 		return err
 	}
