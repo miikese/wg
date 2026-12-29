@@ -564,3 +564,14 @@ report and open production/device gates are in docs/upgrade-report.md.
 - Docs: docs/master-design.md (umbrella game design: setting, story, systems,
   content roadmap). Next: persist skills per account, grant XP at settlement,
   wire AI host into mission encounters.
+
+## Outfit sets local-hosting fix — 2026-12-29
+
+- Fixed local hosting of the outfit-set feature: `LoadOutfits` no longer hardcodes
+  `../../../content/items.json` (a test-only cwd path that broke `make run`/`make dev`/
+  Docker); it now takes the configured items path like every other loader. The
+  production gateway integration test sets `OUTFITS_CONTENT_PATH` accordingly.
+- Dockerfile now copies `content/outfits.json`, `content/skills.json` and
+  `content/client_hub.json` (all loaded at startup) so `docker compose up --build`
+  boots. Verified gateway boots locally with `DEV_EMBEDDED_DEPS=true` (readyz 200);
+  wardrobe, realtime, launcher and app packages all pass.

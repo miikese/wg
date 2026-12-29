@@ -13,7 +13,7 @@ import (
 )
 
 func TestLoadOutfits(t *testing.T) {
-	sets, err := LoadOutfits("../../../content/outfits.json")
+	sets, err := LoadOutfits("../../../content/outfits.json", "../../../content/items.json")
 	if err != nil {
 		t.Fatalf("load outfits: %v", err)
 	}

@@ -16,8 +16,8 @@ import (
 // in one click. Slots reference catalog item IDs, never asset keys, so every
 // item is ownership-revalidated exactly like the numbered presets.
 type OutfitSet struct {
-	ID     string         `json:"id"`
-	Name   string         `json:"name"`
+	ID     string            `json:"id"`
+	Name   string            `json:"name"`
 	Outfit map[string]string `json:"outfit"`
 }
 
@@ -25,7 +25,7 @@ var outfitID = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 
 // LoadOutfits strictly validates a data-driven outfit-set catalog against the
 // item catalog before anything touches the database.
-func LoadOutfits(path string) ([]OutfitSet, error) {
+func LoadOutfits(path, itemsPath string) ([]OutfitSet, error) {
 	data, err := os.ReadFile(path) //nolint:gosec // Catalog path is trusted operator configuration.
 	if err != nil {
 		return nil, err
@@ -39,7 +39,7 @@ func LoadOutfits(path string) ([]OutfitSet, error) {
 	if err := decoder.Decode(new(any)); err != io.EOF {
 		return nil, fmt.Errorf("trailing outfit JSON")
 	}
-	items, err := LoadItems("../../../content/items.json")
+	items, err := LoadItems(itemsPath)
 	if err != nil {
 		return nil, err
 	}

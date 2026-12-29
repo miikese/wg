@@ -14,6 +14,9 @@ WORKDIR /app
 COPY --from=build /src/content/world.json /app/content/world.json
 COPY --from=build /src/content/items.json /app/content/items.json
 COPY --from=build /src/content/social.json /app/content/social.json
+COPY --from=build /src/content/outfits.json /app/content/outfits.json
+COPY --from=build /src/content/skills.json /app/content/skills.json
+COPY --from=build /src/content/client_hub.json /app/content/client_hub.json
 COPY --from=build /src/content/houses /app/content/houses
 COPY --from=build /src/content/missions /app/content/missions
 COPY --from=build /out/gateway /usr/local/bin/gateway

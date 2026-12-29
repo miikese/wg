@@ -85,7 +85,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return err
 	}
 	wardrobes := wardrobe.NewService(resources.Postgres)
-	recommendedOutfits, outfitErr := wardrobe.LoadOutfits(cfg.OutfitsContentPath)
+	recommendedOutfits, outfitErr := wardrobe.LoadOutfits(cfg.OutfitsContentPath, cfg.ItemsContentPath)
 	if outfitErr != nil {
 		return outfitErr
 	}
