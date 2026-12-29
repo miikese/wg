@@ -505,7 +505,7 @@ func (h *Handler) session(ctx context.Context, conn *websocket.Conn, playerID st
 					m := worldError(err)
 					response = &m
 				}
-			case "list_inventory", "equip", "unequip", "save_preset", "load_preset":
+			case "list_inventory", "equip", "unequip", "save_preset", "load_preset", "apply_outfit_set":
 				m := h.wardrobeRequest(ctx, playerID, sub, in.message)
 				response = &m
 			case "gunsmith":

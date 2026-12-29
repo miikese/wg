@@ -151,6 +151,6 @@
     {"id": "silence_guards", "title": "Silence the night guards", "kind": "eliminate", "dependencies": ["crack_safe"], "roles": ["runner"], "targets": ["nightguard_1", "nightguard_2"], "position": {"x": 0, "z": 0}, "radius": 8.0},
     {"id": "escape", "title": "Escape to the alley", "kind": "reach", "dependencies": ["silence_guards"], "roles": ["runner"], "position": {"x": -10, "z": 12}, "radius": 1.5}
   ],
-  "rewards": {"xp": 320, "coins": 150, "item_drops": ["solar_halo"]},
+  "rewards": {"xp": 320, "coins": 150, "item_drops": ["solar_halo", "infiltrator"]},
   "fail_conditions": {"time_limit_ms": 300000, "lobby_timeout_ms": 30000, "disconnect_grace_ms": 30000}
 }

@@ -198,6 +198,6 @@
     {"id": "grab_package", "title": "Grab the courier's package", "kind": "interact", "dependencies": ["silence_sentries"], "roles": ["runner"], "position": {"x": 0, "z": 7}, "radius": 1.2},
     {"id": "extract", "title": "Escape to the extraction marker", "kind": "reach", "dependencies": ["grab_package"], "roles": ["runner"], "position": {"x": 0, "z": 14}, "radius": 1.5}
   ],
-  "rewards": {"xp": 250, "coins": 90, "item_drops": []},
+  "rewards": {"xp": 250, "coins": 90, "item_drops": ["knit_beanie", "tactical_trousers"]},
   "fail_conditions": {"time_limit_ms": 300000, "lobby_timeout_ms": 30000, "disconnect_grace_ms": 30000}
 }

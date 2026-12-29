@@ -298,7 +298,8 @@ func (s *Service) RankUp(ctx context.Context, player, character, skillID string)
 		return SkillView{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	var id, level string
+	var id string
+	var level int
 	var xp int64
 	// Lock the character row so concurrent rank-ups and settlements serialize.
 	err = tx.QueryRow(ctx, "SELECT id::text,level,xp FROM characters WHERE id=$1 AND player_id=$2 FOR UPDATE", character, player).Scan(&id, &level, &xp)
@@ -309,7 +310,13 @@ func (s *Service) RankUp(ctx context.Context, player, character, skillID string)
 		return SkillView{}, err
 	}
 	ranks := readRanks(ctx, tx, character)
-	p := &skills.Progression{AccountID: player, XP: xp, Level: skills.LevelFromXP(xp), Ranks: ranks, Spent: map[string]int{"total": countRanks(ranks)}}
+	// Derive the gate level from persisted XP, reconciled with any higher stored
+	// level exactly like CharacterSkills so both paths agree on points/unlocks.
+	derivedLevel := skills.LevelFromXP(xp)
+	if derivedLevel < level {
+		derivedLevel = level
+	}
+	p := &skills.Progression{AccountID: player, XP: xp, Level: derivedLevel, Ranks: ranks, Spent: map[string]int{"total": countRanks(ranks)}}
 	if err := p.RankUp(skillID, s.tree); err != nil {
 		return SkillView{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}

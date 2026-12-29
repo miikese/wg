@@ -38,7 +38,10 @@ type State struct {
 }
 
 // Service serializes all player wardrobe operations with the existing player row lock.
-type Service struct{ db *pgxpool.Pool }
+type Service struct {
+	db      *pgxpool.Pool
+	outfits []OutfitSet
+}
 
 // NewService binds wardrobe persistence to the gateway's pool.
 func NewService(db *pgxpool.Pool) *Service { return &Service{db: db} }

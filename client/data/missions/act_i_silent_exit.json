@@ -269,6 +269,35 @@
       }
     }
   ],
+  "pickups": [
+    {
+      "id": "prep_suppressor",
+      "title": "Handgun suppressor",
+      "position": {"x": -2, "z": 8},
+      "radius": 1.0,
+      "item_id": "suppressor_kit"
+    },
+    {
+      "id": "prep_shotgun",
+      "title": "SG-8 Breacher shotgun",
+      "position": {"x": 2, "z": 8},
+      "radius": 1.0,
+      "weapon": "sg8"
+    },
+    {
+      "id": "prep_sidearm",
+      "title": "P-9 sidearm",
+      "position": {"x": 0, "z": 9},
+      "radius": 1.0,
+      "weapon": "p9"
+    }
+  ],
+  "dialogue": [
+    {"step_id": "get_in", "speaker": "Handler", "text": "Quiet is better. Loud still gets you paid, just less."},
+    {"step_id": "keycard", "speaker": "Guard", "text": "Who's there?"},
+    {"step_id": "drive", "speaker": "Guard", "text": "Intruder! Lock it down!"},
+    {"step_id": "escape", "speaker": "Handler", "text": "Drive received. Good work."}
+  ],
   "alarm": {
     "trigger": "step",
     "step_id": "drive",
@@ -302,6 +331,11 @@
     {"id": "drive", "title": "Open the storage room and take the drive", "kind": "interact", "dependencies": ["keycard"], "roles": ["runner"], "position": {"x": 12, "z": -10}, "radius": 1.4},
     {"id": "escape", "title": "Reach the getaway point", "kind": "reach", "dependencies": ["drive"], "roles": ["runner"], "position": {"x": 0, "z": 16}, "radius": 2.0}
   ],
-  "rewards": {"xp": 340, "coins": 130, "item_drops": ["solar_halo"]},
+  "bonuses": {
+    "no_alarm": {"xp": 120, "coins": 40},
+    "no_damage": {"xp": 60, "coins": 20},
+    "no_kill": {"xp": 80, "coins": 25}
+  },
+  "rewards": {"xp": 340, "coins": 130, "item_drops": ["solar_halo", "neon_coat", "hologram_pack"]},
   "fail_conditions": {"time_limit_ms": 360000, "lobby_timeout_ms": 30000, "disconnect_grace_ms": 30000}
 }

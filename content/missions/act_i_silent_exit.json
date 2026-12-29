@@ -336,6 +336,6 @@
     "no_damage": {"xp": 60, "coins": 20},
     "no_kill": {"xp": 80, "coins": 25}
   },
-  "rewards": {"xp": 340, "coins": 130, "item_drops": ["solar_halo"]},
+  "rewards": {"xp": 340, "coins": 130, "item_drops": ["solar_halo", "neon_coat", "hologram_pack"]},
   "fail_conditions": {"time_limit_ms": 360000, "lobby_timeout_ms": 30000, "disconnect_grace_ms": 30000}
 }

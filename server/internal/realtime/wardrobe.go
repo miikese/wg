@@ -75,7 +75,7 @@ func (h *Handler) wardrobeRequest(ctx context.Context, player string, sub *world
 	}
 	operationCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	if message.Type == "equip" || message.Type == "unequip" || message.Type == "load_preset" {
+	if message.Type == "equip" || message.Type == "unequip" || message.Type == "load_preset" || message.Type == "apply_outfit_set" {
 		if err := h.world.WardrobeAllowed(operationCtx, sub); err != nil {
 			return houseError(err)
 		}
@@ -93,11 +93,13 @@ func (h *Handler) wardrobeRequest(ctx context.Context, player string, sub *world
 		state, err = h.wardrobe.SavePreset(operationCtx, player, *message.PresetID, message.Name)
 	case "load_preset":
 		state, err = h.wardrobe.LoadPreset(operationCtx, player, *message.PresetID)
+	case "apply_outfit_set":
+		state, err = h.wardrobe.ApplyOutfitSet(operationCtx, player, message.OutfitID)
 	}
 	if err != nil {
 		return h.wardrobeError(ctx, err)
 	}
-	if sub != nil && (message.Type == "equip" || message.Type == "unequip" || message.Type == "load_preset") {
+	if sub != nil && (message.Type == "equip" || message.Type == "unequip" || message.Type == "load_preset" || message.Type == "apply_outfit_set") {
 		if err := h.world.SetAppearance(operationCtx, sub, state.Appearance(), state.AppearanceVersion); err != nil {
 			return h.wardrobeError(ctx, err)
 		}

@@ -36,6 +36,7 @@ func TestProductionGatewayPrivateProbesAndProxyQuotas(t *testing.T) {
 		"WORLD_CONTENT_PATH": "../../../content/world.json", "ITEMS_CONTENT_PATH": "../../../content/items.json",
 		"HOUSES_CONTENT_DIR": "../../../content/houses", "MISSIONS_CONTENT_DIR": "../../../content/missions",
 		"SOCIAL_CONTENT_PATH":      "../../../content/social.json",
+		"SKILLS_CONTENT_PATH":      "../../../content/skills.json",
 		"BROWSER_HUB_CONTENT_PATH": "../../../content/client_hub.json",
 	} {
 		t.Setenv(key, value)

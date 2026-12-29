@@ -362,11 +362,26 @@ func (s *System) sense(a *Agent, hostiles []perception.Target, now time.Time) (*
 		a.Target = vis.ID
 		a.hasKnown = true
 		a.knownX, a.knownZ, a.knownAt = vis.X, vis.Z, now
-	} else if a.Target != "" {
-		if g := s.groupOf[a.ID]; g != nil {
-			g.Release(a.ID, a.Target)
+		s.ShareTarget(a.ID, vis.ID, vis.X, vis.Z, now)
+	} else {
+		if a.Target != "" {
+			if g := s.groupOf[a.ID]; g != nil {
+				g.Release(a.ID, a.Target)
+			}
+			a.Target = ""
 		}
-		a.Target = ""
+		// Blind but in a squad: act on a squadmate's relayed sighting within the
+		// profile memory window (the §8 short-delay relay). This makes the whole
+		// group converge on one perceived player instead of every member re-seeing
+		// it independently.
+		if g := s.groupOf[a.ID]; g != nil {
+			if tid, tx, tz, tat := g.Target(); tid != "" && now.Sub(tat) <= a.Profile.Memory {
+				a.memories.Remember(now, perception.Target{ID: tid, X: tx, Z: tz})
+				a.Target = tid
+				a.hasKnown = true
+				a.knownX, a.knownZ, a.knownAt = tx, tz, tat
+			}
+		}
 	}
 	a.memories.Forget(now, a.Profile.Memory)
 	return vis, visD

@@ -151,6 +151,6 @@
     {"id": "silence_jailer", "title": "Silence the jailers", "kind": "eliminate", "dependencies": ["free_vip"], "roles": ["runner"], "targets": ["jailer_1", "jailer_2"], "position": {"x": 0, "z": -2}, "radius": 7.0},
     {"id": "escort", "title": "Escort Viktor to the extraction zone", "kind": "reach", "dependencies": ["silence_jailer"], "roles": ["runner"], "position": {"x": 0, "z": 14}, "radius": 2.5}
   ],
-  "rewards": {"xp": 280, "coins": 100, "item_drops": ["solar_halo"]},
+  "rewards": {"xp": 280, "coins": 100, "item_drops": ["solar_halo", "trail_boots"]},
   "fail_conditions": {"time_limit_ms": 300000, "lobby_timeout_ms": 30000, "disconnect_grace_ms": 30000}
 }

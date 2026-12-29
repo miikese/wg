@@ -60,6 +60,7 @@ type ClientMessage struct {
 	Seq         *uint64            `json:"seq,omitempty"`
 	ItemID      string             `json:"item_id,omitempty"`
 	Slot        string             `json:"slot,omitempty"`
+	OutfitID    string             `json:"outfit_id,omitempty"`
 	PresetID    *int               `json:"preset_id,omitempty"`
 	Name        string             `json:"name,omitempty"`
 }
@@ -246,6 +247,11 @@ func DecodeClient(data []byte) (ClientMessage, error) {
 		expected = 3
 		if m.PresetID == nil || *m.PresetID < 1 || *m.PresetID > 5 {
 			return m, errors.New("invalid preset")
+		}
+	case "apply_outfit_set":
+		expected = 3
+		if m.OutfitID == "" || len(m.OutfitID) > 64 {
+			return m, errors.New("invalid outfit set")
 		}
 	default:
 		return m, errors.New("unknown message")

@@ -39,7 +39,7 @@ func TestWardrobeIntegration(t *testing.T) {
 	s := NewService(db)
 	player, foreign := players[0], players[1]
 	state, err := s.ListInventory(ctx, player)
-	if err != nil || len(state.Items) != 6 || len(state.Equipped) != 0 || state.AppearanceVersion != 1 {
+	if err != nil || len(state.Items) != 9 || len(state.Equipped) != 0 || state.AppearanceVersion != 1 {
 		t.Fatalf("initial: %+v %v", state, err)
 	}
 	for _, item := range []string{"missing", "solar_halo"} {

@@ -212,6 +212,6 @@
     {"id": "break_guard", "title": "Break the Veridian guard", "kind": "eliminate", "dependencies": ["crack_vault"], "roles": ["runner"], "targets": ["heavy_1", "rifle_1", "rifle_2"], "position": {"x": 0, "z": 0}, "radius": 10.0},
     {"id": "getaway", "title": "Escape over the rooftops", "kind": "reach", "dependencies": ["break_guard"], "roles": ["runner"], "position": {"x": 0, "z": 18}, "radius": 1.5}
   ],
-  "rewards": {"xp": 600, "coins": 300, "item_drops": ["solar_halo"]},
+  "rewards": {"xp": 600, "coins": 300, "item_drops": ["solar_halo", "steel_plates"]},
   "fail_conditions": {"time_limit_ms": 420000, "lobby_timeout_ms": 30000, "disconnect_grace_ms": 30000}
 }

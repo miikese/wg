@@ -133,7 +133,10 @@ func TestWardrobeGatewayIntegration(t *testing.T) {
 	c := dial(ctx, t, url, access[0])
 	send(ctx, t, c, `{"version":1,"type":"list_inventory"}`)
 	state := wardrobeState(ctx, t, c, "list_inventory")
-	if len(state.Items) != 5 || len(state.Equipped) != 0 {
+	// New players start with every starter item: one per slot across the
+	// catalog (head, top, bottom, shoes, accessory, vest) plus the three
+	// full-skin outfit types (Town Resident, Courier, Infiltrator).
+	if len(state.Items) != 9 || len(state.Equipped) != 0 {
 		t.Fatal("initial inventory", state)
 	}
 	send(ctx, t, c, `{"version":1,"type":"equip","item_id":"canvas_cap"}`)

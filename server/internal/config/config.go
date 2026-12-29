@@ -33,6 +33,7 @@ type Config struct {
 	MissionMaxInstances   int
 	HousesContentDir      string
 	ItemsContentPath      string
+	OutfitsContentPath    string
 	SkillsContentPath     string
 	WorldContentPath      string
 	BrowserHubContentPath string
@@ -66,6 +67,7 @@ func Load() (Config, error) {
 		MissionsContentDir:    envOrDefault("MISSIONS_CONTENT_DIR", "content/missions"),
 		HousesContentDir:      envOrDefault("HOUSES_CONTENT_DIR", "content/houses"),
 		ItemsContentPath:      envOrDefault("ITEMS_CONTENT_PATH", "content/items.json"),
+		OutfitsContentPath:    envOrDefault("OUTFITS_CONTENT_PATH", "content/outfits.json"),
 		SkillsContentPath:     envOrDefault("SKILLS_CONTENT_PATH", "content/skills.json"),
 		JWTSecret:             os.Getenv("JWT_SECRET"),
 		WorldContentPath:      envOrDefault("WORLD_CONTENT_PATH", "content/world.json"),
@@ -145,6 +147,9 @@ func Load() (Config, error) {
 	}
 	if strings.TrimSpace(cfg.ItemsContentPath) == "" {
 		return Config{}, fmt.Errorf("ITEMS_CONTENT_PATH must not be empty")
+	}
+	if strings.TrimSpace(cfg.OutfitsContentPath) == "" {
+		return Config{}, fmt.Errorf("OUTFITS_CONTENT_PATH must not be empty")
 	}
 	if strings.TrimSpace(cfg.SkillsContentPath) == "" {
 		return Config{}, fmt.Errorf("SKILLS_CONTENT_PATH must not be empty")

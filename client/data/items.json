@@ -50,7 +50,8 @@
     "slot": "full_skin",
     "rarity": "common",
     "asset_key": "wardrobe/full_skin/town_resident",
-    "unlock_source": "shop"
+    "unlock_source": "shop",
+    "starter": true
   },
   {
     "id": "knit_beanie",
@@ -98,7 +99,8 @@
     "slot": "full_skin",
     "rarity": "uncommon",
     "asset_key": "wardrobe/full_skin/courier",
-    "unlock_source": "shop"
+    "unlock_source": "shop",
+    "starter": true
   },
   {
     "id": "pilot_goggles",
@@ -146,7 +148,8 @@
     "slot": "full_skin",
     "rarity": "rare",
     "asset_key": "wardrobe/full_skin/infiltrator",
-    "unlock_source": "mission"
+    "unlock_source": "mission",
+    "starter": true
   },
   {
     "id": "crown_visor",

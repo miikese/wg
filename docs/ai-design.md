@@ -86,7 +86,7 @@ type Agent struct {
     Profile            config.Difficulty
     Path               navigation.Path   // current, with next-repath deadline
     Weapon             string            // key into content weapon stats
-    Squad              *squad.Squad
+    Squad              *squad.Group
 }
 ```
 
