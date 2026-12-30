@@ -376,9 +376,12 @@ function settingsPanel(){
   for(const [key,title,min,max,step] of [['sensitivity','Look sensitivity',.2,3,.1],['fov','Field of view',55,100,1],['touchSize','Touch button size',.7,1.4,.05],['touchLeft','Left controls inset (%)',0,20,1],['touchRight','Right controls inset (%)',0,20,1]]){
     const input=node('input');input.type='range';input.min=min;input.max=max;input.step=step;input.value=shooter.settings[key];inputs[key]=input;body.append(field(title,input));
   }
-  for(const [key,title,values] of [['perspective','Camera',['third','first']],['quality','Graphics',['low','medium','high']],['frameLimit','Frame limit',['30','60','120']]]){const input=node('select');for(const value of values){const option=node('option',value);option.value=value;input.append(option);}input.value=String(shooter.settings[key]);inputs[key]=input;body.append(field(title,input));}
+  for(const [key,title,values] of [['perspective','Camera',['third','first']],['quality','Graphics',['low','medium','high','ultra']],['frameLimit','Frame limit',['30','60','120']],['goldenHour','Golden hour',['auto','always','off']]]){const input=node('select');for(const value of values){const option=node('option',value);option.value=value;input.append(option);}input.value=String(shooter.settings[key]??(key==='goldenHour'?'auto':undefined));inputs[key]=input;body.append(field(title,input));}
+  const overrideCheck=node('input');overrideCheck.type='checkbox';overrideCheck.checked=shooter.settings.overrideTime===true;body.append(field('Override time of day (client-only review)',overrideCheck));
+  const timeInput=node('input');timeInput.type='range';timeInput.min=0;timeInput.max=1;timeInput.step=.01;timeInput.value=Number.isFinite(shooter.settings.timeOverride)?shooter.settings.timeOverride:.5;body.append(field('Time of day (0 night → 1 day)',timeInput));inputs.timeOverride=timeInput;
   const invert=node('input');invert.type='checkbox';invert.checked=shooter.settings.invert;body.append(field('Invert vertical look',invert));
-  body.append(button('Save settings',()=>{const values=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]));values.invert=invert.checked;shooter.applySettings(values);closePanel();$('world').focus();},'primary'));
+  const applyVisuals=(values)=>{const sky=renderer?.skyCycle;if(sky){sky.goldenHour=values.goldenHour||'auto';if(values.overrideTime)sky.timeOverride=Math.max(0,Math.min(1,Number(values.timeOverride)||0));else sky.timeOverride=null;}};
+  body.append(button('Save settings',()=>{const values=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]));values.invert=invert.checked;values.overrideTime=overrideCheck.checked;applyVisuals(values);shooter.applySettings(values);closePanel();$('world').focus();},'primary'));
 }
 
 

@@ -16,7 +16,7 @@ export function movementScale(actions,config) {
 }
 export function safeSettings(raw={},mobile=false) {
   const number=(key,min,max,fallback)=>Number.isFinite(Number(raw[key]))?Math.max(min,Math.min(max,Number(raw[key]))):fallback;
-  return {sensitivity:number('sensitivity',.2,3,1),fov:number('fov',55,100,75),invert:raw.invert===true,perspective:['first','behind','front','left','right','overhead'].includes(raw.perspective)?raw.perspective:'third',quality:['low','medium','high'].includes(raw.quality)?raw.quality:mobile?'low':'medium',touchSize:number('touchSize',.7,1.4,1),touchLeft:number('touchLeft',0,20,3),touchRight:number('touchRight',0,20,3),frameLimit:[30,60,120].includes(Number(raw.frameLimit))?Number(raw.frameLimit):mobile?30:60};
+  return {sensitivity:number('sensitivity',.2,3,1),fov:number('fov',55,100,75),invert:raw.invert===true,perspective:['first','behind','front','left','right','overhead'].includes(raw.perspective)?raw.perspective:'third',quality:['low','medium','high','ultra'].includes(raw.quality)?raw.quality:mobile?'low':'medium',touchSize:number('touchSize',.7,1.4,1),touchLeft:number('touchLeft',0,20,3),touchRight:number('touchRight',0,20,3),frameLimit:[30,60,120].includes(Number(raw.frameLimit))?Number(raw.frameLimit):mobile?30:60,goldenHour:['auto','always','off'].includes(raw.goldenHour)?raw.goldenHour:'auto',overrideTime:raw.overrideTime===true,timeOverride:Number.isFinite(Number(raw.timeOverride))?Math.max(0,Math.min(1,Number(raw.timeOverride))):null};
 }
 
 export class Shooter {
@@ -165,6 +165,7 @@ export class Shooter {
   applySettings(raw) {
     this.settings=safeSettings(raw,matchMedia('(pointer:coarse)').matches);
     this.renderer.shooterSettings=this.settings;this.renderer.topDown=this.settings.perspective==='overhead';this.renderer.setQuality(this.settings.quality);$('quality').value=this.settings.quality;
+    const sky=this.renderer?.skyCycle;if(sky){sky.goldenHour=this.settings.goldenHour||'auto';sky.timeOverride=this.settings.overrideTime&&Number.isFinite(this.settings.timeOverride)?this.settings.timeOverride:null;}
     document.documentElement.style.setProperty('--touch-scale',this.settings.touchSize);
     document.documentElement.style.setProperty('--touch-left',this.settings.touchLeft+'%');document.documentElement.style.setProperty('--touch-right',this.settings.touchRight+'%');
     try{localStorage.setItem('mission.shooter.settings',JSON.stringify(this.settings));}catch{}

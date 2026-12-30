@@ -983,6 +983,92 @@
             "aim_spread_multiplier": 0.9,
             "switch_ms": 400,
             "recoil_recovery_ms": 60
+          },
+          {
+            "id": "knife",
+            "name": "K-1 TACTICAL KNIFE",
+            "class": "melee",
+            "magazine": 0,
+            "interval_ms": 350,
+            "reload_ms": 0,
+            "damage": 75,
+            "range": 2.2,
+            "recoil": 0.0,
+            "spread": 0.0,
+            "fire_modes": [
+              "semi"
+            ],
+            "reserve": 0,
+            "asset": "knife",
+            "aim_spread_multiplier": 1.0,
+            "switch_ms": 200,
+            "recoil_recovery_ms": 100
+          },
+          {
+            "id": "frag",
+            "name": "M-2 FRAGMENTATION",
+            "class": "throwable",
+            "magazine": 3,
+            "interval_ms": 600,
+            "reload_ms": 8000,
+            "damage": 80,
+            "range": 16,
+            "recoil": 0.0,
+            "spread": 0.0,
+            "blast_radius": 4.0,
+            "gas_duration_ms": 0,
+            "gas_dps": 0,
+            "effect": "frag",
+            "fire_modes": [
+              "semi"
+            ],
+            "reserve": 6,
+            "asset": "frag",
+            "switch_ms": 300
+          },
+          {
+            "id": "smoke",
+            "name": "S-4 SMOKE SCREEN",
+            "class": "throwable",
+            "magazine": 2,
+            "interval_ms": 600,
+            "reload_ms": 8000,
+            "damage": 0,
+            "range": 16,
+            "recoil": 0.0,
+            "spread": 0.0,
+            "blast_radius": 5.0,
+            "gas_duration_ms": 8000,
+            "gas_dps": 0,
+            "effect": "smoke",
+            "fire_modes": [
+              "semi"
+            ],
+            "reserve": 4,
+            "asset": "smoke",
+            "switch_ms": 300
+          },
+          {
+            "id": "tear_gas",
+            "name": "T-6 TEAR GAS",
+            "class": "throwable",
+            "magazine": 2,
+            "interval_ms": 600,
+            "reload_ms": 8000,
+            "damage": 0,
+            "range": 16,
+            "recoil": 0.0,
+            "spread": 0.0,
+            "blast_radius": 4.0,
+            "gas_duration_ms": 6000,
+            "gas_dps": 10,
+            "effect": "gas",
+            "fire_modes": [
+              "semi"
+            ],
+            "reserve": 4,
+            "asset": "tear_gas",
+            "switch_ms": 300
           }
         ],
         "targets": [
@@ -1011,7 +1097,7 @@
         "attachments": [
           {
             "id": "reflex",
-            "name": "Reflex 1\u00d7",
+            "name": "Reflex 1×",
             "slot": "optic",
             "classes": [
               "rifle",
@@ -1038,7 +1124,7 @@
           },
           {
             "id": "scope4",
-            "name": "Combat scope 4\u00d7",
+            "name": "Combat scope 4×",
             "slot": "optic",
             "classes": [
               "rifle",
@@ -1062,7 +1148,7 @@
           },
           {
             "id": "scope8",
-            "name": "Precision scope 8\u00d7",
+            "name": "Precision scope 8×",
             "slot": "optic",
             "classes": [
               "sniper"

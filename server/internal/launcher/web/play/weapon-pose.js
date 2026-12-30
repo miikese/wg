@@ -45,7 +45,12 @@ export function gripPoints(rig) {
 export function weaponSocket(rig,grips,kind) {
   if(rig.library.weaponHolds?.[kind]) {
     const object=rig.loaded[0],head=object&&bone(object,rig.library.profile.bones?.head);if(!head)return null;
-    rig.root.updateMatrixWorld(true);const state=rig.operatorState||{},mode=state.aim||state.fire?'aim':state.mode==='tactical'?'tactical':state.sprint?'sprint':'carry',hold=rig.library.weaponHolds[kind][mode];
+    rig.root.updateMatrixWorld(true);const state=rig.operatorState||{};
+    // Couple the hold to the clip actually playing so the gun sits where the
+    // authored pose expects it (e.g. the low-ready tactical clip), instead of
+    // snapping to a mode label. reload/fire/aim keep the aim hold hands.
+    const clip=rig.actions?.[0]?.current||'';
+    const mode=state.aim||state.fire||state.reload?'aim':clip==='tactical'||state.mode==='tactical'?'tactical':state.sprint?'sprint':(state.mode==='idle'?'idle':'carry'),hold=rig.library.weaponHolds[kind][mode]||rig.library.weaponHolds[kind].carry;
     const position=rig.root.worldToLocal(head.getWorldPosition(new THREE.Vector3())).add(v(hold.offset)),quaternion=new THREE.Quaternion().setFromEuler(new THREE.Euler(hold.pitch+(mode==='aim'?(state.pitch||0):0),0,0));
     return {position,quaternion,scale:1};
   }

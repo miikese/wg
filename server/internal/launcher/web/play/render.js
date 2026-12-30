@@ -13,7 +13,7 @@ import {Furnishings} from './furniture.js';
 import {LowQualityBudget,FrameCadence,warmAsset,disposeAfterWarmups} from './quality-budget.js';
 import {furnitureView,furnitureCameraYaw} from './furniture-layout.js';
 
-const QUALITY={low:{ratio:1,shadows:false,lamps:0},medium:{ratio:1,shadows:false,lamps:2},high:{ratio:2,shadows:true,lamps:4}};
+const QUALITY={low:{ratio:1,shadows:false,lamps:0,haze:false,rim:false,shafts:false},medium:{ratio:1,shadows:false,lamps:2,haze:true,rim:true,shafts:false},high:{ratio:2,shadows:true,lamps:4,haze:true,rim:true,shafts:true},ultra:{ratio:3,shadows:true,lamps:5,haze:true,rim:true,shafts:true}};
 export class Renderer {
   constructor(canvas,minimap,model,scene) {
     this.canvas=canvas;this.map=minimap;this.model=model;this.scene=scene;
@@ -27,6 +27,12 @@ export class Renderer {
     this.actorFill=new THREE.DirectionalLight('#d5e1df',scene.art.player_fill||.55);this.root.add(this.actorFill,this.actorFill.target);
     this.sun=new THREE.DirectionalLight('#ffe4b5',2);this.sun.castShadow=true;this.sun.shadow.mapSize.set(1024,1024);
     Object.assign(this.sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:.5,far:100});this.sun.shadow.bias=-.001;this.root.add(this.sun,this.sun.target);
+    // Warm key/rim used for the golden-hour look: the key blends the sun toward
+    // ~3400 K and the rim back-lights characters for a soft silhouette edge.
+    this.sunColor=this.sun.color.getHex();this.rimLight=new THREE.DirectionalLight('#ffd9b0',0);this.rimLight.castShadow=false;this.root.add(this.rimLight,this.rimLight.target);
+    // Pooled additive light-shaft quads (sun beams + window shafts), tier-gated;
+    // the shared pool is reused every frame with zero per-frame allocations.
+    this.shafts=[];const shaftMaterial=new THREE.MeshBasicMaterial({color:'#ffd9a0',transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});for(let i=0;i<5;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),shaftMaterial.clone());m.renderOrder=-2;m.frustumCulled=false;m.visible=false;this.shafts.push(m);this.root.add(m);}this.shaftMaterial=shaftMaterial;
     this.webgl=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
     this.frameCadence=new FrameCadence();this.characters.prepareAsset=object=>warmAsset(this.webgl,object,this.camera,this.root);
     this.webgl.outputColorSpace=THREE.SRGBColorSpace;this.webgl.toneMapping=THREE.ACESFilmicToneMapping;this.webgl.shadowMap.type=THREE.PCFShadowMap;
@@ -128,7 +134,7 @@ export class Renderer {
     const movement=entity.id===this.model.selfID?entity.movement:(this.model.renderMovement?.(entity)??entity.movement);
     entry.rig.operatorState=entity.id===this.model.selfID?this.operatorState:{...presentation(movement),aim:entity.handling?.aim,fire:(entity.handling?.fire_until||0)>Date.now(),reload:(entity.handling?.reload_until||0)>Date.now(),ai_state:entity.ai_state||'',anim_hint:entity.anim_hint||''};
     if(entity.id!==this.model.selfID){const velocity=movement?.velocity||{x:0,z:0},yaw=(this.model.renderYaw?.(entity)??entity.yaw)||0;entry.rig.operatorState.move={x:velocity.x*Math.cos(yaw)-velocity.z*Math.sin(yaw),z:velocity.x*Math.sin(yaw)+velocity.z*Math.cos(yaw)};}
-    entry.rig.operatorState={...entry.rig.operatorState,dead:!!entity.health?.dead,ground:entity.flight?.ground||flight.ground||0,pitch:entity.id===this.model.selfID?-this.pitch:(entity.aim?.pitch||0),weaponClass:this.model.content.world.zones[0].training?.weapons.find(w=>w.id===(entity.equipment?.weapon||'ar4'))?.class||'rifle'};
+    entry.rig.operatorState={...entry.rig.operatorState,dead:!!entity.health?.dead,ground:entity.flight?.ground||flight.ground||0,pitch:entity.id===this.model.selfID?-this.pitch:(entity.aim?.pitch||0),weaponClass:this.model.content.world.zones[0].training?.weapons.find(w=>w.id===(entity.equipment?.weapon||''))?.class||''};
     const aligned=entry.rig.operatorState.aim||entry.rig.operatorState.fire||entry.rig.operatorState.viewAligned;
     const yaw=['hang','climb','vault','mantle'].includes(entity.pose?.kind)?entity.yaw:aligned?(entity.id===this.model.selfID?this.yaw:entity.aim?.yaw??entity.yaw??0):this.model.renderYaw?.(entity)??0;
     entry.group.position.set(position.x,flight.height,position.z);entry.rig.update(dt,speed,yaw,now,entity.pose?{...entity.pose,seatHeight:seat?.seatHeight,backOffset:seat?.backOffset}:null,flight);
@@ -153,7 +159,18 @@ export class Renderer {
     this.rebuild(house);const elapsed=Math.max(.001,(now-this.lastAt)/1000),dt=Math.min(.1,elapsed);this.lastAt=now;
     const clock=this.model.clock(),daylight=Math.max(0,Math.sin((clock.fraction-.25)*Math.PI*2)),interior=this.model.zoneID.startsWith('house:'),mission=this.model.mission;
     const lighting=this.skyCycle.update(clock,this.model.position);this.root.fog.color.copy(lighting.fog);this.canvas.dataset.sky=lighting.fog.getHexString();this.ambient.intensity=interior?1.7:lighting.ambient;this.sun.intensity=interior?.5:lighting.directional;this.city?.update(clock);this.life?.update(dt,now);this.skyCycle.root.visible=!interior;
-    const p=this.model.renderPosition({id:this.model.selfID}),angle=(clock.fraction-.25)*Math.PI*2;this.sun.position.set(p.x+Math.cos(angle)*30,8+daylight*35,p.z+Math.sin(angle)*30);this.sun.target.position.set(p.x,0,p.z);this.sun.target.updateMatrixWorld();
+    const p=this.model.renderPosition({id:this.model.selfID}),angle=(clock.fraction-.25)*Math.PI*2;
+    // Golden hour: warm the key light, add a rim, stretch/soften shadows (Medium+),
+    // push proportional height-fog haze, and drive the pooled light shafts.
+    const tier=QUALITY[this.quality]||QUALITY.medium,golden=interior?0:lighting.golden;
+    this.sun.color.setHex(this.sunColor).lerp(new THREE.Color('#ffb27a'),golden);
+    this.rimLight.intensity=golden*1.2*(interior?0:1)*(tier.rim?1:0);this.rimLight.color.copy(this.sun.color);this.rimLight.position.set(p.x-Math.cos(angle)*20,6+daylight*12,p.z-Math.sin(angle)*18);this.rimLight.target.position.set(p.x,0,p.z);this.rimLight.target.updateMatrixWorld();
+    if(golden>0&&tier.shadows&&this.quality!=='low'){const spread=25+6*golden;Object.assign(this.sun.shadow.camera,{left:-spread,right:spread,top:spread,bottom:-spread});this.sun.shadow.camera.updateProjectionMatrix?.();}else{Object.assign(this.sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25});this.sun.shadow.camera.updateProjectionMatrix?.();}
+    if(this.quality==='low'||!tier.haze){this.root.fog.type='Fog';this.root.fog.color.copy(lighting.haze);this.root.fog.near=45;this.root.fog.far=115;this.canvas.dataset.fog='flat';
+    }else{this.root.fog.type='FogExp2';this.root.fog.color.copy(lighting.haze);this.root.fog.density=.0045*(1-lighting.daylight*.5)+.0022*golden;this.canvas.dataset.fog='exp2';}
+    const beamCount=golden>0&&tier.shafts? (this.quality==='ultra'?5:4) : 0;
+    for(let i=0;i<this.shafts.length;i++){const m=this.shafts[i];if(i<beamCount){m.visible=true;m.position.set(p.x+Math.cos(angle)*28+i*2-4,10+Math.sin(angle)*22+i*1.5,p.z+Math.sin(angle)*28);m.lookAt(this.sun.position.x,this.sun.position.y,this.sun.position.z);m.material.opacity=.05+.03*Math.sin(now*.001+i);}else m.visible=false;}
+    this.sun.position.set(p.x+Math.cos(angle)*30,8+daylight*35,p.z+Math.sin(angle)*30);this.sun.target.position.set(p.x,0,p.z);this.sun.target.updateMatrixWorld();
     this.lamps.forEach((light,i)=>{light.visible=i<QUALITY[this.quality].lamps&&daylight<.3;light.intensity=6*(1-daylight);});
     for(const material of this.materials.values())if(material.emissive.getHex())material.emissiveIntensity=.08+(1-daylight)*.9;
     const self=this.model.entities.get(this.model.selfID),seat=self?.pose&&this.furnishings?.targets.find(t=>t.id===self.pose.target_id),focus=furnitureView(p,self?.yaw||0,seat);
